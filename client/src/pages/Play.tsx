@@ -62,6 +62,7 @@ function JoinForm() {
         Codice stanza
         <input
           className={`${INPUT} uppercase tracking-[0.3em]`}
+          name="room"
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
           maxLength={ROOM_CODE_LENGTH}
@@ -76,6 +77,7 @@ function JoinForm() {
         Il tuo nome
         <input
           className={INPUT}
+          name="nickname"
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
           maxLength={NICKNAME_MAX}

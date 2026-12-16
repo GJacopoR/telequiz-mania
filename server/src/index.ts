@@ -35,6 +35,8 @@ if (isDev) {
   app.use(vite.middlewares);
 } else {
   const dist = join(clientDir, 'dist');
+  // File names in assets contain a content hash, so browsers can keep them forever.
+  app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use(express.static(dist));
   app.get(['/host', '/play'], (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
