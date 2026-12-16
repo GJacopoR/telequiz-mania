@@ -1,0 +1,121 @@
+import type { Server as HttpServer } from 'node:http';
+import { Server } from 'socket.io';
+import type { ClientToServerEvents, Result, ServerToClientEvents } from '@telequiz/shared';
+import { Room } from './room';
+
+interface SocketData {
+  isHost?: boolean;
+}
+
+const result = (ok: boolean): Result => (ok ? { ok } : { ok, error: 'NOT_ALLOWED' });
+
+export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null) {
+  const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
+    // Detects a phone in standby within ~18s.
+    pingInterval: 10_000,
+    pingTimeout: 8_000,
+    // Leaves Vite's HMR WebSocket on the same port alone.
+    destroyUpgrade: false,
+  });
+  const room: Room = new Room(() => broadcast());
+  const broadcast = () => io.to(room.code).emit('room:state', room.toState());
+
+  io.on('connection', (socket) => {
+    socket.use(([event, ...args], next) => {
+      const ack = args.at(-1);
+      if (typeof ack !== 'function') return;
+      if (event.startsWith('host:') && event !== 'host:join' && !socket.data.isHost) return ack(result(false));
+      next();
+    });
+
+    socket.on('host:join', (ack) => {
+      socket.data.isHost = true;
+      socket.join(room.code);
+      ack({ ok: true, room: room.toState(), joinUrl: getJoinUrl(room.code) });
+    });
+
+    socket.on('host:selectGame', (payload, ack) => {
+      ack(result(room.selectGame(payload.gameId)));
+      broadcast();
+    });
+
+    socket.on('host:setQuestionCount', (payload, ack) => {
+      ack(result(room.setQuestionCount(payload.count)));
+      broadcast();
+    });
+
+    socket.on('host:startGame', (ack) => {
+      ack(result(room.startGame()));
+      broadcast();
+    });
+
+    socket.on('host:skipTimer', (ack) => {
+      ack(result(room.skipTimer()));
+      broadcast();
+    });
+
+    socket.on('host:next', (ack) => {
+      ack(result(room.next()));
+      broadcast();
+    });
+
+    socket.on('host:playAgain', (ack) => {
+      ack(result(room.playAgain()));
+      broadcast();
+    });
+
+    socket.on('host:backToLobby', (ack) => {
+      room.backToLobby();
+      ack(result(true));
+      broadcast();
+    });
+
+    socket.on('host:removePlayer', (payload, ack) => {
+      const removed = room.remove(payload.playerId);
+      if (removed?.socketId) {
+        io.to(removed.socketId).emit('player:removed');
+        io.in(removed.socketId).socketsLeave(room.code);
+      }
+      ack(result(removed !== undefined));
+      broadcast();
+    });
+
+    socket.on('player:join', (payload, ack) => {
+      const joined = room.join(String(payload.code), String(payload.nickname), socket.id);
+      if (!joined.ok) return ack(joined);
+      const { token, id } = joined.player;
+      socket.join(room.code);
+      ack({ ok: true, playerToken: token, playerId: id, choice: room.choiceOf(id), room: room.toState() });
+      broadcast();
+    });
+
+    socket.on('player:resume', (payload, ack) => {
+      const resumed = room.resume(payload.playerToken, socket.id);
+      if (!resumed) return ack({ ok: false, error: 'INVALID_TOKEN' });
+      const { player, previousSocketId } = resumed;
+      if (previousSocketId && previousSocketId !== socket.id) io.in(previousSocketId).disconnectSockets(true);
+      socket.join(room.code);
+      ack({ ok: true, playerId: player.id, choice: room.choiceOf(player.id), room: room.toState() });
+      broadcast();
+    });
+
+    socket.on('player:answer', (payload, ack) => {
+      const choice = room.answer(socket.id, payload.index, payload.choice);
+      ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
+      broadcast();
+    });
+
+    socket.on('player:leave', (ack) => {
+      room.removeBySocket(socket.id);
+      socket.leave(room.code);
+      ack(result(true));
+      broadcast();
+    });
+
+    socket.on('disconnect', () => {
+      if (room.markOffline(socket.id)) broadcast();
+    });
+  });
+
+  return room;
+}

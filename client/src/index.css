@@ -1,0 +1,151 @@
+@import '@fontsource/lilita-one/latin-400.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background: theme('colors.grape');
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  /* In landscape every rem follows the screen, so text stays readable from the sofa. */
+  @screen wide {
+    html.tv {
+      font-size: clamp(11px, min(1.25vw, 2.2vh), 48px);
+    }
+  }
+
+  body {
+    @apply text-white antialiased;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button,
+  input,
+  label {
+    touch-action: manipulation;
+  }
+
+  a,
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 4px solid white;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .screen {
+    --gutter: 1.25rem;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+      max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+    background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.16), transparent 55%),
+      repeating-conic-gradient(from 6deg at 50% 40%, theme('colors.grape') 0deg 12deg, #5a1fd0 12deg 24deg);
+  }
+
+  @media (orientation: landscape) and (max-height: 480px) {
+    .screen {
+      --gutter: 0.6rem;
+    }
+  }
+
+  @media (orientation: landscape) and (min-width: 560px) and (min-height: 560px) {
+    .tv .screen {
+      height: 100vh;
+      height: 100dvh;
+    }
+  }
+
+  /* Fixed positioning follows the visible area even where browser bars shrink it. */
+  .screen.screen-fit-all {
+    position: fixed;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @screen wide {
+    .screen.screen-fit {
+      position: fixed;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+  }
+
+  .pop {
+    --pop: max(3px, 0.22rem);
+    border: max(3px, 0.13rem) solid theme('colors.ink');
+    box-shadow: var(--pop) var(--pop) 0 theme('colors.ink');
+  }
+
+  .pop-press {
+    transition: transform 90ms ease-out;
+  }
+
+  .pop-press:enabled:active,
+  a.pop-press:active {
+    transform: translate(var(--pop), var(--pop));
+    box-shadow: none;
+  }
+
+  .pop-press:disabled {
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  .pop-text {
+    text-shadow: 0.06em 0.06em 0 theme('colors.ink'), 0.1em 0.1em 0 theme('colors.ink');
+  }
+
+  .pop-text [role='timer'] {
+    text-shadow: none;
+  }
+
+  .bubble-tail::before {
+    content: '';
+    position: absolute;
+    left: -0.6rem;
+    top: 50%;
+    width: 1rem;
+    height: 1rem;
+    border: solid theme('colors.ink');
+    border-width: 0 0 max(3px, 0.13rem) max(3px, 0.13rem);
+    background: theme('colors.cream');
+    transform: translateY(-50%) rotate(45deg);
+  }
+
+  /* Rows of studio bulbs above and below the room code. */
+  .bulbs,
+  .bulbs-alt {
+    @apply absolute inset-x-3 h-2 animate-blink;
+    background: radial-gradient(circle, theme('colors.gold') 45%, transparent 50%) 0 0 / 1.5rem 0.5rem repeat-x;
+  }
+
+  .bulbs-alt {
+    background-position-x: 0.75rem;
+    animation-delay: -0.8s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

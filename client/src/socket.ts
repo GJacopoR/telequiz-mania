@@ -1,0 +1,48 @@
+import { useEffect } from 'react';
+import { io, type Socket } from 'socket.io-client';
+import type { ClientToServerEvents, ServerToClientEvents } from '@telequiz/shared';
+
+export const ACK_TIMEOUT = 3000;
+
+export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
+  autoConnect: false,
+  transports: ['websocket', 'polling'],
+  tryAllTransports: true,
+  reconnectionDelay: 500,
+  reconnectionDelayMax: 2000,
+  timeout: 5000,
+});
+
+const reconnect = () => socket.disconnect().connect();
+
+// Runs `handshake` on every connection and on wake-up, where it also reveals sockets that died in standby.
+export function useConnection(handshake: () => Promise<void>) {
+  useEffect(() => {
+    const greet = () =>
+      handshake().catch(() => {
+        if (socket.connected) reconnect();
+      });
+    const wake = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (socket.connected) greet();
+      else reconnect();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) wake();
+    };
+
+    socket.on('connect', greet);
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('online', wake);
+    socket.connect();
+
+    return () => {
+      socket.off('connect', greet);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('online', wake);
+      socket.disconnect();
+    };
+  }, [handshake]);
+}

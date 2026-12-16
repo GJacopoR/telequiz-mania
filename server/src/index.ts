@@ -1,0 +1,54 @@
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import express from 'express';
+import { getLanAddresses } from './lan';
+import { attachSocketServer } from './socket';
+
+const PORT = Number(process.env.PORT) || 3000;
+const isDev = process.argv.includes('--dev');
+const clientDir = join(import.meta.dirname, '../../client');
+
+const app = express();
+const httpServer = createServer(app);
+
+const room = attachSocketServer(httpServer, (code) => {
+  const [ip] = getLanAddresses();
+  return ip ? `http://${ip}:${PORT}/play?room=${code}` : null;
+});
+
+if (isDev) {
+  // Removes a service worker left on this origin by a previous production run.
+  app.get('/sw.js', (_req, res) => {
+    res.type('js').send(`
+      self.addEventListener('install', () => self.skipWaiting());
+      self.addEventListener('activate', (event) => event.waitUntil((async () => {
+        await self.registration.unregister();
+        for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+      })()));
+    `);
+  });
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({
+    root: clientDir,
+    server: { middlewareMode: true, hmr: { server: httpServer } },
+  });
+  app.use(vite.middlewares);
+} else {
+  const dist = join(clientDir, 'dist');
+  app.use(express.static(dist));
+  app.get(['/host', '/play'], (_req, res) => res.sendFile(join(dist, 'index.html')));
+}
+
+httpServer.on('error', (error: NodeJS.ErrnoException) => {
+  console.error(error.code === 'EADDRINUSE' ? `La porta ${PORT} è occupata. Scegline un'altra con PORT=3001` : error);
+  process.exit(1);
+});
+
+httpServer.listen(PORT, '0.0.0.0', () => {
+  const [ip, ...others] = getLanAddresses();
+  console.log(`\n  Telequiz Mania, stanza ${room.code}`);
+  console.log(`  Host (TV):  http://localhost:${PORT}/host`);
+  console.log(ip ? `  Telefoni:   http://${ip}:${PORT}/play` : '  Nessuna rete locale trovata. Usa LAN_IP=... per indicarla.');
+  if (others.length) console.log(`  Altri IP:   ${others.join(', ')} (usa LAN_IP=... per cambiare)`);
+  console.log();
+});

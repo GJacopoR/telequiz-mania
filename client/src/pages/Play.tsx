@@ -1,0 +1,134 @@
+import { useState, type FormEvent } from 'react';
+import { GAMES, NICKNAME_MAX, ROOM_CODE_LENGTH, type RoomState } from '@telequiz/shared';
+import { Button } from '../components/Button';
+import { GameIcon } from '../components/GameIcon';
+import { Logo } from '../components/Logo';
+import { StatusDot } from '../components/StatusDot';
+import { useConnection } from '../socket';
+import { playerJoin, playerLeave, playerResume, useStore } from '../store';
+import { PlayQuiz } from './PlayQuiz';
+
+export default function Play() {
+  useConnection(playerResume);
+  const room = useStore((s) => s.room);
+  const playerToken = useStore((s) => s.playerToken);
+
+  return (
+    <main className={`screen flex flex-col ${room?.quiz ? 'screen-fit' : ''}`}>
+      {!playerToken ? (
+        <>
+          <Logo className="pt-2 text-center text-5xl short:hidden" />
+          <JoinForm />
+        </>
+      ) : (
+        <Session room={room} />
+      )}
+    </main>
+  );
+}
+
+function Session({ room }: { room: RoomState | null }) {
+  if (room?.quiz) return <PlayQuiz quiz={room.quiz} />;
+  if (room) return <WaitingRoom room={room} />;
+  return (
+    <p role="status" className="m-auto text-center font-display text-3xl">
+      Rientro in studio…
+    </p>
+  );
+}
+
+const INPUT =
+  'mt-2 block h-16 w-full rounded-2xl border-[3px] border-ink bg-white px-5 font-display text-3xl text-ink';
+
+function JoinForm() {
+  const notice = useStore((s) => s.notice);
+  const [code, setCode] = useState(
+    () => new URLSearchParams(window.location.search).get('room')?.toUpperCase().slice(0, ROOM_CODE_LENGTH) ?? '',
+  );
+  const [nickname, setNickname] = useState(useStore.getState().nickname);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    await playerJoin(code, nickname);
+    setPending(false);
+  }
+
+  return (
+    <form onSubmit={submit} className="pop m-auto flex w-full max-w-md flex-col gap-4 rounded-3xl bg-cream p-5 text-ink short:max-w-2xl">
+      <h1 className="text-center font-display text-3xl">Entra in studio</h1>
+      <label className="text-lg font-bold">
+        Codice stanza
+        <input
+          className={`${INPUT} uppercase tracking-[0.3em]`}
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          maxLength={ROOM_CODE_LENGTH}
+          autoCapitalize="characters"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          required
+        />
+      </label>
+      <label className="text-lg font-bold">
+        Il tuo nome
+        <input
+          className={INPUT}
+          value={nickname}
+          onChange={(e) => setNickname(e.target.value)}
+          maxLength={NICKNAME_MAX}
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          required
+        />
+      </label>
+      {notice && (
+        <p role="alert" className="rounded-2xl bg-red px-5 py-3 text-lg font-bold text-white">
+          {notice}
+        </p>
+      )}
+      <Button type="submit" size="lg" className="mt-2" disabled={pending}>
+        {pending ? 'Un attimo…' : 'Entra in gioco'}
+      </Button>
+    </form>
+  );
+}
+
+function WaitingRoom({ room }: { room: RoomState }) {
+  const nickname = useStore((s) => s.nickname);
+  const online = useStore((s) => s.online);
+  const game = GAMES.find((g) => g.id === room.selectedGame)!;
+
+  return (
+    <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 tight:gap-3 short:max-w-3xl short:gap-2">
+      <header className="flex items-center justify-between gap-4">
+        <p role="status" className="flex items-center gap-3 text-lg font-bold">
+          <StatusDot online={online} />
+          {online ? 'In linea' : 'Riconnessione…'}
+        </p>
+        <p className="text-lg font-bold">
+          Stanza <strong className="font-display text-2xl font-normal tracking-widest text-gold">{room.code}</strong>
+        </p>
+      </header>
+
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center tight:gap-3 short:flex-row short:text-left">
+        <h1 className="max-w-full break-words pop-text font-display text-6xl leading-tight text-gold tight:text-5xl short:flex-1 short:text-center short:text-5xl">{nickname}</h1>
+        <section className="pop flex w-full animate-pop flex-col items-center gap-2 rounded-3xl bg-cream p-5 text-center text-ink tight:gap-1 tight:p-3 short:flex-1 short:gap-0 short:p-2">
+          <GameIcon gameId={game.id} className="h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10" />
+          <p className="text-lg leading-tight text-plum">Gioco scelto</p>
+          <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{game.title}</p>
+          <p className="text-lg leading-tight text-plum">{room.questionCount} domande</p>
+        </section>
+        <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>
+      </div>
+
+      <Button variant="secondary" size="sm" className="w-full" disabled={!online} onClick={playerLeave}>
+        Esci dalla stanza
+      </Button>
+    </div>
+  );
+}

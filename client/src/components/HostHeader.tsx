@@ -1,0 +1,114 @@
+import type { ReactNode } from 'react';
+import { toggleSound, useSound } from '../sound';
+import { togglePresenter, usePresenter } from '../speech';
+import { backToLobby, useStore } from '../store';
+import { Button } from './Button';
+
+export function HostHeader({ children }: { children: ReactNode }) {
+  const online = useStore((s) => s.online);
+  const quiz = useStore((s) => s.room?.quiz);
+
+  return (
+    <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 short:flex-nowrap">
+      <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-5 gap-y-2 font-display short:flex-nowrap">
+        {children}
+      </div>
+      {!online && (
+        <p
+          role="status"
+          className="pop fixed left-1/2 top-2 z-10 w-max -translate-x-1/2 rounded-full bg-amber px-5 py-1 text-xl font-bold text-ink"
+        >
+          Connessione al server in corso…
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2 short:flex-nowrap">
+        <SoundToggle compact={!!quiz} />
+        <PresenterToggle compact={!!quiz} />
+        {quiz && quiz.step !== 'finished' && (
+          <Button variant="secondary" size="sm" disabled={!online} onClick={backToLobby}>
+            Termina<span className="hidden sm:inline short:hidden"> partita</span>
+          </Button>
+        )}
+      </div>
+    </header>
+  );
+}
+
+interface ToggleProps {
+  compact: boolean;
+}
+
+function SoundToggle({ compact }: ToggleProps) {
+  const { muted, unlocked } = useSound();
+  const isOn = unlocked && !muted;
+
+  return (
+    <Toggle
+      isOn={isOn}
+      compact={compact}
+      label={isOn ? 'Audio: ON' : muted ? 'Audio: OFF' : 'Attiva audio'}
+      onClick={toggleSound}
+      icon={
+        <>
+          <path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor" />
+          {isOn ? <path d="M17 9a4 4 0 0 1 0 6m2.5-9a8 8 0 0 1 0 12" /> : <path d="m17 9 5 6m0-6-5 6" />}
+        </>
+      }
+    />
+  );
+}
+
+function PresenterToggle({ compact }: ToggleProps) {
+  const { enabled, hasVoice } = usePresenter();
+  const label = !enabled ? 'Presentatore: OFF' : hasVoice ? 'Presentatore: ON' : 'Voce italiana non disponibile';
+
+  return (
+    <Toggle
+      isOn={enabled}
+      compact={compact}
+      label={label}
+      onClick={togglePresenter}
+      icon={
+        <>
+          <rect x="8" y="2" width="8" height="12" rx="4" fill="currentColor" />
+          <path d="M4 11a8 8 0 0 0 16 0M12 19v3" />
+          {!enabled && <path d="M3 3l18 18" />}
+        </>
+      }
+    />
+  );
+}
+
+interface ToggleButtonProps extends ToggleProps {
+  isOn: boolean;
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+}
+
+function Toggle({ isOn, compact, label, icon, onClick }: ToggleButtonProps) {
+  return (
+    <Button
+      variant={isOn ? 'primary' : 'secondary'}
+      size="sm"
+      aria-label={label}
+      title={label}
+      className="flex min-w-[48px] items-center justify-center gap-2"
+      onClick={onClick}
+    >
+      <svg
+        aria-hidden
+        viewBox="0 0 24 24"
+        className="h-[max(1.5rem,20px)] w-[max(1.5rem,20px)] shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {icon}
+      </svg>
+      <span className={compact ? 'hidden sm:inline short:hidden' : ''}>{label}</span>
+    </Button>
+  );
+}
