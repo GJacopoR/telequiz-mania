@@ -10,7 +10,7 @@ import {
   type Result,
   type RoomState,
 } from '@telequiz/shared';
-import { Quiz } from './quiz';
+import { Quiz, type BankQuestion } from './quiz';
 
 interface RoomPlayer {
   id: string;
@@ -37,6 +37,7 @@ export class Room {
   private questionCount: QuestionCount = 10;
   private players: RoomPlayer[] = [];
   private quiz: Quiz | null = null;
+  private readonly usedQuestions = new Set<BankQuestion>();
 
   constructor(private readonly onTimer: () => void) {}
 
@@ -119,7 +120,7 @@ export class Room {
 
   startGame(): boolean {
     if (this.quiz || this.players.length === 0) return false;
-    this.quiz = new Quiz(this.questionCount, () => this.quizPlayers(), this.onTimer);
+    this.quiz = new Quiz(this.questionCount, this.usedQuestions, () => this.quizPlayers(), this.onTimer);
     return true;
   }
 

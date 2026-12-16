@@ -11,7 +11,7 @@ const clientDir = join(import.meta.dirname, '../../client');
 const app = express();
 const httpServer = createServer(app);
 
-const room = attachSocketServer(httpServer, (code) => {
+const { room } = attachSocketServer(httpServer, (code) => {
   const [ip] = getLanAddresses();
   return ip ? `http://${ip}:${PORT}/play?room=${code}` : null;
 });

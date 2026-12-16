@@ -25,6 +25,25 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 | `PORT` | Change the port (default 3000) |
 | `LAN_IP` | Force the address in the QR code if the detected one is wrong |
 
+## Tests
+
+Tests need Node 22.12 or later. Download the browsers once, with `npx playwright install chromium webkit`.
+
+```bash
+npm test
+npm run test:e2e
+```
+
+- `npm test`: game rules, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
+- `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
+
+Check by hand before game night:
+
+- [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
+- [ ] Rotate a phone during a question: everything stays on screen
+- [ ] Turn on audio and Gigi on the TV: the chime and the voice are clear
+- [ ] Add the app to the home screen on an iPhone and an Android phone
+
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list

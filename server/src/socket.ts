@@ -7,6 +7,24 @@ interface SocketData {
   isHost?: boolean;
 }
 
+const PAYLOAD_EVENTS = new Set([
+  'host:selectGame',
+  'host:setQuestionCount',
+  'host:removePlayer',
+  'player:join',
+  'player:resume',
+  'player:answer',
+]);
+
+// Any device on the Wi-Fi can send anything, and an exception in a handler would stop the server.
+function isWellFormed(event: unknown, args: unknown[]) {
+  if (typeof event !== 'string') return false;
+  if (!PAYLOAD_EVENTS.has(event)) return args.length === 1;
+  return args.length === 2 && typeof args[0] === 'object' && args[0] !== null;
+}
+
+const asText = (value: unknown) => (typeof value === 'string' ? value : '');
+
 const result = (ok: boolean): Result => (ok ? { ok } : { ok, error: 'NOT_ALLOWED' });
 
 export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null) {
@@ -24,6 +42,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     socket.use(([event, ...args], next) => {
       const ack = args.at(-1);
       if (typeof ack !== 'function') return;
+      if (!isWellFormed(event, args)) return ack(result(false));
       if (event.startsWith('host:') && event !== 'host:join' && !socket.data.isHost) return ack(result(false));
       next();
     });
@@ -81,7 +100,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     });
 
     socket.on('player:join', (payload, ack) => {
-      const joined = room.join(String(payload.code), String(payload.nickname), socket.id);
+      const joined = room.join(asText(payload.code), asText(payload.nickname), socket.id);
       if (!joined.ok) return ack(joined);
       const { token, id } = joined.player;
       socket.join(room.code);
@@ -117,5 +136,5 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     });
   });
 
-  return room;
+  return { io, room };
 }
