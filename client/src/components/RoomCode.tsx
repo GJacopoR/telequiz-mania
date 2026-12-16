@@ -3,7 +3,7 @@ export function RoomCode({ code }: { code: string }) {
     <div className="relative w-full max-w-[20.5rem] rounded-3xl bg-ink px-4 py-7">
       <span aria-hidden className="bulbs top-2.5" />
       <span aria-hidden className="bulbs-alt top-2.5" />
-      <p key={code} aria-label={`Codice stanza ${[...code].join(' ')}`} className="flex justify-center gap-2">
+      <p key={code} role="img" aria-label={`Codice stanza ${[...code].join(' ')}`} className="flex justify-center gap-2">
         {[...code].map((letter, i) => (
           <span
             key={i}
