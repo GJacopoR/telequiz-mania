@@ -1,4 +1,4 @@
-import { MAX_WRONG_GUESSES, wrongGuessPenalty, type CatenaOwn, type CatenaState, type ChainLink } from '@telequiz/shared';
+import { MAX_WRONG_GUESSES, TEAMS, wrongGuessPenalty, type CatenaOwn, type CatenaState, type ChainLink, type TeamId } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './chains.json';
 import { drawFresh } from './draw';
@@ -28,17 +28,22 @@ export const normalizeGuess = (text: string) =>
 export const maxShownLetters = (length: number) => Math.min(Math.floor(length * 0.75), length - 1);
 
 export class Catena extends BaseGame<{ points: number }> {
-  protected readonly revealMs = 6_000;
   private readonly chains: Chain[];
   private index = -1;
   private hints = 0;
-  private wrongGuesses = new Map<string, Set<string>>();
+  // By side: what they typed, under its normalized form.
+  private wrongGuesses = new Map<string, Map<string, string>>();
   private lastGuessAt = new Map<string, number>();
 
   constructor(count: number, used: Set<Chain>, getPlayers: () => GamePlayer[], onTimer: () => void) {
     super(getPlayers, onTimer);
     this.chains = drawFresh(bank as Chain[], count, used);
     this.startWord();
+  }
+
+  // Teams race for each word, so the solution stays up for less.
+  protected get revealMs() {
+    return this.teams ? 4_000 : 6_000;
   }
 
   toState(): CatenaState {
@@ -62,6 +67,7 @@ export class Catena extends BaseGame<{ points: number }> {
         prefix: this.prefix(this.hints),
         solvedIds: [...this.moves.keys()],
         wrongGuesses,
+        teamWrong: this.teams && (Object.fromEntries(TEAMS.map(({ id }) => [id, this.triedBy(id).size])) as Record<TeamId, number>),
       };
     }
     if (this.step === 'reveal') {
@@ -82,6 +88,7 @@ export class Catena extends BaseGame<{ points: number }> {
       kind: 'catena',
       prefix: this.prefix(this.hints + wrong),
       wrong,
+      tried: [...this.triedBy(this.sideOf(playerId)).values()],
       isBlocked: wrong >= MAX_WRONG_GUESSES,
       word: this.moves.has(playerId) ? this.current.words[1] : null,
     };
@@ -96,7 +103,8 @@ export class Catena extends BaseGame<{ points: number }> {
     if (this.moves.has(playerId)) return reply('right');
 
     const guess = normalizeGuess(text);
-    const tried = this.wrongGuesses.get(playerId) ?? new Set<string>();
+    const side = this.sideOf(playerId);
+    const tried = this.triedBy(side);
     if (guess === '' || tried.has(guess)) return reply('repeated');
 
     const now = Date.now();
@@ -109,10 +117,11 @@ export class Catena extends BaseGame<{ points: number }> {
       const points = Math.max(MIN_POINTS, this.speedPoints(wrongGuessPenalty(tried.size)));
       this.moves.set(playerId, { points });
     } else {
-      this.wrongGuesses.set(playerId, tried.add(guess));
+      this.wrongGuesses.set(side, new Map(tried).set(guess, text.trim()));
     }
     const result = reply(isRight ? 'right' : 'wrong');
-    this.revealIfComplete();
+    if (isRight && this.teams) this.skipTimer();
+    else this.revealIfComplete();
     return result;
   }
 
@@ -146,6 +155,11 @@ export class Catena extends BaseGame<{ points: number }> {
     return super.isDone(playerId) || this.wrongOf(playerId) >= MAX_WRONG_GUESSES;
   }
 
+  // Only the first right guess scores, for the whole team.
+  protected teamPoints(members: GamePlayer[]) {
+    return members.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
+  }
+
   private get current() {
     return this.chains[this.index];
   }
@@ -159,7 +173,11 @@ export class Catena extends BaseGame<{ points: number }> {
   }
 
   private wrongOf(playerId: string) {
-    return this.wrongGuesses.get(playerId)?.size ?? 0;
+    return this.triedBy(this.sideOf(playerId)).size;
+  }
+
+  private triedBy(side: string): ReadonlyMap<string, string> {
+    return this.wrongGuesses.get(side) ?? new Map();
   }
 
   private startWord() {

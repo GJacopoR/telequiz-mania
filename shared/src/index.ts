@@ -8,19 +8,15 @@ export interface Game {
   id: GameId;
   title: string;
   available: boolean;
-  supportsTeams: boolean;
 }
 
 export const GAMES: Game[] = [
-  { id: 'quiz', title: 'Quiz a risposta multipla', available: true, supportsTeams: true },
-  { id: 'catena', title: 'La Catena di Parole', available: true, supportsTeams: false },
-  { id: 'intesa', title: 'L’Intesa Vincente', available: false, supportsTeams: false },
-  { id: 'scossa', title: 'La Scossa', available: false, supportsTeams: false },
-  { id: 'ghigliottina', title: 'La Ghigliottina', available: false, supportsTeams: false },
+  { id: 'quiz', title: 'Quiz a risposta multipla', available: true },
+  { id: 'catena', title: 'La Catena di Parole', available: true },
+  { id: 'intesa', title: 'L’Intesa Vincente', available: false },
+  { id: 'scossa', title: 'La Scossa', available: false },
+  { id: 'ghigliottina', title: 'La Ghigliottina', available: false },
 ];
-
-export const isPlayable = (gameId: GameId, mode: GameMode) =>
-  GAMES.some((g) => g.id === gameId && g.available && (mode === 'solo' || g.supportsTeams));
 
 export const TEAMS: { id: TeamId; name: string; shortName: string }[] = [
   { id: 'a', name: 'Squadra Fucsia', shortName: 'Fucsia' },
@@ -142,6 +138,8 @@ export interface WordStep extends CatenaBase, TimedStep {
   prefix: string;
   solvedIds: string[];
   wrongGuesses: number;
+  // Null in solo mode.
+  teamWrong: Record<TeamId, number> | null;
 }
 
 export interface WordRevealStep extends CatenaBase {
@@ -159,11 +157,12 @@ export type CatenaState = WordStep | WordRevealStep | CatenaStandingsStep;
 
 export type GameState = QuizState | CatenaState;
 
-// What a player already did in the open round, sent only to that player.
+// What a player, or their team, already did in the open round. Sent only to them.
 export interface CatenaOwn {
   kind: 'catena';
   prefix: string;
   wrong: number;
+  tried: string[];
   isBlocked: boolean;
   // The answer, once guessed.
   word: string | null;

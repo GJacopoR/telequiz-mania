@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import type { Player } from '@telequiz/shared';
+import type { Player, TeamId } from '@telequiz/shared';
 import { playTick } from '../sound';
 import { HostHeader } from './HostHeader';
 import { TeamChips } from './TeamChips';
@@ -33,9 +33,11 @@ interface CountdownProps {
   endsAt: number;
   doneIds: string[];
   players: Player[];
+  // Replaces the count of who is done, in a team match.
+  teamText?: (teamId: TeamId) => string;
 }
 
-export function Countdown({ label, endsAt, doneIds, players }: CountdownProps) {
+export function Countdown({ label, endsAt, doneIds, players, teamText }: CountdownProps) {
   const seconds = useSecondsLeft(endsAt);
   const progress = (members: Player[]) => {
     const isDone = ({ id }: Player) => doneIds.includes(id);
@@ -49,7 +51,7 @@ export function Countdown({ label, endsAt, doneIds, players }: CountdownProps) {
   return (
     <>
       {players.some((p) => p.teamId) ? (
-        <TeamChips>{(teamId) => progress(players.filter((p) => p.teamId === teamId))}</TeamChips>
+        <TeamChips>{teamText ?? ((teamId) => progress(players.filter((p) => p.teamId === teamId)))}</TeamChips>
       ) : (
         <span className="whitespace-nowrap">
           {label}: <span className="text-gold">{progress(players)}</span>

@@ -275,9 +275,9 @@ describe('anti-cheat', () => {
           while (room.hint());
           guess('Bruno', word);
           expect(Object.keys(current()).sort()).toEqual(
-            ['after', 'before', 'durationMs', 'endsAt', 'index', 'kind', 'prefix', 'serverNow', 'solvedIds', 'standings', 'step', 'teams', 'total', 'wrongGuesses'],
+            ['after', 'before', 'durationMs', 'endsAt', 'index', 'kind', 'prefix', 'serverNow', 'solvedIds', 'standings', 'step', 'teamWrong', 'teams', 'total', 'wrongGuesses'],
           );
-          expect(Object.keys(own(anna.id)).sort()).toEqual(['isBlocked', 'kind', 'prefix', 'word', 'wrong']);
+          expect(Object.keys(own(anna.id)).sort()).toEqual(['isBlocked', 'kind', 'prefix', 'tried', 'word', 'wrong']);
           expect(current().prefix.length).toBeLessThan(word.length);
           expect(leaksWord(JSON.stringify([state(), own(anna.id)]), word)).toBe(false);
           expect(own(bruno.id).word).toBe(word);
@@ -299,7 +299,9 @@ describe('match flow', () => {
     expect(step()).toBe('word');
     vi.advanceTimersByTime(1);
     expect(step()).toBe('reveal');
-    vi.advanceTimersByTime(6_000);
+    vi.advanceTimersByTime(5_999);
+    expect(step()).toBe('reveal');
+    vi.advanceTimersByTime(1);
     expect(current()).toMatchObject({ index: 1 });
   });
 

@@ -128,7 +128,7 @@ for (const presenter of [false, true]) {
     for (const name of ['Nonno Ettore', 'Marco', 'Chiara']) await game.join(host, name);
     await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
     await startMatch(host);
-    await expectFits(host, 'question', HOST_SIZES);
+    await expectFits(host, 'question', [[390, 720], ...HOST_SIZES]);
     await answer(phone, 'right');
     await button(host, 'Salta il tempo').click();
     await expect(button(host, 'Prossima domanda')).toBeVisible();
@@ -215,6 +215,31 @@ for (const presenter of [false, true]) {
     await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
   });
 }
+
+test('catena team screens fit', async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Turchese');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Fucsia');
+  await startCatena(host);
+  for (const word of ['precipitevolissimevolmente', 'straordinariamente', 'sbagliatissimamente']) {
+    await phone.getByLabel('La tua parola').fill(word);
+    await button(phone, 'Invia').click();
+    await expect(phone.getByText(`Già provate: ${word}`)).toBeVisible();
+    // The server refuses faster guesses.
+    await phone.waitForTimeout(500);
+  }
+  await stretchWord(phone, 7);
+  await stretchWord(host, 7);
+  await expectFits(phone, 'word', [...PORTRAIT, ...ROTATED]);
+  await expectFits(host, 'word', [[390, 720], ...HOST_SIZES]);
+
+  await button(host, 'Salta').click();
+  await expect(phone.getByText('Nessuna squadra ha indovinato')).toBeVisible();
+  await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
+});
 
 test('catena player screens fit, even above an open keyboard', async ({ game }) => {
   const host = await game.openHost();

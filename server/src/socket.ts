@@ -40,6 +40,9 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
   });
   const room: Room = new Room(() => broadcast());
   const broadcast = () => io.to(room.code).emit('room:state', room.toState());
+  const sendOwn = (moves: ReturnType<Room['ownMoves']>) => {
+    for (const { socketId, own } of moves) io.to(socketId).emit('player:own', own);
+  };
 
   io.on('connection', (socket) => {
     socket.use(([event, ...args], next) => {
@@ -83,7 +86,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:hint', (ack) => {
       ack(result(room.hint()));
-      for (const { socketId, own } of room.ownMoves()) io.to(socketId).emit('player:own', own);
+      sendOwn(room.ownMoves());
       broadcast();
     });
 
@@ -148,7 +151,9 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const guess = room.guess(socket.id, payload.index, text);
       if (typeof guess === 'string') return ack({ ok: false, error: guess });
       ack({ ok: true, ...guess });
-      if (guess.outcome !== 'repeated') broadcast();
+      if (guess.outcome === 'repeated') return;
+      sendOwn(room.teamMoves(socket.id));
+      broadcast();
     });
 
     socket.on('player:leave', (ack) => {

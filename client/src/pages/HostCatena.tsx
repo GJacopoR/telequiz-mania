@@ -5,6 +5,7 @@ import { Gigi } from '../components/Gigi';
 import { LetterTiles } from '../components/LetterTiles';
 import { ACTION, Countdown, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
+import { TeamChips } from '../components/TeamChips';
 import { TimerBar } from '../components/Timer';
 import { usePresenter } from '../speech';
 import { askHint, nextStep, skipTimer, useStore } from '../store';
@@ -30,7 +31,7 @@ function ChainView({ game, players }: { game: WordStep | WordRevealStep; players
   const reveal = game.step === 'reveal' ? game : null;
   const [before, letters, after] = game.step === 'word' ? [game.before, game.prefix, game.after] : game.words;
   const solved = reveal ? reveal.results.filter((r) => r.points > 0).length : 0;
-  const mood = !reveal ? 'neutral' : solved * 2 >= reveal.results.length ? 'happy' : 'surprised';
+  const mood = !reveal ? 'neutral' : solved * 2 >= reveal.results.length || (game.teams && solved > 0) ? 'happy' : 'surprised';
   const letterSize =
     letters.length > 7 ? 'text-2xl sm:text-5xl wide:text-6xl short:text-3xl' : 'text-3xl sm:text-5xl wide:text-7xl short:text-4xl';
 
@@ -41,9 +42,20 @@ function ChainView({ game, players }: { game: WordStep | WordRevealStep; players
           <h1 className="whitespace-nowrap">
             Parola <span className="text-gold">{`${game.index + 1}/${game.total}`}</span>
           </h1>
-          <span className="ml-auto flex items-center gap-4">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 short:flex-nowrap">
             {game.step === 'word' ? (
-              <Countdown label="Indovinato" endsAt={game.endsAt} doneIds={game.solvedIds} players={players} />
+              <>
+                {game.teamWrong && <span className="text-2xl short:text-xl">Errori</span>}
+                <Countdown
+                  label="Indovinato"
+                  endsAt={game.endsAt}
+                  doneIds={game.solvedIds}
+                  players={players}
+                  teamText={game.teamWrong ? (teamId) => `${game.teamWrong![teamId]}` : undefined}
+                />
+              </>
+            ) : game.teams ? (
+              <TeamChips>{(teamId) => `+${game.teams!.find((t) => t.teamId === teamId)!.gained}`}</TeamChips>
             ) : (
               <span>{solved === 0 ? 'Nessuno ha indovinato' : `Indovinata da ${solved}`}</span>
             )}

@@ -64,7 +64,7 @@ Both are shuffled in every match, and nothing repeats until everything has been 
 
 - **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
 - **MVP:** the player with the most personal points, shown on the podium.
-- **La Catena di Parole:** solo only for now.
+- **La Catena di Parole:** teams race for each word. See below.
 
 ## La Catena di Parole
 
@@ -73,6 +73,7 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 - **Score:** `max(200, 1000 + 500 × time left − min(800, 100 × wrong guesses))`, or 0 if not solved.
 - **Wrong guesses:** each new one shows one more letter, only on that player's phone, up to 75% of the word. Repeated guesses are free. After 12, the player waits for the solution.
 - **Aiuto:** gives everyone one more letter for free, within the same limit.
+- **Teams:** wrong guesses, the limit of 12 and the letters they reveal are shared by the team, and only its phones show them, with the words already tried. The first right guess scores for that team only and ends the word. The solution stays up for 4 seconds instead of 6.
 - **Length:** never shown or sent before the reveal.
 
 ## Presenter

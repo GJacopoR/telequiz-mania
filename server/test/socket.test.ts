@@ -255,6 +255,41 @@ describe('catena', () => {
   });
 });
 
+describe('catena in teams', () => {
+  it('sends letters and tried words to teammates only', async () => {
+    const { client: host } = await connectHost();
+    const players = { anna: await connectPlayer('Anna'), aldo: await connectPlayer('Aldo'), bruno: await connectPlayer('Bruno') };
+    const { anna, aldo, bruno } = players;
+    await host.emitWithAck('host:setMode', { mode: 'squadre' });
+    await anna.client.emitWithAck('player:chooseTeam', { teamId: 'a' });
+    await aldo.client.emitWithAck('player:chooseTeam', { teamId: 'a' });
+    await bruno.client.emitWithAck('player:chooseTeam', { teamId: 'b' });
+    await host.emitWithAck('host:selectGame', { gameId: 'catena' });
+    await host.emitWithAck('host:startGame');
+    await waitForStep(bruno.client, 'word');
+
+    const received: Record<string, string[]> = { aldo: [], bruno: [], host: [] };
+    aldo.client.onAny((...args) => received.aldo.push(JSON.stringify(args)));
+    bruno.client.onAny((...args) => received.bruno.push(JSON.stringify(args)));
+    host.onAny((...args) => received.host.push(JSON.stringify(args)));
+
+    const word = hiddenWord(bruno.client.state!);
+    await raw(anna.client, 'player:guess', { index: 0, text: 'zzzprova' });
+    await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ teamWrong: { a: 1, b: 0 } }));
+    await vi.waitFor(() => expect(received.aldo.join()).toContain('zzzprova'));
+    expect(received.aldo.join()).toContain(`"prefix":"${word.slice(0, 2).toUpperCase()}"`);
+    for (const other of [received.bruno, received.host]) {
+      expect(other.join()).not.toContain('zzzprova');
+      expect(other.join()).not.toContain('player:own');
+      expect(other.join()).toContain(`"prefix":"${word[0].toUpperCase()}"`);
+    }
+
+    await raw(aldo.client, 'player:guess', { index: 0, text: word });
+    await waitForStep(bruno.client, 'reveal');
+    expect(bruno.client.state!.game!.teams).toMatchObject([{ teamId: 'a' }, { teamId: 'b', score: 0 }]);
+  });
+});
+
 describe('malformed messages', () => {
   it.each([
     ['a missing payload', 'player:join'],
