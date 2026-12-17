@@ -5,6 +5,7 @@ import {
   normalizeNickname,
   type ErrorCode,
   type GameId,
+  type GameMode,
   type HostJoinResult,
   type OwnMove,
   type PlayerAnswerResult,
@@ -13,6 +14,8 @@ import {
   type PlayerResumeResult,
   type Result,
   type RoomState,
+  type TeamId,
+  type TeamStanding,
 } from '@telequiz/shared';
 import { ACK_TIMEOUT, socket } from './socket';
 
@@ -79,6 +82,7 @@ export async function hostJoin() {
 }
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
+export const setMode = (mode: GameMode) => socket.emit('host:setMode', { mode }, ignoreAck);
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);
@@ -118,6 +122,15 @@ export async function playerJoin(code: string, rawNickname: string) {
     setState({ notice: 'Il server non risponde. Controlla di essere sul Wi-Fi di casa e riprova.' });
   }
 }
+
+export const chooseTeam = (teamId: TeamId) => socket.emit('player:chooseTeam', { teamId }, ignoreAck);
+
+// Null in solo mode.
+export const useMyTeam = (): TeamStanding | null =>
+  useStore(({ room, playerId }) => {
+    const me = room?.players.find((p) => p.id === playerId);
+    return room?.game?.teams?.find((t) => t.teamId === me?.teamId) ?? null;
+  });
 
 export async function playerAnswer(index: number, choice: number) {
   setState({ own: { kind: 'quiz', choice } });

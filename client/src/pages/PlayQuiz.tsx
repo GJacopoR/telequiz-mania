@@ -2,7 +2,7 @@ import type { QuestionStep, RevealStep, Standing } from '@telequiz/shared';
 import { OPTIONS, OptionBadge } from '../components/options';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
 import { TimerBar, useSecondsLeft } from '../components/Timer';
-import { playerAnswer, useStore } from '../store';
+import { playerAnswer, useMyTeam, useStore } from '../store';
 
 export function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
   const { question, index, endsAt, durationMs } = quiz;
@@ -56,10 +56,12 @@ export function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
 export function QuizFeedback({ quiz, me }: { quiz: RevealStep; me: Standing }) {
   const result = quiz.results.find((r) => r.playerId === me.playerId);
   const { letter } = OPTIONS[quiz.correctIndex];
+  const team = useMyTeam();
+  const note = team ? `Squadra: +${team.gained} pt` : undefined;
   const solution = `${letter}: ${quiz.question.options[quiz.correctIndex]}`;
 
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima domanda." />;
-  if (result.points > 0) return <Panel color="bg-emerald text-white" title="Risposta esatta!" text={`+${result.points} pt`} big />;
-  if (result.choice !== null) return <Panel color="bg-red text-white" title="Risposta errata" text={`Era ${solution}`} />;
-  return <Panel color="bg-amber text-ink" title="Tempo scaduto" text={`Era ${solution}`} />;
+  if (result.points > 0) return <Panel color="bg-emerald text-white" title="Risposta esatta!" text={`+${result.points} pt`} note={note} big />;
+  if (result.choice !== null) return <Panel color="bg-red text-white" title="Risposta errata" text={`Era ${solution}`} note={note} />;
+  return <Panel color="bg-amber text-ink" title="Tempo scaduto" text={`Era ${solution}`} note={note} />;
 }

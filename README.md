@@ -34,7 +34,7 @@ npm test
 npm run test:e2e
 ```
 
-- `npm test`: game rules, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
+- `npm test`: game rules, teams, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
 - `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
 
 Check by hand before game night:
@@ -57,6 +57,14 @@ Both are shuffled in every match, and nothing repeats until everything has been 
 
 - `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
 - `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
+
+## Teams
+
+"Squadre" in the lobby splits the players into two fixed teams, Squadra Fucsia and Squadra Turchese. Players can switch on their phones until the match starts, and late ones join the smaller team. Each team needs at least one connected player to start.
+
+- **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
+- **MVP:** the player with the most personal points, shown on the podium.
+- **La Catena di Parole:** solo only for now.
 
 ## La Catena di Parole
 

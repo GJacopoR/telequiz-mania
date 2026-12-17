@@ -206,7 +206,7 @@ describe('anti-cheat', () => {
     answerRight('Anna');
     const quiz = quizAt(state(), 'question');
     expect(Object.keys(quiz).sort()).toEqual(
-      ['answeredIds', 'durationMs', 'endsAt', 'index', 'kind', 'question', 'serverNow', 'standings', 'step', 'total'].sort(),
+      ['answeredIds', 'durationMs', 'endsAt', 'index', 'kind', 'question', 'serverNow', 'standings', 'step', 'teams', 'total'].sort(),
     );
     expect(Object.keys(quiz.question).sort()).toEqual(['category', 'options', 'text']);
   });

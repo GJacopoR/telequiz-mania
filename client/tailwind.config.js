@@ -20,6 +20,8 @@ export default {
         amber: '#ffb01f',
         emerald: '#0a8048',
         rust: '#a63f00',
+        fucsia: '#c9178f',
+        turchese: '#2ad0d0',
       },
       fontFamily: {
         display: ['"Lilita One"', 'system-ui', 'sans-serif'],

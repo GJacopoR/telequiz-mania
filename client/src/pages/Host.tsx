@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { GAMES, MATCH_LENGTHS, MATCH_UNITS, type RoomState } from '@telequiz/shared';
+import { useEffect, type ReactNode } from 'react';
+import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, isPlayable, type GameMode, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
@@ -10,7 +10,7 @@ import { RoomCode } from '../components/RoomCode';
 import { useConnection } from '../socket';
 import { unlockSound } from '../sound';
 import { primeSpeech } from '../speech';
-import { hostJoin, removePlayer, selectGame, setMatchLength, startGame, useStore } from '../store';
+import { hostJoin, removePlayer, selectGame, setMatchLength, setMode, startGame, useStore } from '../store';
 import { HostGame } from './HostGame';
 
 export default function Host() {
@@ -51,8 +51,14 @@ export default function Host() {
   );
 }
 
+const MODES: { id: GameMode; label: string }[] = [
+  { id: 'solo', label: 'Solo' },
+  { id: 'squadre', label: 'Squadre' },
+];
+
 function Lobby({ room, online }: { room: RoomState; online: boolean }) {
-  const { players, selectedGame, matchLength, code } = room;
+  const { players, mode, selectedGame, matchLength, code } = room;
+  const isReady = canStart(mode, players);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
@@ -64,34 +70,37 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
               key={game.id}
               game={game}
               selected={game.id === selectedGame}
+              isPlayable={isPlayable(game.id, mode)}
               onSelect={() => selectGame(game.id)}
             />
           ))}
         </section>
         <div className="flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label="Modalità" className="flex items-center gap-2">
+            {MODES.map(({ id, label }) => (
+              <Choice key={id} isChosen={id === mode} onClick={() => setMode(id)}>
+                {label}
+              </Choice>
+            ))}
+          </div>
           <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
             <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
             {MATCH_LENGTHS[selectedGame].map((count) => (
-              <button
-                key={count}
-                type="button"
-                aria-pressed={count === matchLength[selectedGame]}
-                onClick={() => setMatchLength(count)}
-                className={`h-[max(3.5rem,48px)] w-[max(4rem,48px)] pop pop-press rounded-2xl font-display text-3xl text-ink ${
-                  count === matchLength[selectedGame] ? 'bg-gold' : 'bg-cream'
-                }`}
-              >
+              <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>
                 {count}
-              </button>
+              </Choice>
             ))}
           </div>
-          <Button size="lg" disabled={!online || players.length === 0} onClick={startGame}>
+          <Button size="lg" disabled={!online || !isReady} onClick={startGame}>
             Inizia partita
           </Button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
           <h2 className="pop-text font-display text-3xl">
             Giocatori <span className="text-gold">{players.length}</span>
+            {players.length > 0 && !isReady && (
+              <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
+            )}
           </h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <PlayerList players={players} onRemove={removePlayer} />
@@ -99,6 +108,21 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         </section>
       </div>
     </div>
+  );
+}
+
+function Choice({ isChosen, onClick, children }: { isChosen: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isChosen}
+      onClick={onClick}
+      className={`h-[max(3.5rem,48px)] min-w-[max(4rem,48px)] pop pop-press rounded-2xl px-3 font-display text-3xl text-ink ${
+        isChosen ? 'bg-gold' : 'bg-cream'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

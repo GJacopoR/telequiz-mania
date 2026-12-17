@@ -1,10 +1,12 @@
 import type { Standing } from '@telequiz/shared';
-import { playerLeave, useStore } from '../store';
+import { playerLeave, useMyTeam, useStore } from '../store';
+import { TEAM_COLORS, teamOf } from '../teams';
 import { Button } from './Button';
 import { StatusDot } from './StatusDot';
 
 export function PlayerBar({ me, seconds, message }: { me: Standing; seconds?: number; message?: string }) {
   const online = useStore((s) => s.online);
+  const team = useMyTeam();
 
   return (
     <header className="flex min-h-[2.5rem] shrink-0 items-center gap-3 font-display text-xl short:min-h-[2rem]">
@@ -15,7 +17,13 @@ export function PlayerBar({ me, seconds, message }: { me: Standing; seconds?: nu
           {message}
         </span>
       )}
-      <span className="pop-text whitespace-nowrap text-gold">{me.score} pt</span>
+      {team ? (
+        <span data-team={team.teamId} className={`whitespace-nowrap rounded-xl border-[3px] border-ink px-2 leading-tight ${TEAM_COLORS[team.teamId]}`}>
+          {teamOf(team.teamId).shortName} {team.score}
+        </span>
+      ) : (
+        <span className="pop-text whitespace-nowrap text-gold">{me.score} pt</span>
+      )}
       {seconds !== undefined && (
         <span
           role="timer"
@@ -55,7 +63,30 @@ interface ScoreCardProps {
   isFinished: boolean;
 }
 
+const OUTCOMES = {
+  ahead: ['In testa', 'Avete vinto!'],
+  tied: ['In parità', 'Pareggio!'],
+  behind: ['Secondi', 'Secondo posto'],
+};
+
 export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
+  const team = useMyTeam();
+  const isTied = useStore((s) => s.room?.game?.teams?.every((t) => t.rank === 1) ?? false);
+
+  if (team) {
+    const [current, final] = OUTCOMES[isTied ? 'tied' : team.rank === 1 ? 'ahead' : 'behind'];
+    return (
+      <section className={`flex min-w-0 flex-1 flex-col pop justify-center rounded-3xl px-5 py-6 text-center tight:py-3 short:py-2 ${TEAM_COLORS[team.teamId]}`}>
+        <p className="text-lg font-bold short:hidden">{teamOf(team.teamId).name}</p>
+        <p className={`font-display leading-none ${isFinished ? 'text-6xl tight:text-5xl short:text-4xl' : 'text-5xl short:text-4xl'}`}>{isFinished ? final : current}</p>
+        <p className="mt-3 font-display text-3xl short:mt-1">{team.score} punti</p>
+        <p className="text-lg font-bold">
+          {isFinished && me.rank === 1 && me.score > 0 ? `MVP della partita con ${me.score} punti!` : `I tuoi punti: ${me.score}`}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="flex min-w-0 flex-1 flex-col pop justify-center rounded-3xl bg-cream px-5 py-6 text-center text-ink tight:py-3 short:py-2">
       <p className="text-lg text-plum">{isFinished ? 'Posizione finale' : 'Sei in posizione'}</p>
