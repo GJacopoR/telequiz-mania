@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, Result, ServerToClientEvents } from '@telequiz/shared';
+import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
 import { Room } from './room';
 
 interface SocketData {
@@ -9,11 +9,12 @@ interface SocketData {
 
 const PAYLOAD_EVENTS = new Set([
   'host:selectGame',
-  'host:setQuestionCount',
+  'host:setMatchLength',
   'host:removePlayer',
   'player:join',
   'player:resume',
   'player:answer',
+  'player:guess',
 ]);
 
 // Any device on the Wi-Fi can send anything, and an exception in a handler would stop the server.
@@ -58,8 +59,8 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       broadcast();
     });
 
-    socket.on('host:setQuestionCount', (payload, ack) => {
-      ack(result(room.setQuestionCount(payload.count)));
+    socket.on('host:setMatchLength', (payload, ack) => {
+      ack(result(room.setMatchLength(payload.length)));
       broadcast();
     });
 
@@ -70,6 +71,12 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:skipTimer', (ack) => {
       ack(result(room.skipTimer()));
+      broadcast();
+    });
+
+    socket.on('host:hint', (ack) => {
+      ack(result(room.hint()));
+      for (const { socketId, own } of room.ownMoves()) io.to(socketId).emit('player:own', own);
       broadcast();
     });
 
@@ -104,7 +111,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       if (!joined.ok) return ack(joined);
       const { token, id } = joined.player;
       socket.join(room.code);
-      ack({ ok: true, playerToken: token, playerId: id, choice: room.choiceOf(id), room: room.toState() });
+      ack({ ok: true, playerToken: token, playerId: id, own: room.ownMove(id), room: room.toState() });
       broadcast();
     });
 
@@ -114,7 +121,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const { player, previousSocketId } = resumed;
       if (previousSocketId && previousSocketId !== socket.id) io.in(previousSocketId).disconnectSockets(true);
       socket.join(room.code);
-      ack({ ok: true, playerId: player.id, choice: room.choiceOf(player.id), room: room.toState() });
+      ack({ ok: true, playerId: player.id, own: room.ownMove(player.id), room: room.toState() });
       broadcast();
     });
 
@@ -122,6 +129,14 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const choice = room.answer(socket.id, payload.index, payload.choice);
       ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
       broadcast();
+    });
+
+    socket.on('player:guess', (payload, ack) => {
+      const text = asText(payload.text).slice(0, GUESS_MAX);
+      const guess = room.guess(socket.id, payload.index, text);
+      if (typeof guess === 'string') return ack({ ok: false, error: guess });
+      ack({ ok: true, ...guess });
+      if (guess.outcome !== 'repeated') broadcast();
     });
 
     socket.on('player:leave', (ack) => {

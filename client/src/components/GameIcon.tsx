@@ -10,6 +10,12 @@ const ICONS: Record<GameId, ReactNode> = {
       <rect x="26" y="26" width="18" height="15" rx="4" fill="#0a8048" />
     </>
   ),
+  intesa: (
+    <>
+      <path d="M6 6h22a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H16l-8 7v-7H6a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#ff4f9a" />
+      <path d="M22 18h20a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4h-2v7l-8-7H22a4 4 0 0 1-4-4V22a4 4 0 0 1 4-4z" fill="#1f5be3" />
+    </>
+  ),
   scossa: <path d="M28 3 9 27h12l-3 18 21-26H26z" fill="#ffcf24" />,
   ghigliottina: (
     <>

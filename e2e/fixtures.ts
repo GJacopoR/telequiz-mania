@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import chains from '../server/src/chains.json' with { type: 'json' };
 import bank from '../server/src/questions.json' with { type: 'json' };
 
 export interface Options {
@@ -115,4 +116,39 @@ export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
   const right = await correctIndex(phone);
   await answers(phone).nth(kind === 'right' ? right : (right + 1) % 4).click();
+}
+
+export async function startCatena(host: Page, length = 5) {
+  await button(host, 'La Catena di Parole').click();
+  await button(host, new RegExp(`^${length}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
+}
+
+export async function hiddenWord(phone: Page) {
+  const before = await phone.locator('[data-word=before]').textContent();
+  const after = await phone.locator('[data-word=after]').textContent();
+  return chains.find((c) => c.words[0] === before && c.words[2] === after)!.words[1];
+}
+
+// Restarts until the hidden word is long enough.
+export async function startWithWordOf(host: Page, phone: Page, minLength: number) {
+  await startCatena(host);
+  while ((await hiddenWord(phone)).length < minLength) {
+    await button(host, /^Termina/).click();
+    await startCatena(host);
+    await expect(phone.getByLabel('La tua parola')).toBeVisible();
+  }
+  return hiddenWord(phone);
+}
+
+export async function guess(phone: Page, word: string) {
+  await phone.getByLabel('La tua parola').fill(word);
+  await button(phone, 'Invia').click();
+}
+
+// Checks the drawn tiles as well as their label: an empty one would give the length away.
+export async function expectLetters(page: Page, letters: string) {
+  const tiles = page.getByRole('img', { name: `Inizia per ${letters.toUpperCase()}`, exact: true });
+  await expect(tiles.locator('> *')).toHaveText([...letters.toUpperCase()]);
 }

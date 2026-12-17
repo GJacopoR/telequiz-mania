@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, expect, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, startCatena, startMatch, test } from './fixtures';
 
 // Rotated phones lose height to the browser bars.
 const ROTATED = [[844, 330], [667, 310], [568, 250]];
@@ -15,7 +15,7 @@ const findProblems = (page: Page) =>
     const problems: string[] = [];
     if (scrollWidth > innerWidth) problems.push(`scrolls sideways by ${scrollWidth - innerWidth}px`);
     if (innerWidth > innerHeight && scrollHeight > innerHeight) problems.push(`scrolls by ${scrollHeight - innerHeight}px`);
-    for (const el of document.querySelectorAll('button, header, h1, ol, [role=timer]')) {
+    for (const el of document.querySelectorAll('button, header, h1, ol, input, [data-word], [role=img], [role=timer]')) {
       const { left, right, top, bottom, width } = el.getBoundingClientRect();
       const name = `${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent)!.slice(0, 30)}"`;
       if (width === 0) continue;
@@ -31,6 +31,14 @@ const findProblems = (page: Page) =>
       const overflows = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
       if (overflows) problems.push(`"${el.textContent!.slice(0, 30)}" does not fit in its box`);
     }
+    for (const tile of document.querySelectorAll('p[role=img] > span')) {
+      if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
+    }
+    const row = [...document.querySelectorAll('[data-word], p[role=img]')].filter((el) => el.getClientRects().length > 0);
+    row.slice(1).forEach((el, i) => {
+      const [a, b] = [row[i].getBoundingClientRect(), el.getBoundingClientRect()];
+      if (a.bottom > b.top + 1 && a.right > b.left + 1) problems.push(`"${row[i].textContent}" overlaps "${el.textContent}"`);
+    });
     return problems;
   });
 
@@ -104,4 +112,67 @@ test('player match screens fit in both orientations', async ({ game }) => {
   await button(host, 'Vai al podio').click();
   await expect(phone.getByText('Posizione finale')).toBeVisible();
   await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
+});
+
+// Shows the longest words the bank allows, with the widest letters.
+const stretchWord = (page: Page, letters: number) =>
+  page.evaluate((count) => {
+    const [before, after] = document.querySelectorAll('[data-word]');
+    before.textContent = 'Compleanno';
+    after.textContent = 'Cappuccetto';
+    const tiles = [...document.querySelectorAll('p[role=img]')].find((el) => el.getClientRects().length > 0)!;
+    while (tiles.children.length > count) tiles.lastElementChild!.remove();
+    while (tiles.children.length < count) tiles.append(tiles.lastElementChild!.cloneNode(true));
+    for (const tile of tiles.children) tile.textContent = 'M';
+  }, letters);
+
+for (const presenter of [false, true]) {
+  test(`catena host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+    const host = await game.openHost();
+    if (presenter) await button(host, 'Presentatore: OFF').click();
+    await game.join(host, 'Zia Giuseppina');
+    await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
+    await host.setViewportSize({ width: 1366, height: 650 });
+    await startCatena(host);
+    await expectFits(host, 'word with one letter', HOST_SIZES);
+    await stretchWord(host, 7);
+    await expectFits(host, 'word with all letters', HOST_SIZES);
+
+    await button(host, 'Salta').click();
+    await expect(button(host, 'Avanti')).toBeVisible();
+    await host.evaluate(() => {
+      for (const el of document.querySelectorAll('p[class*=animate-pop]')) {
+        el.firstChild!.textContent = 'la goccia che fa traboccare il vaso ';
+        el.lastElementChild!.textContent = '(parola composta)';
+      }
+    });
+    await stretchWord(host, 10);
+    await expectFits(host, 'reveal', HOST_SIZES);
+    await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
+  });
+}
+
+test('catena player screens fit, even above an open keyboard', async ({ game }) => {
+  const host = await game.openHost();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await startCatena(host);
+  await expect(phone.getByLabel('La tua parola')).toBeVisible();
+  await phone.getByLabel('La tua parola').fill('sbagliatissimamente');
+  await button(phone, 'Invia').click();
+  await expect(phone.getByText('Errori 1/12')).toBeVisible();
+  await stretchWord(phone, 7);
+  await expectFits(phone, 'word', [...PORTRAIT, ...ROTATED]);
+
+  // What is left of the screen above the keyboard, which browsers under test cannot open.
+  await phone.getByLabel('La tua parola').focus();
+  for (const [width, height] of [[320, 340], [375, 330], [390, 330], [667, 150], [844, 160]]) {
+    await phone.setViewportSize({ width, height });
+    const [input, send] = [phone.getByLabel('La tua parola'), button(phone, 'Invia')];
+    for (const control of [phone.locator('[data-word=before]'), phone.locator('[data-word=after]'), input, send]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+    }
+    for (const control of [input, send]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+  }
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QuizState, Standing } from '@telequiz/shared';
+import type { CatenaState, QuizState, Standing } from '@telequiz/shared';
 import { presenterLine } from '../src/presenter';
 
 const standings = (...players: [nickname: string, score: number, rank: number][]): Standing[] =>
@@ -8,18 +8,18 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  step: 'question', index, total: 10, question, standings: [], endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  step: 'reveal', index: 0, total: 10, question, standings: [], correctIndex: 1, picks: [0, right, 0, 0],
+  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], correctIndex: 1, picks: [0, right, 0, 0],
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ step, index: 0, total: 10, standings: list });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list });
 
 // Lines are picked at random, so collect every variant.
-const variants = (quiz: QuizState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
+const variants = (quiz: QuizState | CatenaState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
 
 describe('questions', () => {
   it('always reads the question', () => {
@@ -77,5 +77,41 @@ describe('podium', () => {
     expect(presenterLine(ranking('finished', standings(['Anna', 3000, 1], ['Bruno', 3000, 1])))).toContain('Vincono Anna e Bruno');
     expect(presenterLine(ranking('finished', standings(['Anna', 0, 1])))).toContain('Nessun punto');
     expect(presenterLine(ranking('finished', []))).toContain('Partita finita');
+  });
+});
+
+describe('catena', () => {
+  const base = { kind: 'catena' as const, total: 10, standings: [] };
+  const wordAt = (index: number): CatenaState => ({
+    ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0,
+    endsAt: 0, durationMs: 30_000, serverNow: 0,
+  });
+  const revealWithSolved = (solved: number): CatenaState => ({
+    ...base, step: 'reveal', index: 0, words: ['Caffè', 'Latte', 'Miele'],
+    links: [{ type: 'parola composta', text: 'caffellatte' }, { type: 'frase', text: 'latte e miele' }],
+    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0 })),
+  });
+
+  it('reads the two visible words and the first letter', () => {
+    for (const line of variants(wordAt(4))) expect(line).toMatch(/ Che parola unisce Caffè e Miele\? Inizia per L\.$/);
+  });
+
+  it('announces only the first and the last word as such', () => {
+    expect(variants(wordAt(0)).every((l) => /prima catena/i.test(l))).toBe(true);
+    expect(variants(wordAt(4)).some((l) => /(prima|ultima) catena/i.test(l))).toBe(false);
+    expect(variants(wordAt(9)).every((l) => /ultima catena/i.test(l))).toBe(true);
+  });
+
+  it('explains the answer, with a reaction for all or nobody', () => {
+    const explanation = 'Era Latte: caffellatte, e poi latte e miele.';
+    expect(presenterLine(revealWithSolved(1))).toBe(explanation);
+    expect(presenterLine(revealWithSolved(0))).toBe(`Nessuno! ${explanation}`);
+    expect(presenterLine(revealWithSolved(3))).toBe(`Perfetto! ${explanation}`);
+  });
+
+  it('shares the standings lines with the quiz', () => {
+    const list = standings(['Anna', 3000, 1], ['Bruno', 10, 2]);
+    expect(presenterLine({ ...base, step: 'finished', index: 9, standings: list })).toContain('Vince Anna con 3000 punti');
+    expect(presenterLine({ ...base, step: 'leaderboard', index: 4, standings: list })).toContain('In testa Anna');
   });
 });

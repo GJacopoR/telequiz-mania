@@ -1,4 +1,5 @@
-export type GameId = 'quiz' | 'scossa' | 'ghigliottina' | 'catena';
+export type GameId = 'quiz' | 'catena' | 'intesa' | 'scossa' | 'ghigliottina';
+export type PlayableGameId = 'quiz' | 'catena';
 export type Phase = 'lobby' | 'playing';
 
 export interface Game {
@@ -9,9 +10,10 @@ export interface Game {
 
 export const GAMES: Game[] = [
   { id: 'quiz', title: 'Quiz a risposta multipla', available: true },
+  { id: 'catena', title: 'La Catena di Parole', available: true },
+  { id: 'intesa', title: 'L’Intesa Vincente', available: false },
   { id: 'scossa', title: 'La Scossa', available: false },
   { id: 'ghigliottina', title: 'La Ghigliottina', available: false },
-  { id: 'catena', title: 'Reazione a Catena', available: false },
 ];
 
 export interface Player {
@@ -23,14 +25,19 @@ export interface Player {
 export interface RoomState {
   code: string;
   phase: Phase;
-  selectedGame: GameId;
-  questionCount: QuestionCount;
+  selectedGame: PlayableGameId;
+  matchLength: Record<PlayableGameId, number>;
   players: Player[];
-  quiz: QuizState | null;
+  game: GameState | null;
 }
 
-export const QUESTION_COUNTS = [5, 10, 15] as const;
-export type QuestionCount = (typeof QUESTION_COUNTS)[number];
+// Choices offered in the lobby: questions for the quiz, words for the catena.
+export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
+  quiz: [5, 10, 15],
+  catena: [5, 10, 15],
+};
+
+export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole' };
 
 export interface Question {
   category: string;
@@ -51,18 +58,23 @@ export interface RoundResult {
   points: number;
 }
 
+// `serverNow` lets phones correct their own clock.
+interface TimedStep {
+  endsAt: number;
+  durationMs: number;
+  serverNow: number;
+}
+
 interface QuizBase {
+  kind: 'quiz';
   index: number;
   total: number;
   standings: Standing[];
 }
 
-export interface QuestionStep extends QuizBase {
+export interface QuestionStep extends QuizBase, TimedStep {
   step: 'question';
   question: Question;
-  endsAt: number;
-  durationMs: number;
-  serverNow: number;
   answeredIds: string[];
 }
 
@@ -80,20 +92,72 @@ export interface StandingsStep extends QuizBase {
 
 export type QuizState = QuestionStep | RevealStep | StandingsStep;
 
-export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'NOT_ALLOWED';
+export const LINK_TYPES = ['parola composta', 'modo di dire', 'frase'] as const;
+
+export interface ChainLink {
+  type: (typeof LINK_TYPES)[number];
+  text: string;
+}
+
+interface CatenaBase {
+  kind: 'catena';
+  index: number;
+  total: number;
+  standings: Standing[];
+}
+
+export interface WordStep extends CatenaBase, TimedStep {
+  step: 'word';
+  before: string;
+  after: string;
+  // Letters shown to everyone. Nothing may hint at how many are missing.
+  prefix: string;
+  solvedIds: string[];
+  wrongGuesses: number;
+}
+
+export interface WordRevealStep extends CatenaBase {
+  step: 'reveal';
+  words: [before: string, hidden: string, after: string];
+  links: [before: ChainLink, after: ChainLink];
+  results: { playerId: string; points: number; wrong: number }[];
+}
+
+export interface CatenaStandingsStep extends CatenaBase {
+  step: 'leaderboard' | 'finished';
+}
+
+export type CatenaState = WordStep | WordRevealStep | CatenaStandingsStep;
+
+export type GameState = QuizState | CatenaState;
+
+// What a player already did in the open round, sent only to that player.
+export interface CatenaOwn {
+  kind: 'catena';
+  prefix: string;
+  wrong: number;
+  isBlocked: boolean;
+  // The answer, once guessed.
+  word: string | null;
+}
+export type OwnMove = { kind: 'quiz'; choice: number } | CatenaOwn;
+
+export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'TOO_FAST' | 'NOT_ALLOWED';
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
 export type HostJoinResult = Result<{ room: RoomState; joinUrl: string | null }>;
-export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; choice: number | null; room: RoomState }>;
-export type PlayerResumeResult = Result<{ playerId: string; choice: number | null; room: RoomState }>;
+export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; own: OwnMove | null; room: RoomState }>;
+export type PlayerResumeResult = Result<{ playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerAnswerResult = Result<{ choice: number }>;
+export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn }>;
 type Ack<R = Result> = (result: R) => void;
 
 export interface ClientToServerEvents {
   'host:join': (ack: Ack<HostJoinResult>) => void;
   'host:selectGame': (payload: { gameId: GameId }, ack: Ack) => void;
-  'host:setQuestionCount': (payload: { count: QuestionCount }, ack: Ack) => void;
+  'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;
+  'host:hint': (ack: Ack) => void;
   'host:next': (ack: Ack) => void;
   'host:playAgain': (ack: Ack) => void;
   'host:backToLobby': (ack: Ack) => void;
@@ -101,15 +165,22 @@ export interface ClientToServerEvents {
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
   'player:answer': (payload: { index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
+  'player:guess': (payload: { index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
   'player:leave': (ack: Ack) => void;
 }
 
 export interface ServerToClientEvents {
   'room:state': (room: RoomState) => void;
+  'player:own': (own: OwnMove) => void;
   'player:removed': () => void;
 }
 
 export const ROOM_CODE_LENGTH = 4;
+export const GUESS_MAX = 30;
+
+export const MAX_WRONG_GUESSES = 12;
+export const wrongGuessPenalty = (wrong: number) => Math.min(800, 100 * wrong);
+
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 14;
 

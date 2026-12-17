@@ -6,10 +6,12 @@ import {
   type ErrorCode,
   type GameId,
   type HostJoinResult,
+  type OwnMove,
   type PlayerAnswerResult,
+  type PlayerGuessResult,
   type PlayerJoinResult,
   type PlayerResumeResult,
-  type QuestionCount,
+  type Result,
   type RoomState,
 } from '@telequiz/shared';
 import { ACK_TIMEOUT, socket } from './socket';
@@ -23,7 +25,7 @@ interface AppState {
   joinUrl: string | null;
   playerToken: string | null;
   playerId: string | null;
-  choice: number | null;
+  own: OwnMove | null;
   clockOffset: number;
   nickname: string;
   notice: string | null;
@@ -35,7 +37,7 @@ export const useStore = create<AppState>(() => ({
   joinUrl: null,
   playerToken: localStorage.getItem(TOKEN_KEY),
   playerId: null,
-  choice: null,
+  own: null,
   clockOffset: 0,
   nickname: localStorage.getItem(NICKNAME_KEY) ?? '',
   notice: null,
@@ -48,6 +50,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_NICKNAME: `Il nome deve avere da ${NICKNAME_MIN} a ${NICKNAME_MAX} caratteri.`,
   NICKNAME_TAKEN: 'Questo nome è già in gioco. Scegline un altro.',
   INVALID_TOKEN: 'Il tuo posto nella stanza non è più disponibile. Entra di nuovo.',
+  TOO_FAST: 'Un attimo! Aspetta un secondo e riprova.',
   NOT_ALLOWED: 'Operazione non consentita in questo momento.',
 };
 
@@ -57,14 +60,15 @@ function endSession(notice: string | null) {
 }
 
 function receiveRoom(room: RoomState, extra: Partial<AppState> = {}) {
-  const { quiz } = room;
-  if (quiz?.step === 'question') setState({ room, clockOffset: quiz.serverNow - Date.now(), ...extra });
-  else setState({ room, ...extra, choice: null });
+  const { game } = room;
+  if (game && 'serverNow' in game) setState({ room, clockOffset: game.serverNow - Date.now(), ...extra });
+  else setState({ room, ...extra, own: null });
 }
 
 socket.on('connect', () => setState({ online: true }));
 socket.on('disconnect', () => setState({ online: false }));
 socket.on('room:state', (room) => receiveRoom(room));
+socket.on('player:own', (own) => setState({ own }));
 socket.on('player:removed', () => endSession('L’host ti ha tolto dalla stanza. Puoi entrare di nuovo.'));
 
 const ignoreAck = () => {};
@@ -75,10 +79,15 @@ export async function hostJoin() {
 }
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
-export const setQuestionCount = (count: QuestionCount) => socket.emit('host:setQuestionCount', { count }, ignoreAck);
+export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);
-export const nextQuestion = () => socket.emit('host:next', ignoreAck);
+// False when the word has no more letters to give.
+export async function askHint(): Promise<boolean> {
+  const res: Result = await socket.timeout(ACK_TIMEOUT).emitWithAck('host:hint').catch(() => ({ ok: true }));
+  return res.ok;
+}
+export const nextStep = () => socket.emit('host:next', ignoreAck);
 export const playAgain = () => socket.emit('host:playAgain', ignoreAck);
 export const backToLobby = () => socket.emit('host:backToLobby', ignoreAck);
 export const removePlayer = (playerId: string) => socket.emit('host:removePlayer', { playerId }, ignoreAck);
@@ -87,7 +96,7 @@ export async function playerResume() {
   const { playerToken } = getState();
   if (!playerToken) return;
   const res: PlayerResumeResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:resume', { playerToken });
-  if (res.ok) receiveRoom(res.room, { playerId: res.playerId, choice: res.choice });
+  if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });
   else endSession(ERROR_MESSAGES[res.error]);
 }
 
@@ -102,7 +111,7 @@ export async function playerJoin(code: string, rawNickname: string) {
     receiveRoom(res.room, {
       playerToken: res.playerToken,
       playerId: res.playerId,
-      choice: res.choice,
+      own: res.own,
       nickname,
     });
   } catch {
@@ -111,14 +120,26 @@ export async function playerJoin(code: string, rawNickname: string) {
 }
 
 export async function playerAnswer(index: number, choice: number) {
-  setState({ choice });
+  setState({ own: { kind: 'quiz', choice } });
   try {
     const res: PlayerAnswerResult = await socket
       .timeout(ACK_TIMEOUT)
       .emitWithAck('player:answer', { index, choice });
-    setState({ choice: res.ok ? res.choice : null });
+    setState({ own: res.ok ? { kind: 'quiz', choice: res.choice } : null });
   } catch {
-    setState({ choice: null });
+    setState({ own: null });
+  }
+}
+
+// Returns a message when the guess could not be counted.
+export async function playerGuess(index: number, text: string) {
+  try {
+    const res: PlayerGuessResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:guess', { index, text });
+    if (!res.ok) return ERROR_MESSAGES[res.error];
+    setState({ own: res.own });
+    return res;
+  } catch {
+    return 'Il server non risponde. Riprova.';
   }
 }
 

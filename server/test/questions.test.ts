@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTION_COUNTS } from '@telequiz/shared';
+import { MATCH_LENGTHS } from '@telequiz/shared';
 import bank from '../src/questions.json';
 
 describe('question bank', () => {
@@ -17,6 +17,6 @@ describe('question bank', () => {
   });
 
   it('is large enough for the longest match', () => {
-    expect(bank.length).toBeGreaterThanOrEqual(Math.max(...QUESTION_COUNTS));
+    expect(bank.length).toBeGreaterThanOrEqual(Math.max(...MATCH_LENGTHS.quiz));
   });
 });

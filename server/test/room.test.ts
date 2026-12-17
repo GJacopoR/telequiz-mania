@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QuestionCount } from '@telequiz/shared';
+import type { QuizState } from '@telequiz/shared';
 import { Room } from '../src/room';
 import { correctChoice, quizAt, wrongChoice } from './helpers';
 
@@ -21,17 +21,17 @@ function join(...nicknames: string[]) {
   });
 }
 
-function start(count: QuestionCount = 5) {
-  room.setQuestionCount(count);
+function start(length = 5) {
+  room.setMatchLength(length);
   room.startGame();
 }
 
 const state = () => room.toState();
-const step = () => state().quiz?.step;
-const answer = (socketId: string, choice: number) => room.answer(socketId, state().quiz!.index, choice);
+const step = () => state().game?.step;
+const answer = (socketId: string, choice: number) => room.answer(socketId, (state().game as QuizState).index, choice);
 const answerRight = (socketId: string) => answer(socketId, correctChoice(state()));
 const answerWrong = (socketId: string) => answer(socketId, wrongChoice(state()));
-const standing = (nickname: string) => state().quiz!.standings.find((s) => s.nickname === nickname)!;
+const standing = (nickname: string) => state().game!.standings.find((s) => s.nickname === nickname)!;
 
 describe('joining', () => {
   it('uses a four-letter code without vowels', () => {
@@ -101,12 +101,12 @@ describe('reconnecting', () => {
 
 describe('lobby', () => {
   it('starts with the quiz and 10 questions selected', () => {
-    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', questionCount: 10, quiz: null });
+    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', matchLength: { quiz: 10, catena: 10 }, game: null });
   });
 
   it('refuses games that are not available and odd match lengths', () => {
     expect(room.selectGame('scossa')).toBe(false);
-    expect(room.setQuestionCount(7 as QuestionCount)).toBe(false);
+    expect(room.setMatchLength(7)).toBe(false);
   });
 
   it('needs at least one player to start', () => {
@@ -118,7 +118,7 @@ describe('lobby', () => {
   it('locks the settings during a match', () => {
     join('Marco');
     start();
-    expect(room.setQuestionCount(15)).toBe(false);
+    expect(room.setMatchLength(15)).toBe(false);
     expect(room.selectGame('quiz')).toBe(false);
     expect(room.startGame()).toBe(false);
   });
@@ -182,7 +182,7 @@ describe('answering', () => {
     answerRight('Anna');
     answerRight('Bruno');
     answerWrong('Carla');
-    expect(state().quiz!.standings.map((s) => s.rank)).toEqual([1, 1, 3]);
+    expect(state().game!.standings.map((s) => s.rank)).toEqual([1, 1, 3]);
   });
 
   it('counts how many players picked each option', () => {
@@ -206,7 +206,7 @@ describe('anti-cheat', () => {
     answerRight('Anna');
     const quiz = quizAt(state(), 'question');
     expect(Object.keys(quiz).sort()).toEqual(
-      ['answeredIds', 'durationMs', 'endsAt', 'index', 'question', 'serverNow', 'standings', 'step', 'total'].sort(),
+      ['answeredIds', 'durationMs', 'endsAt', 'index', 'kind', 'question', 'serverNow', 'standings', 'step', 'total'].sort(),
     );
     expect(Object.keys(quiz.question).sort()).toEqual(['category', 'options', 'text']);
   });
@@ -287,9 +287,9 @@ describe('match flow', () => {
     start();
     const right = correctChoice(state());
     answerRight('Anna');
-    expect(room.choiceOf(anna.id)).toBe(right);
+    expect(room.ownMove(anna.id)).toEqual({ kind: 'quiz', choice: right });
     room.skipTimer();
-    expect(room.choiceOf(anna.id)).toBeNull();
+    expect(room.ownMove(anna.id)).toBeNull();
   });
 
   it('lets a late player join with zero points', () => {
@@ -335,7 +335,7 @@ describe('match flow', () => {
       room.skipTimer();
       room.next();
     }
-    expect(state().quiz).toMatchObject({ index: 4, total: 5 });
+    expect(state().game).toMatchObject({ index: 4, total: 5 });
     room.skipTimer();
     vi.advanceTimersByTime(6_000);
     expect(step()).toBe('finished');
@@ -352,7 +352,7 @@ describe('match flow', () => {
     }
     expect(standing('Anna').score).toBe(7500);
     expect(room.playAgain()).toBe(true);
-    expect(state().quiz).toMatchObject({ step: 'question', index: 0 });
+    expect(state().game).toMatchObject({ step: 'question', index: 0 });
     expect(standing('Anna').score).toBe(0);
   });
 
@@ -361,7 +361,7 @@ describe('match flow', () => {
     start();
     room.backToLobby();
     vi.advanceTimersByTime(60_000);
-    expect(state()).toMatchObject({ phase: 'lobby', quiz: null });
+    expect(state()).toMatchObject({ phase: 'lobby', game: null });
   });
 
   it('asks all 15 questions once before repeating any', () => {

@@ -6,7 +6,7 @@ import { Button } from './Button';
 
 export function HostHeader({ children }: { children: ReactNode }) {
   const online = useStore((s) => s.online);
-  const quiz = useStore((s) => s.room?.quiz);
+  const quiz = useStore((s) => s.room?.game);
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 short:flex-nowrap">

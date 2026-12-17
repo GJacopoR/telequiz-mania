@@ -40,6 +40,7 @@ npm run test:e2e
 Check by hand before game night:
 
 - [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
+- [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
 - [ ] Rotate a phone during a question: everything stays on screen
 - [ ] Turn on audio and Gigi on the TV: the chime and the voice are clear
 - [ ] Add the app to the home screen on an iPhone and an Android phone
@@ -47,12 +48,24 @@ Check by hand before game night:
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room), quiz engine in `quiz.ts`
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
 - `client`: React pages `/`, `/host`, `/play`
 
-## Questions
+## Questions and chains
 
-Questions live in `server/src/questions.json`. Each needs four different options and the `correctIndex` of the right one. Their order and the order of the options are shuffled in every match.
+Both are shuffled in every match, and nothing repeats until everything has been played. Run `npm test` after editing them.
+
+- `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
+- `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
+
+## La Catena di Parole
+
+Players have 30 seconds to find the word that links the two on screen. The rules are constants at the top of `server/src/catena.ts` and in `shared/src/index.ts`.
+
+- **Score:** `max(200, 1000 + 500 × time left − min(800, 100 × wrong guesses))`, or 0 if not solved.
+- **Wrong guesses:** each new one shows one more letter, only on that player's phone, up to 75% of the word. Repeated guesses are free. After 12, the player waits for the solution.
+- **Aiuto:** gives everyone one more letter for free, within the same limit.
+- **Length:** never shown or sent before the reveal.
 
 ## Presenter
 

@@ -1,4 +1,4 @@
-import type { QuizState, RevealStep, Standing } from '@telequiz/shared';
+import type { CatenaState, GameState, QuizState, RevealStep, Standing } from '@telequiz/shared';
 
 const lastPick = new Map<string[], number>();
 
@@ -52,7 +52,12 @@ function winnerLine(standings: Standing[]) {
     : `Finale in parità! Vincono ${joinNames(winners)} con ${score} punti! Un bell’applauso!`;
 }
 
-export function presenterLine(quiz: QuizState): string {
+const FIRST_WORD = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
+const NEXT_WORD = ['Nuova catena!', 'Andiamo avanti!', 'Prossimo anello!', 'E adesso?'];
+const LAST_WORD = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
+const HINT = ['Un aiuto per tutti!', 'Ecco una lettera in regalo!', 'Forza, un’altra lettera!'];
+
+function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
     case 'question': {
       const intro = quiz.index === 0 ? FIRST : quiz.index === quiz.total - 1 ? LAST : NEXT;
@@ -66,3 +71,25 @@ export function presenterLine(quiz: QuizState): string {
       return winnerLine(quiz.standings);
   }
 }
+
+function catenaLine(game: CatenaState): string {
+  switch (game.step) {
+    case 'word': {
+      const intro = game.index === 0 ? FIRST_WORD : game.index === game.total - 1 ? LAST_WORD : NEXT_WORD;
+      return `${pick(intro)} Che parola unisce ${game.before} e ${game.after}? Inizia per ${game.prefix[0]}.`;
+    }
+    case 'reveal': {
+      const solved = game.results.filter((r) => r.points > 0).length;
+      const reaction = solved === 0 ? 'Nessuno! ' : solved === game.results.length ? 'Perfetto! ' : '';
+      return `${reaction}Era ${game.words[1]}: ${game.links[0].text}, e poi ${game.links[1].text}.`;
+    }
+    case 'leaderboard':
+      return leaderboardLine(game.standings);
+    case 'finished':
+      return winnerLine(game.standings);
+  }
+}
+
+export const hintLine = () => pick(HINT);
+
+export const presenterLine = (game: GameState) => (game.kind === 'quiz' ? quizLine(game) : catenaLine(game));

@@ -1,15 +1,17 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
   GAMES,
-  QUESTION_COUNTS,
+  MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
   isValidNickname,
   normalizeNickname,
   type GameId,
-  type QuestionCount,
+  type OwnMove,
+  type PlayableGameId,
   type Result,
   type RoomState,
 } from '@telequiz/shared';
+import { Catena, type Chain, type GuessResult } from './catena';
 import { Quiz, type BankQuestion } from './quiz';
 
 interface RoomPlayer {
@@ -33,22 +35,23 @@ const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLoc
 
 export class Room {
   readonly code = generateCode();
-  private selectedGame: GameId = 'quiz';
-  private questionCount: QuestionCount = 10;
+  private selectedGame: PlayableGameId = 'quiz';
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
   private players: RoomPlayer[] = [];
-  private quiz: Quiz | null = null;
+  private game: Quiz | Catena | null = null;
   private readonly usedQuestions = new Set<BankQuestion>();
+  private readonly usedChains = new Set<Chain>();
 
   constructor(private readonly onTimer: () => void) {}
 
   toState(): RoomState {
     return {
       code: this.code,
-      phase: this.quiz ? 'playing' : 'lobby',
+      phase: this.game ? 'playing' : 'lobby',
       selectedGame: this.selectedGame,
-      questionCount: this.questionCount,
+      matchLength: this.matchLength,
       players: this.players.map(({ id, nickname, socketId }) => ({ id, nickname, connected: socketId !== null })),
-      quiz: this.quiz?.toState() ?? null,
+      game: this.game?.toState() ?? null,
     };
   }
 
@@ -87,7 +90,7 @@ export class Room {
     player.socketId = null;
     player.droppedAt = Date.now();
     setTimeout(() => {
-      this.quiz?.revealIfComplete();
+      this.game?.revealIfComplete();
       this.onTimer();
     }, DROP_GRACE_MS + 50);
     return true;
@@ -101,50 +104,74 @@ export class Room {
   remove(playerId: string): RoomPlayer | undefined {
     const player = this.players.find((p) => p.id === playerId);
     this.players = this.players.filter((p) => p !== player);
-    this.quiz?.revealIfComplete();
+    this.game?.revealIfComplete();
     return player;
   }
 
   selectGame(gameId: GameId): boolean {
     const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
-    if (!isAvailable || this.quiz) return false;
-    this.selectedGame = gameId;
+    if (!isAvailable || this.game) return false;
+    this.selectedGame = gameId as PlayableGameId;
     return true;
   }
 
-  setQuestionCount(count: QuestionCount): boolean {
-    if (!QUESTION_COUNTS.includes(count) || this.quiz) return false;
-    this.questionCount = count;
+  setMatchLength(length: number): boolean {
+    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.game) return false;
+    this.matchLength[this.selectedGame] = length;
     return true;
   }
 
   startGame(): boolean {
-    if (this.quiz || this.players.length === 0) return false;
-    this.quiz = new Quiz(this.questionCount, this.usedQuestions, () => this.quizPlayers(), this.onTimer);
+    if (this.game || this.players.length === 0) return false;
+    const { quiz, catena } = this.matchLength;
+    const getPlayers = () => this.gamePlayers();
+    this.game =
+      this.selectedGame === 'quiz'
+        ? new Quiz(quiz, this.usedQuestions, getPlayers, this.onTimer)
+        : new Catena(catena, this.usedChains, getPlayers, this.onTimer);
     return true;
   }
 
   playAgain(): boolean {
-    if (!this.quiz?.isFinished()) return false;
-    this.quiz = null;
+    if (!this.game?.isFinished()) return false;
+    this.game = null;
     return this.startGame();
   }
 
   backToLobby() {
-    this.quiz?.dispose();
-    this.quiz = null;
+    this.game?.dispose();
+    this.game = null;
   }
 
-  skipTimer = () => this.quiz?.skipTimer() ?? false;
-  next = () => this.quiz?.next() ?? false;
-  choiceOf = (playerId: string) => this.quiz?.choiceOf(playerId) ?? null;
+  skipTimer = () => this.game?.skipTimer() ?? false;
+  next = () => this.game?.next() ?? false;
+  ownMove = (playerId: string): OwnMove | null => this.game?.ownMove(playerId) ?? null;
 
   answer(socketId: string, index: number, choice: number): number | null {
     const player = this.players.find((p) => p.socketId === socketId);
-    return (player && this.quiz?.answer(player.id, index, choice)) ?? null;
+    if (!player || !(this.game instanceof Quiz)) return null;
+    return this.game.answer(player.id, index, choice);
   }
 
-  private quizPlayers() {
+  guess(socketId: string, index: number, text: string): GuessResult {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || !(this.game instanceof Catena)) return 'NOT_ALLOWED';
+    return this.game.guess(player.id, index, text);
+  }
+
+  // Private moves of the connected players.
+  ownMoves(): { socketId: string; own: OwnMove }[] {
+    return this.players.flatMap(({ id, socketId }) => {
+      const own = this.ownMove(id);
+      return socketId && own ? [{ socketId, own }] : [];
+    });
+  }
+
+  hint(): boolean {
+    return this.game instanceof Catena && this.game.hint();
+  }
+
+  private gamePlayers() {
     const now = Date.now();
     return this.players.map(({ id, nickname, socketId, droppedAt }) => ({
       id,
