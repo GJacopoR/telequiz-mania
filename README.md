@@ -56,7 +56,16 @@ Check by hand before game night:
 Both are shuffled in every match, and nothing repeats until everything has been played. Run `npm test` after editing them.
 
 - `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
-- `server/src/chains.json`: each chain has 5 or 7 `words`, where every second one is hidden. `links` explains each pair of neighbours. `accept` optionally lists other right answers for a hidden word.
+- `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire, categoria or frase. `accept` lists other right answers; they must start with the same letter.
+
+## La Catena di Parole
+
+Players have 30 seconds to find the word that links the two on screen. The rules are constants at the top of `server/src/catena.ts` and in `shared/src/index.ts`.
+
+- **Score:** `max(200, 1000 + 500 × time left − min(800, 100 × wrong guesses))`, or 0 if not solved.
+- **Wrong guesses:** each new one shows one more letter, only on that player's phone, up to 75% of the word. Repeated guesses are free. After 12, the player waits for the solution.
+- **Aiuto:** gives everyone one more letter for free, within the same limit.
+- **Length:** never shown or sent before the reveal.
 
 ## Presenter
 

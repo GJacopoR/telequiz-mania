@@ -11,7 +11,7 @@ import type {
   ServerToClientEvents,
 } from '@telequiz/shared';
 import { attachSocketServer } from '../src/socket';
-import { correctChoice, hiddenWord, leaks, secretWords, wrongChoice } from './helpers';
+import { correctChoice, hiddenWord, leaksWord, wrongChoice } from './helpers';
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents> & { state?: RoomState };
 
@@ -174,46 +174,65 @@ describe('match', () => {
 });
 
 describe('catena', () => {
+  async function startCatena(host: Client) {
+    await host.emitWithAck('host:selectGame', { gameId: 'catena' });
+    await host.emitWithAck('host:setMatchLength', { length: 5 });
+    await host.emitWithAck('host:startGame');
+  }
+  const guess = (client: Client, index: number, text: string) => raw(client, 'player:guess', { index, text });
+
   it('plays a full match without sending hidden words', async () => {
     const { client: host } = await connectHost();
     const anna = await connectPlayer('Anna');
     const bruno = await connectPlayer('Bruno');
     const received: string[] = [];
     bruno.client.onAny((_event, payload) => received.push(JSON.stringify(payload)));
-    await host.emitWithAck('host:selectGame', { gameId: 'catena' });
-    await host.emitWithAck('host:setMatchLength', { length: 2 });
-    await host.emitWithAck('host:startGame');
+    await startCatena(host);
 
-    for (let i = 0; i < 20 && host.state?.game?.step !== 'finished'; i++) {
-      if (host.state?.game?.step === 'link') {
-        await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ step: 'link' }));
-        const { chain, active } = bruno.client.state!.game as { chain: number; active: number };
-        const word = hiddenWord(bruno.client.state!);
-        const secrets = secretWords(bruno.client.state!);
-        received.length = 0;
-        expect(await raw(bruno.client, 'player:guess', { chain, active, text: 'boh' })).toEqual({ ok: true, word: null });
-        expect(await raw(anna.client, 'player:guess', { chain, active, text: word })).toEqual({ ok: true, word });
-        await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ solvedIds: [anna.playerId] }));
-        expect(leaks(received.join(), secrets)).toEqual([]);
-        await host.emitWithAck('host:skipTimer');
-      }
+    for (let index = 0; index < 5; index++) {
+      await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ step: 'word', index }));
+      const word = hiddenWord(bruno.client.state!);
+      const reply = await guess(bruno.client, index, 'boh');
+      expect(reply).toMatchObject({ ok: true, outcome: 'wrong', own: { wrong: 1, word: null } });
+      expect(await guess(anna.client, index, word)).toMatchObject({ ok: true, outcome: 'right', own: { word } });
+      await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ solvedIds: [anna.playerId] }));
+      expect(leaksWord([...received, JSON.stringify(reply)].join(), word)).toBe(false);
+      await host.emitWithAck('host:skipTimer');
+      await waitForStep(bruno.client, 'reveal');
       await host.emitWithAck('host:next');
-      await vi.waitFor(() => expect(host.state?.game?.step).not.toBe('reveal'));
+      received.length = 0;
     }
+    await waitForStep(host, 'finished');
     expect(host.state!.game!.standings).toMatchObject([{ nickname: 'Anna', rank: 1 }, { nickname: 'Bruno', score: 0 }]);
   });
 
-  it('gives the solved word back after a reload', async () => {
+  it('keeps personal letters and errors private, and restores them after a reload', async () => {
     const { client: host } = await connectHost();
     const anna = await connectPlayer('Anna');
-    await connectPlayer('Bruno');
-    await host.emitWithAck('host:selectGame', { gameId: 'catena' });
-    await host.emitWithAck('host:startGame');
-    await waitForStep(anna.client, 'link');
-    const word = hiddenWord(anna.client.state!);
-    await anna.client.emitWithAck('player:guess', { chain: 0, active: 1, text: word });
+    const bruno = await connectPlayer('Bruno');
+    await startCatena(host);
+    await waitForStep(anna.client, 'word');
+    const word = hiddenWord(anna.client.state!).toUpperCase();
+    await guess(anna.client, 0, 'boh');
+    await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ prefix: word[0], wrongGuesses: 1 }));
     anna.client.disconnect();
-    expect((await resume(anna.playerToken)).resumed).toMatchObject({ ok: true, own: { kind: 'catena', word } });
+    bruno.client.disconnect();
+    expect((await resume(anna.playerToken)).resumed).toMatchObject({ own: { prefix: word.slice(0, 2), wrong: 1 } });
+    expect((await resume(bruno.playerToken)).resumed).toMatchObject({ own: { prefix: word[0], wrong: 0 } });
+  });
+
+  it('sends each player their own letters when the host helps', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    const bruno = await connectPlayer('Bruno');
+    const own: Record<string, unknown> = {};
+    anna.client.on('player:own', (move) => (own.anna = move));
+    bruno.client.on('player:own', (move) => (own.bruno = move));
+    await startCatena(host);
+    await waitForStep(anna.client, 'word');
+    await host.emitWithAck('host:hint');
+    await vi.waitFor(() => expect(own).toMatchObject({ anna: { wrong: 0 }, bruno: { wrong: 0 } }));
+    expect(own.anna).toMatchObject({ prefix: hiddenWord(anna.client.state!).slice(0, 2).toUpperCase() });
   });
 });
 
@@ -227,7 +246,7 @@ describe('malformed messages', () => {
     ['a numeric event', 5],
     ['an object that breaks text conversion', 'player:join', { code: { toString: 1 }, nickname: 'Marco' }],
     ['fields of the wrong type', 'player:answer', { index: {}, choice: [] }],
-    ['a guess that is not text', 'player:guess', { chain: 0, active: 1, text: { length: 3 } }],
+    ['a guess that is not text', 'player:guess', { index: 0, text: { length: 3 } }],
     ['an empty object', 'player:resume', {}],
   ])('%s is refused without stopping the server', async (_name, event, ...args) => {
     const client = await connect();

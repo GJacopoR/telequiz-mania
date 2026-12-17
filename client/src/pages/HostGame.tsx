@@ -1,16 +1,16 @@
 import { useEffect, useRef } from 'react';
 import type { GameState, Player } from '@telequiz/shared';
-import { presenterLine } from '../presenter';
-import { playChain, playFanfare, playHint, playQuestion, playReveal } from '../sound';
-import { speak, stopSpeaking } from '../speech';
+import { hintLine, presenterLine } from '../presenter';
+import { playChain, playFanfare, playHint, playQuestion, playReveal, playWrong } from '../sound';
+import { speak, stopSpeaking, usePresenter } from '../speech';
 import { HostCatena } from './HostCatena';
 import { HostQuiz } from './HostQuiz';
 
 export function HostGame({ game, players }: { game: GameState; players: Player[] }) {
   // Changes once per step, not on every state update.
-  const cue = game.kind === 'quiz' ? `${game.step}-${game.index}` : `${game.step}-${game.chain}-${'active' in game ? game.active : ''}`;
+  const cue = `${game.step}-${game.index}`;
   useStepSounds(game, cue);
-  useHintSound(game);
+  useCatenaSounds(game);
   usePresenterVoice(game, cue);
 
   return game.kind === 'quiz' ? <HostQuiz quiz={game} players={players} /> : <HostCatena game={game} players={players} />;
@@ -18,7 +18,7 @@ export function HostGame({ game, players }: { game: GameState; players: Player[]
 
 const STEP_SOUNDS = {
   question: playQuestion,
-  link: playQuestion,
+  word: playQuestion,
   reveal: playReveal,
   leaderboard: null,
   finished: playFanfare,
@@ -35,16 +35,25 @@ function useStepSounds(game: GameState, cue: string) {
   }, [cue]);
 }
 
-function useHintSound(game: GameState) {
-  const letters = game.kind === 'catena' && game.step === 'link' ? game.mask.filter(Boolean).length : 0;
+function useCatenaSounds(game: GameState) {
+  const isGuessing = game.kind === 'catena' && game.step === 'word';
+  const letters = isGuessing ? game.prefix.length : 0;
+  const wrongGuesses = isGuessing ? game.wrongGuesses : 0;
 
   useEffect(() => {
-    if (letters > 1) playHint();
+    if (letters <= 1) return;
+    playHint();
+    // Never cuts off the two words Gigi may still be reading.
+    if (!usePresenter.getState().speaking) speak(hintLine(), 350);
   }, [letters]);
+
+  useEffect(() => {
+    if (wrongGuesses > 0) playWrong();
+  }, [wrongGuesses]);
 }
 
 // Lets each sound effect finish before the presenter talks.
-const SPEECH_DELAY = { question: 650, link: 650, reveal: 750, leaderboard: 250, finished: 2300 };
+const SPEECH_DELAY = { question: 650, word: 650, reveal: 750, leaderboard: 250, finished: 2300 };
 
 function usePresenterVoice(game: GameState, cue: string) {
   useEffect(() => {

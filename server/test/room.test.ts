@@ -101,7 +101,7 @@ describe('reconnecting', () => {
 
 describe('lobby', () => {
   it('starts with the quiz and 10 questions selected', () => {
-    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', matchLength: { quiz: 10, catena: 3 }, game: null });
+    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', matchLength: { quiz: 10, catena: 10 }, game: null });
   });
 
   it('refuses games that are not available and odd match lengths', () => {

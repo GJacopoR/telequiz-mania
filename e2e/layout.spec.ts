@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, expect, hiddenWord, startCatena, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, startCatena, startMatch, test } from './fixtures';
 
 // Rotated phones lose height to the browser bars.
 const ROTATED = [[844, 330], [667, 310], [568, 250]];
@@ -30,6 +30,9 @@ const findProblems = (page: Page) =>
     for (const el of document.querySelectorAll('button, li > div')) {
       const overflows = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
       if (overflows) problems.push(`"${el.textContent!.slice(0, 30)}" does not fit in its box`);
+    }
+    for (const tile of document.querySelectorAll('p[role=img] > span')) {
+      if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
     }
     const row = [...document.querySelectorAll('[data-word], p[role=img]')].filter((el) => el.getClientRects().length > 0);
     row.slice(1).forEach((el, i) => {
@@ -111,32 +114,41 @@ test('player match screens fit in both orientations', async ({ game }) => {
   await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
 });
 
-// Shows the longest words the bank allows.
-const stretchLink = (page: Page) =>
-  page.evaluate(() => {
+// Shows the longest words the bank allows, with the widest letters.
+const stretchWord = (page: Page, letters: number) =>
+  page.evaluate((count) => {
     const [before, after] = document.querySelectorAll('[data-word]');
-    before.textContent = 'Halloween';
-    after.textContent = 'Scherzetto';
-    const tiles = document.querySelector('p[role=img][aria-label^="Parola"]')!;
-    while (tiles.children.length < 10) tiles.append(tiles.lastElementChild!.cloneNode(true));
-  });
+    before.textContent = 'Incudine';
+    after.textContent = 'Spazzolino';
+    const tiles = [...document.querySelectorAll('p[role=img]')].find((el) => el.getClientRects().length > 0)!;
+    while (tiles.children.length > count) tiles.lastElementChild!.remove();
+    while (tiles.children.length < count) tiles.append(tiles.lastElementChild!.cloneNode(true));
+    for (const tile of tiles.children) tile.textContent = 'M';
+  }, letters);
 
 for (const presenter of [false, true]) {
   test(`catena host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
     const host = await game.openHost();
     if (presenter) await button(host, 'Presentatore: OFF').click();
-    const phone = await game.join(host, 'Zia Giuseppina');
+    await game.join(host, 'Zia Giuseppina');
     await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
     await host.setViewportSize({ width: 1366, height: 650 });
     await startCatena(host);
-    await expect(host.getByRole('listitem').first()).toBeVisible();
-    await stretchLink(host);
-    await expectFits(host, 'link', HOST_SIZES);
+    await expectFits(host, 'word with one letter', HOST_SIZES);
+    await stretchWord(host, 7);
+    await expectFits(host, 'word with all letters', HOST_SIZES);
 
-    await hiddenWord(phone);
     await button(host, 'Salta').click();
     await expect(button(host, 'Avanti')).toBeVisible();
-    for (const size of HOST_SIZES.slice(0, 3)) await expectFits(host, 'reveal', [size]);
+    await host.evaluate(() => {
+      for (const el of document.querySelectorAll('p[class*=animate-pop]')) {
+        el.firstChild!.textContent = 'violino e chitarra: strumenti a corda ';
+        el.lastElementChild!.textContent = '(parola composta)';
+      }
+    });
+    await stretchWord(host, 10);
+    await expectFits(host, 'reveal', HOST_SIZES);
+    await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
   });
 }
 
@@ -144,8 +156,12 @@ test('catena player screens fit, even above an open keyboard', async ({ game }) 
   const host = await game.openHost();
   const phone = await game.join(host, 'Zia Giuseppina');
   await startCatena(host);
-  await stretchLink(phone);
-  await expectFits(phone, 'link', [...PORTRAIT, ...ROTATED]);
+  await expect(phone.getByLabel('La tua parola')).toBeVisible();
+  await phone.getByLabel('La tua parola').fill('sbagliatissimamente');
+  await button(phone, 'Invia').click();
+  await expect(phone.getByText('Errori 1/12')).toBeVisible();
+  await stretchWord(phone, 7);
+  await expectFits(phone, 'word', [...PORTRAIT, ...ROTATED]);
 
   // What is left of the screen above the keyboard, which browsers under test cannot open.
   await phone.getByLabel('La tua parola').focus();

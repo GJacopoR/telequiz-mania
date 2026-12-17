@@ -81,26 +81,25 @@ describe('podium', () => {
 });
 
 describe('catena', () => {
-  const board = { kind: 'catena' as const, chains: 3, standings: [] };
-  const linkAt = (chain: number, active: number): CatenaState => ({
-    ...board, step: 'link', chain, active, words: ['Caffè', active === 3 ? 'Latte' : null, 'Miele', null, 'Park'],
-    mask: ['L', null, null], canHint: true, solvedIds: [], endsAt: 0, durationMs: 25_000, serverNow: 0,
+  const base = { kind: 'catena' as const, total: 10, standings: [] };
+  const wordAt = (index: number): CatenaState => ({
+    ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0,
+    endsAt: 0, durationMs: 30_000, serverNow: 0,
   });
   const revealWithSolved = (solved: number): CatenaState => ({
-    ...board, step: 'reveal', chain: 0, active: 1, words: ['Caffè', 'Latte', 'Miele', null, 'Park'],
-    links: ['caffellatte', 'latte e miele'], results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0 })),
+    ...base, step: 'reveal', index: 0, words: ['Caffè', 'Latte', 'Miele'],
+    links: [{ type: 'parola composta', text: 'caffellatte' }, { type: 'frase', text: 'latte e miele' }],
+    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0 })),
   });
 
   it('reads the two visible words and the first letter', () => {
-    for (const line of variants(linkAt(0, 1))) expect(line).toMatch(/ Che parola unisce Caffè e Miele\? Inizia per L\.$/);
-    for (const line of variants(linkAt(0, 3))) expect(line).toContain('Miele e Park');
+    for (const line of variants(wordAt(4))) expect(line).toMatch(/ Che parola unisce Caffè e Miele\? Inizia per L\.$/);
   });
 
-  it('introduces each chain only at its first link', () => {
-    expect(variants(linkAt(0, 1)).every((l) => /prima catena/i.test(l))).toBe(true);
-    expect(variants(linkAt(1, 1)).some((l) => /(prima|ultima) catena/i.test(l))).toBe(false);
-    expect(variants(linkAt(2, 1)).every((l) => /ultima catena/i.test(l))).toBe(true);
-    expect(variants(linkAt(2, 3)).some((l) => /catena/i.test(l))).toBe(false);
+  it('announces only the first and the last word as such', () => {
+    expect(variants(wordAt(0)).every((l) => /prima catena/i.test(l))).toBe(true);
+    expect(variants(wordAt(4)).some((l) => /(prima|ultima) catena/i.test(l))).toBe(false);
+    expect(variants(wordAt(9)).every((l) => /ultima catena/i.test(l))).toBe(true);
   });
 
   it('explains the answer, with a reaction for all or nobody', () => {
@@ -112,7 +111,7 @@ describe('catena', () => {
 
   it('shares the standings lines with the quiz', () => {
     const list = standings(['Anna', 3000, 1], ['Bruno', 10, 2]);
-    expect(presenterLine({ ...board, step: 'finished', chain: 2, standings: list })).toContain('Vince Anna con 3000 punti');
-    expect(presenterLine({ ...board, step: 'leaderboard', chain: 0, standings: list })).toContain('In testa Anna');
+    expect(presenterLine({ ...base, step: 'finished', index: 9, standings: list })).toContain('Vince Anna con 3000 punti');
+    expect(presenterLine({ ...base, step: 'leaderboard', index: 4, standings: list })).toContain('In testa Anna');
   });
 });

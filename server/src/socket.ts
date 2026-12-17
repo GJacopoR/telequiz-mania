@@ -76,6 +76,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:hint', (ack) => {
       ack(result(room.hint()));
+      for (const { socketId, own } of room.ownMoves()) io.to(socketId).emit('player:own', own);
       broadcast();
     });
 
@@ -132,10 +133,10 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('player:guess', (payload, ack) => {
       const text = asText(payload.text).slice(0, GUESS_MAX);
-      const guess = room.guess(socket.id, payload.chain, payload.active, text);
+      const guess = room.guess(socket.id, payload.index, text);
       if (typeof guess === 'string') return ack({ ok: false, error: guess });
-      ack({ ok: true, word: guess.word });
-      if (guess.word) broadcast();
+      ack({ ok: true, ...guess });
+      if (guess.outcome !== 'repeated') broadcast();
     });
 
     socket.on('player:leave', (ack) => {

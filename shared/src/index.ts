@@ -31,13 +31,13 @@ export interface RoomState {
   game: GameState | null;
 }
 
-// Choices offered in the lobby: questions for the quiz, chains for the catena.
+// Choices offered in the lobby: questions for the quiz, words for the catena.
 export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
   quiz: [5, 10, 15],
-  catena: [2, 3, 5],
+  catena: [5, 10, 15],
 };
 
-export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'catene' };
+export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole' };
 
 export interface Question {
   category: string;
@@ -92,42 +92,55 @@ export interface StandingsStep extends QuizBase {
 
 export type QuizState = QuestionStep | RevealStep | StandingsStep;
 
+export const LINK_TYPES = ['parola composta', 'modo di dire', 'categoria', 'frase'] as const;
+
+export interface ChainLink {
+  type: (typeof LINK_TYPES)[number];
+  text: string;
+}
+
 interface CatenaBase {
   kind: 'catena';
-  chain: number;
-  chains: number;
+  index: number;
+  total: number;
   standings: Standing[];
 }
 
-interface CatenaBoard extends CatenaBase {
-  // Null for words still hidden; `active` is the position being guessed.
-  words: (string | null)[];
-  active: number;
-}
-
-export interface LinkStep extends CatenaBoard, TimedStep {
-  step: 'link';
-  mask: (string | null)[];
-  canHint: boolean;
+export interface WordStep extends CatenaBase, TimedStep {
+  step: 'word';
+  before: string;
+  after: string;
+  // Letters shown to everyone. Nothing may hint at how many are missing.
+  prefix: string;
   solvedIds: string[];
+  wrongGuesses: number;
 }
 
-export interface LinkRevealStep extends CatenaBoard {
+export interface WordRevealStep extends CatenaBase {
   step: 'reveal';
-  links: [before: string, after: string];
-  results: { playerId: string; points: number }[];
+  words: [before: string, hidden: string, after: string];
+  links: [before: ChainLink, after: ChainLink];
+  results: { playerId: string; points: number; wrong: number }[];
 }
 
 export interface CatenaStandingsStep extends CatenaBase {
   step: 'leaderboard' | 'finished';
 }
 
-export type CatenaState = LinkStep | LinkRevealStep | CatenaStandingsStep;
+export type CatenaState = WordStep | WordRevealStep | CatenaStandingsStep;
 
 export type GameState = QuizState | CatenaState;
 
 // What a player already did in the open round, sent only to that player.
-export type OwnMove = { kind: 'quiz'; choice: number } | { kind: 'catena'; word: string };
+export interface CatenaOwn {
+  kind: 'catena';
+  prefix: string;
+  wrong: number;
+  isBlocked: boolean;
+  // The answer, once guessed.
+  word: string | null;
+}
+export type OwnMove = { kind: 'quiz'; choice: number } | CatenaOwn;
 
 export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'TOO_FAST' | 'NOT_ALLOWED';
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
@@ -135,8 +148,7 @@ export type HostJoinResult = Result<{ room: RoomState; joinUrl: string | null }>
 export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerResumeResult = Result<{ playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerAnswerResult = Result<{ choice: number }>;
-// `word` is the answer after a right guess, null after a wrong one.
-export type PlayerGuessResult = Result<{ word: string | null }>;
+export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn }>;
 type Ack<R = Result> = (result: R) => void;
 
 export interface ClientToServerEvents {
@@ -153,17 +165,22 @@ export interface ClientToServerEvents {
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
   'player:answer': (payload: { index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
-  'player:guess': (payload: { chain: number; active: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
+  'player:guess': (payload: { index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
   'player:leave': (ack: Ack) => void;
 }
 
 export interface ServerToClientEvents {
   'room:state': (room: RoomState) => void;
+  'player:own': (own: OwnMove) => void;
   'player:removed': () => void;
 }
 
 export const ROOM_CODE_LENGTH = 4;
 export const GUESS_MAX = 30;
+
+export const MAX_WRONG_GUESSES = 12;
+export const wrongGuessPenalty = (wrong: number) => Math.min(800, 100 * wrong);
+
 export const NICKNAME_MIN = 2;
 export const NICKNAME_MAX = 14;
 

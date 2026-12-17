@@ -52,10 +52,10 @@ function winnerLine(standings: Standing[]) {
     : `Finale in parità! Vincono ${joinNames(winners)} con ${score} punti! Un bell’applauso!`;
 }
 
-const FIRST_CHAIN = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
-const NEXT_CHAIN = ['Nuova catena!', 'Si riparte con un’altra catena!'];
-const LAST_CHAIN = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
-const NEXT_LINK = ['Andiamo avanti.', 'Prossimo anello.', 'E adesso?'];
+const FIRST_WORD = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
+const NEXT_WORD = ['Nuova catena!', 'Andiamo avanti!', 'Prossimo anello!', 'E adesso?'];
+const LAST_WORD = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
+const HINT = ['Un aiuto per tutti!', 'Ecco una lettera in regalo!', 'Forza, un’altra lettera!'];
 
 function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
@@ -74,16 +74,14 @@ function quizLine(quiz: QuizState): string {
 
 function catenaLine(game: CatenaState): string {
   switch (game.step) {
-    case 'link': {
-      const { words, active, mask, chain, chains } = game;
-      const chainIntro = chain === 0 ? FIRST_CHAIN : chain === chains - 1 ? LAST_CHAIN : NEXT_CHAIN;
-      const intro = pick(active === 1 ? chainIntro : NEXT_LINK);
-      return `${intro} Che parola unisce ${words[active - 1]} e ${words[active + 1]}? Inizia per ${mask[0]}.`;
+    case 'word': {
+      const intro = game.index === 0 ? FIRST_WORD : game.index === game.total - 1 ? LAST_WORD : NEXT_WORD;
+      return `${pick(intro)} Che parola unisce ${game.before} e ${game.after}? Inizia per ${game.prefix[0]}.`;
     }
     case 'reveal': {
       const solved = game.results.filter((r) => r.points > 0).length;
       const reaction = solved === 0 ? 'Nessuno! ' : solved === game.results.length ? 'Perfetto! ' : '';
-      return `${reaction}Era ${game.words[game.active]}: ${game.links[0]}, e poi ${game.links[1]}.`;
+      return `${reaction}Era ${game.words[1]}: ${game.links[0].text}, e poi ${game.links[1].text}.`;
     }
     case 'leaderboard':
       return leaderboardLine(game.standings);
@@ -91,5 +89,7 @@ function catenaLine(game: CatenaState): string {
       return winnerLine(game.standings);
   }
 }
+
+export const hintLine = () => pick(HINT);
 
 export const presenterLine = (game: GameState) => (game.kind === 'quiz' ? quizLine(game) : catenaLine(game));

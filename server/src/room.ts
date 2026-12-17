@@ -36,7 +36,7 @@ const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLoc
 export class Room {
   readonly code = generateCode();
   private selectedGame: PlayableGameId = 'quiz';
-  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 3 };
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
   private players: RoomPlayer[] = [];
   private game: Quiz | Catena | null = null;
   private readonly usedQuestions = new Set<BankQuestion>();
@@ -153,10 +153,18 @@ export class Room {
     return this.game.answer(player.id, index, choice);
   }
 
-  guess(socketId: string, chain: number, active: number, text: string): GuessResult {
+  guess(socketId: string, index: number, text: string): GuessResult {
     const player = this.players.find((p) => p.socketId === socketId);
     if (!player || !(this.game instanceof Catena)) return 'NOT_ALLOWED';
-    return this.game.guess(player.id, chain, active, text);
+    return this.game.guess(player.id, index, text);
+  }
+
+  // Private moves of the connected players.
+  ownMoves(): { socketId: string; own: OwnMove }[] {
+    return this.players.flatMap(({ id, socketId }) => {
+      const own = this.ownMove(id);
+      return socketId && own ? [{ socketId, own }] : [];
+    });
   }
 
   hint(): boolean {

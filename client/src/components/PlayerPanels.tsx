@@ -31,11 +31,20 @@ export function PlayerBar({ me, seconds, message }: { me: Standing; seconds?: nu
   );
 }
 
-export function Panel({ color, title, text, big }: { color: string; title: string; text: string; big?: boolean }) {
+interface PanelProps {
+  color: string;
+  title: string;
+  text: string;
+  note?: string;
+  big?: boolean;
+}
+
+export function Panel({ color, title, text, note, big }: PanelProps) {
   return (
     <section role="status" className={`flex min-w-0 flex-1 pop animate-pop flex-col justify-center rounded-3xl px-5 py-6 text-center tight:py-3 short:py-3 ${color}`}>
       <h1 className="font-display text-4xl leading-tight">{title}</h1>
       <p className={`mt-2 break-words leading-tight ${big ? 'font-display text-5xl' : 'text-xl font-bold'}`}>{text}</p>
+      {note && <p className="mt-2 text-lg font-bold">{note}</p>}
     </section>
   );
 }

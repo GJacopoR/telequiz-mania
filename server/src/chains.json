@@ -1,66 +1,362 @@
 [
   {
-    "words": ["Caffè", "Latte", "Miele", "Luna", "Park"],
-    "links": ["caffellatte", "latte e miele", "luna di miele", "luna park"]
+    "words": ["Caffè", "Latte", "Miele"],
+    "links": [
+      { "type": "parola composta", "text": "caffellatte" },
+      { "type": "frase", "text": "latte e miele" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Acqua", "Fuoco", "Amico", "Cuore", "Leone"],
-    "links": ["acqua e fuoco", "fuoco amico", "amico del cuore", "cuor di leone"],
-    "accept": { "Cuore": ["cuor"] }
+    "words": ["Miele", "Luna", "Park"],
+    "links": [
+      { "type": "frase", "text": "luna di miele" },
+      { "type": "parola composta", "text": "luna park" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Pane", "Burro", "Cacao", "Polvere", "Stelle"],
-    "links": ["pane e burro", "burro di cacao", "cacao in polvere", "polvere di stelle"]
+    "words": ["Acqua", "Fuoco", "Amico"],
+    "links": [
+      { "type": "categoria", "text": "acqua e fuoco: elementi della natura" },
+      { "type": "frase", "text": "fuoco amico" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Carta", "Penna", "Sfera", "Cristallo", "Scarpetta"],
-    "links": ["carta e penna", "penna a sfera", "sfera di cristallo", "scarpetta di cristallo"]
+    "words": ["Amico", "Cuore", "Leone"],
+    "links": [
+      { "type": "frase", "text": "amico del cuore" },
+      { "type": "modo di dire", "text": "cuor di leone" }
+    ],
+    "accept": ["cuor", "cuori"]
   },
   {
-    "words": ["Sale", "Pepe", "Nero", "Gatto", "Stivali", "Gomma", "Masticare"],
-    "links": ["sale e pepe", "pepe nero", "gatto nero", "gatto con gli stivali", "stivali di gomma", "gomma da masticare"],
-    "accept": { "Gomma": ["gomme"] }
+    "words": ["Pane", "Burro", "Cacao"],
+    "links": [
+      { "type": "frase", "text": "pane e burro" },
+      { "type": "frase", "text": "burro di cacao" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Occhiali", "Sole", "Mare", "Stella", "Cadente"],
-    "links": ["occhiali da sole", "sole e mare", "stella di mare", "stella cadente"],
-    "accept": { "Stella": ["stelle"] }
+    "words": ["Carta", "Penna", "Sfera"],
+    "links": [
+      { "type": "frase", "text": "carta e penna" },
+      { "type": "frase", "text": "penna a sfera" }
+    ],
+    "accept": ["penne"]
   },
   {
-    "words": ["Palla", "Neve", "Fiocco", "Azzurro", "Principe", "Piccolo", "Schermo"],
-    "links": ["palla di neve", "fiocco di neve", "fiocco azzurro", "principe azzurro", "il piccolo principe", "piccolo schermo"]
+    "words": ["Sale", "Pepe", "Nero"],
+    "links": [
+      { "type": "frase", "text": "sale e pepe" },
+      { "type": "frase", "text": "pepe nero" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Ferro", "Cavallo", "Battaglia", "Campo", "Calcio", "Rigore", "Area"],
-    "links": ["ferro di cavallo", "cavallo di battaglia", "campo di battaglia", "campo da calcio", "calcio di rigore", "area di rigore"]
+    "words": ["Nero", "Gatto", "Stivali"],
+    "links": [
+      { "type": "frase", "text": "gatto nero" },
+      { "type": "frase", "text": "il gatto con gli stivali" }
+    ],
+    "accept": ["gatti"]
   },
   {
-    "words": ["Uovo", "Pasqua", "Colomba", "Pace", "Guerra"],
-    "links": ["uovo di Pasqua", "colomba di Pasqua", "colomba della pace", "guerra e pace"]
+    "words": ["Polare", "Stella", "Cadente"],
+    "links": [
+      { "type": "frase", "text": "stella polare" },
+      { "type": "frase", "text": "stella cadente" }
+    ],
+    "accept": ["stelle"]
   },
   {
-    "words": ["Pizza", "Margherita", "Fiore", "Zucca", "Halloween", "Dolcetto", "Scherzetto"],
-    "links": ["pizza margherita", "la margherita è un fiore", "fiore di zucca", "zucca di Halloween", "dolcetto di Halloween", "dolcetto o scherzetto"],
-    "accept": { "Dolcetto": ["dolcetti"] }
+    "words": ["Fiocco", "Azzurro", "Principe"],
+    "links": [
+      { "type": "frase", "text": "fiocco azzurro" },
+      { "type": "frase", "text": "principe azzurro" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Stretta", "Mano", "Bagaglio", "Viaggio", "Nozze", "Oro", "Medaglia"],
-    "links": ["stretta di mano", "bagaglio a mano", "bagaglio da viaggio", "viaggio di nozze", "nozze d’oro", "medaglia d’oro"]
+    "words": ["Principe", "Piccolo", "Schermo"],
+    "links": [
+      { "type": "frase", "text": "il piccolo principe" },
+      { "type": "frase", "text": "piccolo schermo" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Babbo", "Natale", "Albero", "Maestro", "Scuola", "Guida", "Turistica"],
-    "links": ["Babbo Natale", "albero di Natale", "albero maestro", "maestro di scuola", "scuola guida", "guida turistica"]
+    "words": ["Ferro", "Cavallo", "Battaglia"],
+    "links": [
+      { "type": "frase", "text": "ferro di cavallo" },
+      { "type": "modo di dire", "text": "cavallo di battaglia" }
+    ],
+    "accept": ["cavalli"]
   },
   {
-    "words": ["Cane", "Guardia", "Corpo", "Anima", "Gemella"],
-    "links": ["cane da guardia", "guardia del corpo", "anima e corpo", "anima gemella"]
+    "words": ["Colomba", "Pace", "Guerra"],
+    "links": [
+      { "type": "frase", "text": "colomba della pace" },
+      { "type": "frase", "text": "guerra e pace" }
+    ],
+    "accept": []
   },
   {
-    "words": ["Vino", "Rosso", "Semaforo", "Verde", "Speranza"],
-    "links": ["vino rosso", "semaforo rosso", "semaforo verde", "verde speranza"]
+    "words": ["Pizza", "Margherita", "Fiore"],
+    "links": [
+      { "type": "frase", "text": "pizza margherita" },
+      { "type": "categoria", "text": "la margherita è un fiore" }
+    ],
+    "accept": ["margherite"]
   },
   {
-    "words": ["Buco", "Serratura", "Chiave", "Violino", "Corda"],
-    "links": ["buco della serratura", "chiave della serratura", "chiave di violino", "corda di violino"]
+    "words": ["Stretta", "Mano", "Bagaglio"],
+    "links": [
+      { "type": "frase", "text": "stretta di mano" },
+      { "type": "frase", "text": "bagaglio a mano" }
+    ],
+    "accept": ["mani"]
+  },
+  {
+    "words": ["Babbo", "Natale", "Albero"],
+    "links": [
+      { "type": "frase", "text": "Babbo Natale" },
+      { "type": "frase", "text": "albero di Natale" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Albero", "Maestro", "Scuola"],
+    "links": [
+      { "type": "frase", "text": "albero maestro" },
+      { "type": "frase", "text": "maestro di scuola" }
+    ],
+    "accept": ["maestra"]
+  },
+  {
+    "words": ["Scuola", "Guida", "Turistica"],
+    "links": [
+      { "type": "parola composta", "text": "scuola guida" },
+      { "type": "frase", "text": "guida turistica" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Cane", "Guardia", "Corpo"],
+    "links": [
+      { "type": "frase", "text": "cane da guardia" },
+      { "type": "frase", "text": "guardia del corpo" }
+    ],
+    "accept": ["guardie"]
+  },
+  {
+    "words": ["Corpo", "Anima", "Gemella"],
+    "links": [
+      { "type": "modo di dire", "text": "darsi anima e corpo" },
+      { "type": "frase", "text": "anima gemella" }
+    ],
+    "accept": ["anime"]
+  },
+  {
+    "words": ["Semaforo", "Verde", "Invidia"],
+    "links": [
+      { "type": "frase", "text": "semaforo verde" },
+      { "type": "modo di dire", "text": "verde d’invidia" }
+    ],
+    "accept": ["verdi"]
+  },
+  {
+    "words": ["Chiave", "Violino", "Chitarra"],
+    "links": [
+      { "type": "frase", "text": "chiave di violino" },
+      { "type": "categoria", "text": "violino e chitarra: strumenti a corda" }
+    ],
+    "accept": ["violini"]
+  },
+  {
+    "words": ["Bocca", "Lupo", "Agnello"],
+    "links": [
+      { "type": "modo di dire", "text": "in bocca al lupo" },
+      { "type": "modo di dire", "text": "un lupo travestito da agnello" }
+    ],
+    "accept": ["lupi"]
+  },
+  {
+    "words": ["Pesce", "Spada", "Scudo"],
+    "links": [
+      { "type": "parola composta", "text": "pesce spada" },
+      { "type": "categoria", "text": "spada e scudo: armi del cavaliere" }
+    ],
+    "accept": ["spade"]
+  },
+  {
+    "words": ["Cassa", "Forte", "Piano"],
+    "links": [
+      { "type": "parola composta", "text": "cassaforte" },
+      { "type": "parola composta", "text": "pianoforte" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Capo", "Stazione", "Treno"],
+    "links": [
+      { "type": "parola composta", "text": "capostazione" },
+      { "type": "frase", "text": "la stazione dei treni" }
+    ],
+    "accept": ["stazioni"]
+  },
+  {
+    "words": ["Porta", "Foglio", "Carta"],
+    "links": [
+      { "type": "parola composta", "text": "portafoglio" },
+      { "type": "frase", "text": "foglio di carta" }
+    ],
+    "accept": ["fogli"]
+  },
+  {
+    "words": ["Capo", "Giro", "Italia"],
+    "links": [
+      { "type": "parola composta", "text": "capogiro" },
+      { "type": "frase", "text": "Giro d’Italia" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Franco", "Bollo", "Auto"],
+    "links": [
+      { "type": "parola composta", "text": "francobollo" },
+      { "type": "frase", "text": "bollo auto" }
+    ],
+    "accept": ["bolli"]
+  },
+  {
+    "words": ["Cavolo", "Fiore", "Rosa"],
+    "links": [
+      { "type": "parola composta", "text": "cavolfiore" },
+      { "type": "categoria", "text": "la rosa è un fiore" }
+    ],
+    "accept": ["fiori"]
+  },
+  {
+    "words": ["Salva", "Gente", "Comune"],
+    "links": [
+      { "type": "parola composta", "text": "salvagente" },
+      { "type": "frase", "text": "gente comune" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Testa", "Nuvole", "Pioggia"],
+    "links": [
+      { "type": "modo di dire", "text": "avere la testa tra le nuvole" },
+      { "type": "categoria", "text": "nuvole e pioggia: brutto tempo" }
+    ],
+    "accept": ["nuvola"]
+  },
+  {
+    "words": ["Mosca", "Naso", "Pinocchio"],
+    "links": [
+      { "type": "modo di dire", "text": "far saltare la mosca al naso" },
+      { "type": "frase", "text": "il naso di Pinocchio" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Piedi", "Terra", "Luna"],
+    "links": [
+      { "type": "modo di dire", "text": "avere i piedi per terra" },
+      { "type": "categoria", "text": "Terra e Luna: corpi celesti" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Pelle", "Orso", "Polare"],
+    "links": [
+      { "type": "modo di dire", "text": "vendere la pelle dell’orso" },
+      { "type": "frase", "text": "orso polare" }
+    ],
+    "accept": ["orsi"]
+  },
+  {
+    "words": ["Pane", "Denti", "Spazzolino"],
+    "links": [
+      { "type": "modo di dire", "text": "pane per i suoi denti" },
+      { "type": "frase", "text": "spazzolino da denti" }
+    ],
+    "accept": ["dente"]
+  },
+  {
+    "words": ["Gallina", "Uova", "Frittata"],
+    "links": [
+      { "type": "modo di dire", "text": "la gallina dalle uova d’oro" },
+      { "type": "frase", "text": "frittata di uova" }
+    ],
+    "accept": ["uovo"]
+  },
+  {
+    "words": ["Tigre", "Leone", "Re"],
+    "links": [
+      { "type": "categoria", "text": "tigre e leone: felini" },
+      { "type": "frase", "text": "Il re leone" }
+    ],
+    "accept": ["leoni"]
+  },
+  {
+    "words": ["Cucchiaio", "Forchetta", "Coltello"],
+    "links": [
+      { "type": "categoria", "text": "cucchiaio e forchetta: posate" },
+      { "type": "categoria", "text": "forchetta e coltello: posate" }
+    ],
+    "accept": ["forchette"]
+  },
+  {
+    "words": ["Roma", "Parigi", "Dakar"],
+    "links": [
+      { "type": "categoria", "text": "Roma e Parigi: capitali europee" },
+      { "type": "frase", "text": "la Parigi-Dakar" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Mela", "Arancia", "Meccanica"],
+    "links": [
+      { "type": "categoria", "text": "mela e arancia: frutti" },
+      { "type": "frase", "text": "Arancia meccanica" }
+    ],
+    "accept": ["arancio", "arance"]
+  },
+  {
+    "words": ["Martedì", "Venerdì", "Santo"],
+    "links": [
+      { "type": "categoria", "text": "martedì e venerdì: giorni" },
+      { "type": "frase", "text": "venerdì santo" }
+    ],
+    "accept": []
+  },
+  {
+    "words": ["Incudine", "Martello", "Chiodo"],
+    "links": [
+      { "type": "modo di dire", "text": "tra l’incudine e il martello" },
+      { "type": "categoria", "text": "martello e chiodo: attrezzi" }
+    ],
+    "accept": ["martelli"]
+  },
+  {
+    "words": ["Pulce", "Orecchio", "Musicale"],
+    "links": [
+      { "type": "modo di dire", "text": "mettere la pulce nell’orecchio" },
+      { "type": "frase", "text": "orecchio musicale" }
+    ],
+    "accept": ["orecchie"]
+  },
+  {
+    "words": ["Goccia", "Vaso", "Fiori"],
+    "links": [
+      { "type": "modo di dire", "text": "la goccia che fa traboccare il vaso" },
+      { "type": "frase", "text": "vaso di fiori" }
+    ],
+    "accept": ["vasi"]
   }
 ]

@@ -74,6 +74,13 @@ export const playHint = () =>
     [1175, 0.08, 0.2],
   ]);
 
+// Soft, because several players can miss at once.
+export const playWrong = () =>
+  play('triangle', 0.12, [
+    [196, 0, 0.12],
+    [147, 0.1, 0.18],
+  ]);
+
 export const playChain = () =>
   play('square', 0.07, [
     [392, 0, 0.1],

@@ -53,7 +53,11 @@ export abstract class BaseGame<Move extends { points: number }> {
 
   revealIfComplete() {
     const present = this.getPlayers().filter((p) => p.present);
-    if (present.length > 0 && present.every((p) => this.moves.has(p.id))) this.skipTimer();
+    if (present.length > 0 && present.every((p) => this.isDone(p.id))) this.skipTimer();
+  }
+
+  protected isDone(playerId: string) {
+    return this.moves.has(playerId);
   }
 
   protected startRound(ms: number) {
