@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CatenaState, QuizState, Standing } from '@telequiz/shared';
-import { presenterLine } from '../src/presenter';
+import type { CatenaState, QuizState, Standing, TeamStanding, TournamentState } from '@telequiz/shared';
+import { presenterLine, tournamentLine } from '../src/presenter';
 
 const standings = (...players: [nickname: string, score: number, rank: number][]): Standing[] =>
   players.map(([nickname, score, rank]) => ({ playerId: nickname, nickname, score, rank }));
@@ -103,6 +103,46 @@ describe('teams', () => {
     );
     expect(presenterLine(teamGame('finished', 900, 900))).toContain('Finale in parità');
     expect(presenterLine(teamGame('finished', 0, 0))).toContain('Nessun punto');
+  });
+});
+
+describe('tournament', () => {
+  const after = (played: number, list: [string, number, number][], teams: [a: number, rankA: number, b: number, rankB: number] | null = null): TournamentState => ({
+    lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'catena', length: 5 }],
+    played,
+    step: played === 2 ? 'finished' : 'standings',
+    standings: standings(...list).map((s) => ({ ...s, gained: 0 })),
+    teams: teams && ([
+      { teamId: 'a', score: teams[0], rank: teams[1], gained: 0 },
+      { teamId: 'b', score: teams[2], rank: teams[3], gained: 0 },
+    ] as TeamStanding[]).sort((x, y) => x.rank - y.rank),
+  });
+
+  it('introduces each game with its number', () => {
+    expect(presenterLine(questionAt(0), after(1, []))).toMatch(/^Gioco 2 di 2\. .*prima domanda/i);
+    expect(presenterLine(questionAt(1), after(1, []))).not.toContain('Gioco');
+  });
+
+  it('reads the standings and the next game', () => {
+    expect(tournamentLine(after(1, [['Anna', 10, 1], ['Bruno', 1, 2]]))).toBe(
+      'Classifica del torneo. In testa Anna con 10 punti. Al secondo posto Bruno con 1 punto. Prossimo gioco: La Catena di Parole.',
+    );
+    expect(tournamentLine(after(0, [['Anna', 0, 1]]))).toBe('Benvenuti al torneo! Si parte con Quiz a risposta multipla.');
+  });
+
+  it('compares the teams, also when a tie is broken', () => {
+    expect(tournamentLine(after(1, [], [0, 2, 3, 1]))).toContain('In testa la Squadra Turchese, 3 a 0!');
+    expect(tournamentLine(after(1, [], [3, 1, 3, 2]))).toContain('per un soffio è avanti la Squadra Fucsia');
+    expect(tournamentLine(after(1, [], [1, 1, 1, 1]))).toContain('perfetta parità');
+  });
+
+  it('celebrates the winners', () => {
+    expect(tournamentLine(after(2, [['Anna', 17, 1], ['Bruno', 14, 2]]))).toContain('Vince Anna con 17 punti!');
+    expect(tournamentLine(after(2, [['Anna', 17, 1], ['Bruno', 17, 1]]))).toContain('Vincono Anna e Bruno');
+    expect(tournamentLine(after(2, [['Anna', 20, 1]], [6, 1, 0, 2]))).toBe(
+      'Il torneo è finito! Vince la Squadra Fucsia! MVP del torneo: Anna. Un grande applauso!',
+    );
+    expect(tournamentLine(after(2, [['Anna', 0, 1]]))).toContain('Nessun punto');
   });
 });
 

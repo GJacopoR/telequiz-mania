@@ -8,6 +8,7 @@ import { TeamPicker } from '../components/TeamPicker';
 import { useConnection } from '../socket';
 import { playerJoin, playerLeave, playerResume, useStore } from '../store';
 import { PlayGame } from './PlayGame';
+import { PlayTournament } from './PlayTournament';
 
 export default function Play() {
   useConnection(playerResume);
@@ -15,7 +16,7 @@ export default function Play() {
   const playerToken = useStore((s) => s.playerToken);
 
   return (
-    <main className={`screen flex flex-col ${room?.game ? 'screen-fit' : ''}`}>
+    <main className={`screen flex flex-col ${room?.phase === 'playing' ? 'screen-fit' : ''}`}>
       {!playerToken ? (
         <>
           <Logo className="pt-2 text-center text-5xl short:hidden" />
@@ -30,6 +31,7 @@ export default function Play() {
 
 function Session({ room }: { room: RoomState | null }) {
   if (room?.game) return <PlayGame game={room.game} />;
+  if (room?.tournament) return <PlayTournament tournament={room.tournament} />;
   if (room) return <WaitingRoom room={room} />;
   return (
     <p role="status" className="m-auto text-center font-display text-3xl">
@@ -106,6 +108,8 @@ function WaitingRoom({ room }: { room: RoomState }) {
   const online = useStore((s) => s.online);
   const game = GAMES.find((g) => g.id === room.selectedGame)!;
   const isTeamGame = room.mode === 'squadre';
+  const isTournament = room.format === 'torneo';
+  const icons = isTournament ? room.lineup.map((entry) => entry.gameId) : [game.id];
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 tight:gap-3 short:max-w-3xl short:gap-2">
@@ -123,10 +127,14 @@ function WaitingRoom({ room }: { room: RoomState }) {
         <h1 className={`max-w-full break-words pop-text font-display text-6xl leading-tight text-gold short:flex-1 short:text-center ${isTeamGame ? 'tight:text-4xl short:text-3xl' : 'tight:text-5xl short:text-5xl'}`}>{nickname}</h1>
         {isTeamGame && <TeamPicker players={room.players} />}
         <section className={`pop flex w-full animate-pop flex-col items-center gap-2 rounded-3xl bg-cream p-5 text-center text-ink tight:gap-1 tight:p-3 short:flex-1 short:gap-0 short:p-2 ${isTeamGame ? 'short:py-0.5' : ''}`}>
-          <GameIcon gameId={game.id} className={`h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10 ${isTeamGame ? 'hidden' : ''}`} />
+          <div className={`justify-center gap-2 ${isTeamGame ? 'hidden' : 'flex'}`}>
+            {icons.map((gameId, i) => (
+              <GameIcon key={i} gameId={gameId} className={`tight:h-12 tight:w-12 short:h-8 short:w-8 ${icons.length > 3 ? 'h-12 w-12' : 'h-20 w-20'}`} />
+            ))}
+          </div>
           <p className={`text-lg leading-tight text-plum ${isTeamGame ? 'short:hidden' : ''}`}>Gioco scelto</p>
-          <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{game.title}</p>
-          <p className="text-lg leading-tight text-plum">{`${room.matchLength[room.selectedGame]} ${MATCH_UNITS[room.selectedGame]}`}</p>
+          <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{isTournament ? 'Torneo' : game.title}</p>
+          <p className="text-lg leading-tight text-plum">{isTournament ? `${room.lineup.length} giochi` : `${room.matchLength[room.selectedGame]} ${MATCH_UNITS[room.selectedGame]}`}</p>
         </section>
         {!isTeamGame && (
           <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { enableSound, useSound } from './sound';
 
@@ -118,6 +119,14 @@ export function speak(text: string, delayMs: number) {
     say(text, voice, voice !== undefined);
   };
   timer = setTimeout(attempt, Math.max(delayMs, SETTLE_MS));
+}
+
+// Speaks once per cue. Lines are picked at random, so they are only built when needed.
+export function useSpeech(cue: string, getLine: () => string, delayMs: number) {
+  useEffect(() => {
+    speak(getLine(), delayMs);
+    return stopSpeaking;
+  }, [cue]);
 }
 
 export function primeSpeech() {

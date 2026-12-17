@@ -1,8 +1,9 @@
 import { useEffect, type ReactNode } from 'react';
-import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, type GameMode, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, type GameMode, type MatchFormat, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
+import { LineupEditor } from '../components/LineupEditor';
 import { Logo } from '../components/Logo';
 import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
@@ -10,14 +11,16 @@ import { RoomCode } from '../components/RoomCode';
 import { useConnection } from '../socket';
 import { unlockSound } from '../sound';
 import { primeSpeech } from '../speech';
-import { hostJoin, removePlayer, selectGame, setMatchLength, setMode, startGame, useStore } from '../store';
+import { hostJoin, removePlayer, selectGame, setFormat, setMatchLength, setMode, startGame, useStore } from '../store';
 import { HostGame } from './HostGame';
+import { HostTournament } from './HostTournament';
 
 export default function Host() {
   useConnection(hostJoin);
   const room = useStore((s) => s.room);
   const online = useStore((s) => s.online);
   const game = room?.game;
+  const tournament = room?.tournament ?? null;
 
   useEffect(() => {
     document.documentElement.classList.add('tv');
@@ -33,16 +36,27 @@ export default function Host() {
   }, []);
 
   // Only the question can be taller than a portrait phone; the other steps scroll their lists instead.
-  const fit = !game ? '' : game.step === 'question' || game.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
+  const fit = room?.phase !== 'playing' ? '' : game?.step === 'question' || game?.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
 
   return (
     <main className={`screen flex flex-col gap-3 sm:gap-4 short:gap-2 ${fit}`}>
       {room && game ? (
-        <HostGame game={game} players={room.players} />
+        <HostGame game={game} players={room.players} tournament={tournament} />
+      ) : room && tournament ? (
+        <HostTournament room={room} tournament={tournament} />
       ) : (
         <>
           <HostHeader>
             <Logo className="text-5xl" />
+            {room && (
+              <div role="group" aria-label="Formato" className="flex items-center gap-2">
+                {FORMATS.map(({ id, label }) => (
+                  <Choice key={id} isChosen={id === room.format} onClick={() => setFormat(id)}>
+                    {label}
+                  </Choice>
+                ))}
+              </div>
+            )}
           </HostHeader>
           {room && <Lobby room={room} online={online} />}
         </>
@@ -51,29 +65,39 @@ export default function Host() {
   );
 }
 
+const FORMATS: { id: MatchFormat; label: string }[] = [
+  { id: 'partita', label: 'Partita' },
+  { id: 'torneo', label: 'Torneo' },
+];
+
 const MODES: { id: GameMode; label: string }[] = [
   { id: 'solo', label: 'Solo' },
   { id: 'squadre', label: 'Squadre' },
 ];
 
 function Lobby({ room, online }: { room: RoomState; online: boolean }) {
-  const { players, mode, selectedGame, matchLength, code } = room;
+  const { players, mode, format, lineup, selectedGame, matchLength, code } = room;
+  const isTournament = format === 'torneo';
   const isReady = canStart(mode, players);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
       <JoinPanel code={code} />
       <div className="flex min-h-0 min-w-0 flex-col gap-4 pr-1">
-        <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
-          {GAMES.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              selected={game.id === selectedGame}
-              onSelect={() => selectGame(game.id)}
-            />
-          ))}
-        </section>
+        {isTournament ? (
+          <LineupEditor lineup={lineup} />
+        ) : (
+          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
+            {GAMES.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                selected={game.id === selectedGame}
+                onSelect={() => selectGame(game.id)}
+              />
+            ))}
+          </section>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Modalità" className="flex items-center gap-2">
             {MODES.map(({ id, label }) => (
@@ -82,16 +106,18 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
               </Choice>
             ))}
           </div>
-          <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
-            <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
-            {MATCH_LENGTHS[selectedGame].map((count) => (
-              <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>
-                {count}
-              </Choice>
-            ))}
-          </div>
+          {!isTournament && (
+            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
+              <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
+              {MATCH_LENGTHS[selectedGame].map((count) => (
+                <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>
+                  {count}
+                </Choice>
+              ))}
+            </div>
+          )}
           <Button size="lg" disabled={!online || !isReady} onClick={startGame}>
-            Inizia partita
+            {isTournament ? 'Inizia torneo' : 'Inizia partita'}
           </Button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">

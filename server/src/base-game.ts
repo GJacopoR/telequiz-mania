@@ -1,4 +1,5 @@
 import { TEAMS, type GameState, type OwnMove, type Standing, type TeamId, type TeamStanding } from '@telequiz/shared';
+import { byScore, ranked } from './ranking';
 
 const BASE_POINTS = 1000;
 const SPEED_BONUS = 500;
@@ -8,13 +9,6 @@ export interface GamePlayer {
   nickname: string;
   present: boolean;
   teamId: TeamId | null;
-}
-
-// Tied entries share the same rank.
-function ranked<T extends { score: number }>(entries: T[]) {
-  return entries
-    .map((entry) => ({ ...entry, rank: 1 + entries.filter((other) => other.score > entry.score).length }))
-    .sort((a, b) => a.rank - b.rank);
 }
 
 // Shared by every game: timed rounds, one scoring move per player, reveal and standings.
@@ -105,11 +99,14 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   protected standings(): Standing[] {
-    return ranked(this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })));
+    return ranked(
+      this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })),
+      byScore,
+    );
   }
 
   protected teamStandings(): TeamStanding[] | null {
-    return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })));
+    return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })), byScore);
   }
 
   // Whoever competes for points: a team, or a player in solo mode.

@@ -1,5 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import chains from '../server/src/chains.json' with { type: 'json' };
 import bank from '../server/src/questions.json' with { type: 'json' };
@@ -11,6 +14,7 @@ export interface Options {
 // The room lives in memory, so every test runs its own server.
 class GameServer {
   private process?: ChildProcess;
+  private readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
   readonly url: string;
 
   constructor(private readonly port: number) {
@@ -19,7 +23,7 @@ class GameServer {
 
   async start() {
     const child = spawn('node', ['server/dist/index.js'], {
-      env: { ...process.env, PORT: `${this.port}`, LAN_IP: 'localhost' },
+      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, LAN_IP: 'localhost' },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     this.process = child;
@@ -29,12 +33,17 @@ class GameServer {
     ]);
   }
 
-  async stop() {
+  async stop(signal: NodeJS.Signals = 'SIGTERM') {
     if (!this.process) return;
     const exited = once(this.process, 'exit');
-    this.process.kill();
+    this.process.kill(signal);
     this.process = undefined;
     await exited;
+  }
+
+  async dispose() {
+    await this.stop();
+    rmSync(this.dataDir, { recursive: true, force: true });
   }
 }
 
@@ -82,7 +91,7 @@ export const test = base.extend<Options & { game: Game }>({
     await server.start();
     await use(new Game(browser, phone, server, errors));
     await Promise.all(browser.contexts().map((context) => context.close()));
-    await server.stop();
+    await server.dispose();
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 });

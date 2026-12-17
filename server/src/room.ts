@@ -9,6 +9,8 @@ import {
   normalizeNickname,
   type GameId,
   type GameMode,
+  type LineupEntry,
+  type MatchFormat,
   type OwnMove,
   type PlayableGameId,
   type Player,
@@ -19,6 +21,8 @@ import {
 import { Catena, type Chain, type GuessResult } from './catena';
 import { shuffle } from './draw';
 import { Quiz, type BankQuestion } from './quiz';
+import type { RoomSnapshot } from './saved-room';
+import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
   id: string;
@@ -41,26 +45,54 @@ const generateCode = () =>
 const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it');
 
 export class Room {
-  readonly code = generateCode();
+  readonly code: string;
   private mode: GameMode = 'solo';
+  private format: MatchFormat = 'partita';
   private selectedGame: PlayableGameId = 'quiz';
   private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
+  private lineup: LineupEntry[] = [
+    { gameId: 'quiz', length: 5 },
+    { gameId: 'catena', length: 5 },
+    { gameId: 'quiz', length: 5 },
+  ];
   private players: RoomPlayer[] = [];
   private game: Quiz | Catena | null = null;
+  private tournament: Tournament | null = null;
   private readonly usedQuestions = new Set<BankQuestion>();
   private readonly usedChains = new Set<Chain>();
 
-  constructor(private readonly onTimer: () => void) {}
+  constructor(
+    private readonly onTimer: () => void,
+    saved: RoomSnapshot | null = null,
+  ) {
+    this.code = saved?.code ?? generateCode();
+    if (!saved) return;
+    this.mode = saved.mode;
+    this.format = 'torneo';
+    this.lineup = saved.tournament.lineup;
+    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
+    this.tournament = new Tournament(this.lineup, saved.tournament);
+  }
+
+  // Null outside a tournament. The game in progress is not saved: after a restart it begins again.
+  toSnapshot(): RoomSnapshot | null {
+    if (!this.tournament) return null;
+    const players = this.players.map(({ id, nickname, token, teamId }) => ({ id, nickname, token, teamId }));
+    return { code: this.code, mode: this.mode, players, tournament: this.tournament.toRecord() };
+  }
 
   toState(): RoomState {
     return {
       code: this.code,
-      phase: this.game ? 'playing' : 'lobby',
+      phase: this.isPlaying ? 'playing' : 'lobby',
       mode: this.mode,
+      format: this.format,
       selectedGame: this.selectedGame,
       matchLength: this.matchLength,
+      lineup: this.lineup,
       players: this.publicPlayers(),
       game: this.game?.toState() ?? null,
+      tournament: this.tournament?.toState(this.publicPlayers(), this.game !== null) ?? null,
     };
   }
 
@@ -120,14 +152,14 @@ export class Room {
 
   selectGame(gameId: GameId): boolean {
     const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
-    if (!isAvailable || this.game) return false;
+    if (!isAvailable || this.isPlaying) return false;
     this.selectedGame = gameId as PlayableGameId;
     return true;
   }
 
   // Splits the players evenly at random, or clears their teams.
   setMode(mode: GameMode): boolean {
-    if ((mode !== 'solo' && mode !== 'squadre') || this.game) return false;
+    if ((mode !== 'solo' && mode !== 'squadre') || this.isPlaying) return false;
     if (mode === this.mode) return true;
     this.mode = mode;
     const online = shuffle(this.players.filter((p) => p.socketId));
@@ -138,41 +170,71 @@ export class Room {
 
   chooseTeam(socketId: string, teamId: TeamId): boolean {
     const player = this.players.find((p) => p.socketId === socketId);
-    if (!player || this.mode !== 'squadre' || this.game || !TEAMS.some((t) => t.id === teamId)) return false;
+    if (!player || this.mode !== 'squadre' || this.isPlaying || !TEAMS.some((t) => t.id === teamId)) return false;
     player.teamId = teamId;
     return true;
   }
 
   setMatchLength(length: number): boolean {
-    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.game) return false;
+    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.isPlaying) return false;
     this.matchLength[this.selectedGame] = length;
     return true;
   }
 
+  setFormat(format: MatchFormat): boolean {
+    if ((format !== 'partita' && format !== 'torneo') || this.isPlaying) return false;
+    this.format = format;
+    return true;
+  }
+
+  setLineup(lineup: unknown): boolean {
+    if (!isLineup(lineup) || this.isPlaying) return false;
+    this.lineup = lineup.map(({ gameId, length }) => ({ gameId, length }));
+    return true;
+  }
+
   startGame(): boolean {
-    if (this.game || !canStart(this.mode, this.publicPlayers())) return false;
-    const { quiz, catena } = this.matchLength;
-    const getPlayers = () => this.gamePlayers();
-    this.game =
-      this.selectedGame === 'quiz'
-        ? new Quiz(quiz, this.usedQuestions, getPlayers, this.onTimer)
-        : new Catena(catena, this.usedChains, getPlayers, this.onTimer);
+    if (this.isPlaying || !this.canStart()) return false;
+    if (this.format === 'torneo') {
+      this.tournament = new Tournament(this.lineup);
+      this.play(this.lineup[0]);
+    } else {
+      this.play({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] });
+    }
     return true;
   }
 
   playAgain(): boolean {
-    if (!this.game?.isFinished()) return false;
-    this.game = null;
+    const isOver = this.tournament ? !this.game && this.tournament.isFinished() : this.game?.isFinished();
+    if (!isOver) return false;
+    this.backToLobby();
     return this.startGame();
   }
 
   backToLobby() {
     this.game?.dispose();
     this.game = null;
+    this.tournament = null;
+  }
+
+  next(): boolean {
+    if (this.game && !this.game.isFinished()) {
+      const hasMoved = this.game.next();
+      this.recordGame();
+      return hasMoved;
+    }
+    if (!this.tournament) return false;
+    if (this.game) {
+      this.game = null;
+      return true;
+    }
+    const { nextGame } = this.tournament;
+    if (!nextGame || !this.canStart()) return false;
+    this.play(nextGame);
+    return true;
   }
 
   skipTimer = () => this.game?.skipTimer() ?? false;
-  next = () => this.game?.next() ?? false;
   ownMove = (playerId: string): OwnMove | null => this.game?.ownMove(playerId) ?? null;
 
   answer(socketId: string, index: number, choice: number): number | null {
@@ -204,6 +266,32 @@ export class Room {
 
   hint(): boolean {
     return this.game instanceof Catena && this.game.hint();
+  }
+
+  private get isPlaying() {
+    return this.game !== null || this.tournament !== null;
+  }
+
+  private canStart() {
+    return canStart(this.mode, this.publicPlayers());
+  }
+
+  private play({ gameId, length }: LineupEntry) {
+    const getPlayers = () => this.gamePlayers();
+    const onTimer = () => {
+      this.recordGame();
+      this.onTimer();
+    };
+    this.game =
+      gameId === 'quiz'
+        ? new Quiz(length, this.usedQuestions, getPlayers, onTimer)
+        : new Catena(length, this.usedChains, getPlayers, onTimer);
+  }
+
+  // As soon as a game ends, so that a restart cannot lose it.
+  private recordGame() {
+    if (!this.tournament || !this.game?.isFinished()) return;
+    this.tournament.record(this.game.toState());
   }
 
   private publicPlayers(): Player[] {

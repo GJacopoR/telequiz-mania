@@ -17,10 +17,10 @@ export function HostCatena({ game, players }: { game: CatenaState; players: Play
       return <ChainView key={game.index} game={game} players={players} />;
     case 'leaderboard':
       return (
-        <Leaderboard game={game} progress={`Parola ${game.index + 1} di ${game.total}`} nextLabel="Avanti" />
+        <Leaderboard board={game} progress={`Parola ${game.index + 1} di ${game.total}`} nextLabel="Avanti" />
       );
     case 'finished':
-      return <Podium game={game} />;
+      return <Podium board={game} />;
   }
 }
 

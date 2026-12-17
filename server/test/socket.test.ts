@@ -1,5 +1,8 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -10,6 +13,7 @@ import type {
   RoomState,
   ServerToClientEvents,
 } from '@telequiz/shared';
+import { SavedRoom } from '../src/saved-room';
 import { attachSocketServer } from '../src/socket';
 import { correctChoice, hiddenWord, leaksWord, wrongChoice } from './helpers';
 
@@ -20,11 +24,15 @@ let url: string;
 let clients: Client[];
 let questionPayloads: string[];
 
-beforeEach(async () => {
+async function startServer(savedRoom?: SavedRoom) {
   const httpServer = createServer();
-  server = attachSocketServer(httpServer, (code) => `http://lan/play?room=${code}`);
+  server = attachSocketServer(httpServer, (code) => `http://lan/play?room=${code}`, savedRoom);
   await new Promise<void>((resolve) => httpServer.listen(0, resolve));
   url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
+}
+
+beforeEach(async () => {
+  await startServer();
   clients = [];
   questionPayloads = [];
 });
@@ -82,6 +90,8 @@ describe('host', () => {
   it.each([
     ['host:selectGame', { gameId: 'quiz' }],
     ['host:setMode', { mode: 'squadre' }],
+    ['host:setFormat', { format: 'torneo' }],
+    ['host:setLineup', { lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'quiz', length: 5 }] }],
     ['host:setMatchLength', { length: 5 }],
     ['host:startGame'],
     ['host:skipTimer'],
@@ -290,6 +300,58 @@ describe('catena in teams', () => {
   });
 });
 
+describe('tournament', () => {
+  it('survives a server restart, with the same room, players and points', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'telequiz-'));
+    const path = join(dir, 'tournament.json');
+    await server.io.close();
+    await startServer(new SavedRoom(path));
+
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    const bruno = await connectPlayer('Bruno');
+    await host.emitWithAck('host:setFormat', { format: 'torneo' });
+    await host.emitWithAck('host:startGame');
+    for (let index = 0; index < 5; index++) {
+      await vi.waitFor(() => expect(anna.client.state?.game).toMatchObject({ step: 'question', index }));
+      const choice = correctChoice(anna.client.state!);
+      await anna.client.emitWithAck('player:answer', { index, choice });
+      await host.emitWithAck('host:skipTimer');
+      await host.emitWithAck('host:next');
+    }
+    await host.emitWithAck('host:next');
+    await host.emitWithAck('host:next');
+    await waitForStep(anna.client, 'word');
+    const { code } = server.room;
+    const { standings } = anna.client.state!.tournament!;
+    await server.io.close();
+
+    await startServer(new SavedRoom(path));
+    expect(server.room.code).toBe(code);
+    const back = await connectHost();
+    expect(back.joined).toMatchObject({ room: { game: null, tournament: { step: 'standings', played: 1 } } });
+    const { resumed } = await resume(anna.playerToken);
+    expect(resumed).toMatchObject({ ok: true, playerId: anna.playerId, room: { tournament: { standings } } });
+    expect((await resume(bruno.playerToken)).resumed.ok).toBe(true);
+    expect(await back.client.emitWithAck('host:next')).toEqual({ ok: true });
+
+    await back.client.emitWithAck('host:backToLobby');
+    expect(new SavedRoom(path).load()).toBeNull();
+    rmSync(dir, { recursive: true });
+  });
+
+  it('never sends tokens or the tie-break figures', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    await host.emitWithAck('host:setFormat', { format: 'torneo' });
+    await host.emitWithAck('host:startGame');
+    await waitForStep(host, 'question');
+    const payload = JSON.stringify(host.state);
+    expect(payload).not.toContain(anna.playerToken);
+    expect(payload).not.toContain('closeness');
+  });
+});
+
 describe('malformed messages', () => {
   it.each([
     ['a missing payload', 'player:join'],
@@ -313,7 +375,7 @@ describe('malformed messages', () => {
 
   it('refuses bad host payloads', async () => {
     const { client } = await connectHost();
-    for (const event of ['host:selectGame', 'host:setMode', 'host:setMatchLength', 'host:removePlayer']) {
+    for (const event of ['host:selectGame', 'host:setMode', 'host:setFormat', 'host:setLineup', 'host:setMatchLength', 'host:removePlayer']) {
       expect(await raw(client, event, null)).toMatchObject({ ok: false });
       expect(await raw(client, event, {})).toMatchObject({ ok: false });
     }

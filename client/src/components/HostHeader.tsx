@@ -6,7 +6,15 @@ import { Button } from './Button';
 
 export function HostHeader({ children }: { children: ReactNode }) {
   const online = useStore((s) => s.online);
-  const quiz = useStore((s) => s.room?.game);
+  const room = useStore((s) => s.room);
+  const isPlaying = room?.phase === 'playing';
+  const tournament = room?.tournament;
+  const isOver = tournament ? tournament.step === 'finished' : room?.game?.step === 'finished';
+
+  function endMatch() {
+    const isSure = !tournament || window.confirm('Vuoi terminare il torneo? La classifica andrà persa.');
+    if (isSure) backToLobby();
+  }
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 short:flex-nowrap">
@@ -22,11 +30,11 @@ export function HostHeader({ children }: { children: ReactNode }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2 short:flex-nowrap">
-        <SoundToggle compact={!!quiz} />
-        <PresenterToggle compact={!!quiz} />
-        {quiz && quiz.step !== 'finished' && (
-          <Button variant="secondary" size="sm" disabled={!online} onClick={backToLobby}>
-            Termina<span className="hidden sm:inline short:hidden"> partita</span>
+        <SoundToggle compact={isPlaying} />
+        <PresenterToggle compact={isPlaying} />
+        {isPlaying && !isOver && (
+          <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
+            Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
           </Button>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { TEAMS, type GameState, type Standing, type TeamStanding } from '@telequiz/shared';
+import { TEAMS, type Scoreboard, type Standing, type TeamStanding } from '@telequiz/shared';
 import { usePresenter } from '../speech';
 import { backToLobby, nextStep, playAgain, useStore } from '../store';
 import { TEAM_COLORS, bestOf, teamOf } from '../teams';
@@ -7,12 +7,15 @@ import { Gigi } from './Gigi';
 import { ACTION, Stage } from './Stage';
 
 interface LeaderboardProps {
-  game: GameState;
+  board: Scoreboard;
+  title?: string;
   progress: string;
   nextLabel: string;
+  isReady?: boolean;
+  note?: string;
 }
 
-export function Leaderboard({ game: { standings, teams }, progress, nextLabel }: LeaderboardProps) {
+export function Leaderboard({ board, title = 'Classifica', progress, nextLabel, isReady = true, note }: LeaderboardProps) {
   const online = useStore((s) => s.online);
   const hasPresenter = usePresenter((s) => s.enabled);
 
@@ -20,25 +23,38 @@ export function Leaderboard({ game: { standings, teams }, progress, nextLabel }:
     <Stage
       title={
         <>
-          <h1 className="pop-text text-5xl short:text-4xl">Classifica</h1>
+          <h1 className="pop-text text-5xl short:text-4xl">{title}</h1>
           <p className="text-2xl">{progress}</p>
         </>
       }
       actions={
-        <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
-          {nextLabel}
-        </Button>
+        <>
+          {note && <p className="text-2xl font-bold leading-tight short:text-lg short:leading-tight">{isReady ? note : 'Serve almeno un giocatore in linea per squadra.'}</p>}
+          <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online || !isReady} onClick={nextStep}>
+            {nextLabel}
+          </Button>
+        </>
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 wide:flex-row">
         {hasPresenter && <Gigi mood="happy" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[10rem]" />}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          {teams ? <TeamCards teams={teams} standings={standings} /> : <StandingRows standings={standings} />}
+          {board.teams ? (
+            <TeamCards teams={board.teams} standings={board.standings} />
+          ) : (
+            <StandingRows standings={board.standings} />
+          )}
+          {isDecidedByTieBreak(board.teams ?? board.standings) && (
+            <p className="pt-1 text-center text-xl font-bold short:text-base">A pari punti è avanti chi è andato più vicino al primo.</p>
+          )}
         </div>
       </div>
     </Stage>
   );
 }
+
+const isDecidedByTieBreak = (entries: { score: number; rank: number }[]) =>
+  entries.some((a) => entries.some((b) => a.score > 0 && a.score === b.score && a.rank !== b.rank));
 
 function TeamCards({ teams, standings }: { teams: TeamStanding[]; standings: Standing[] }) {
   const players = useStore((s) => s.room!.players);
@@ -78,10 +94,10 @@ const MemberRows = ({ members }: { members: Standing[] }) => (
   </ul>
 );
 
-function StandingRows({ standings }: { standings: Standing[] }) {
+function StandingRows({ standings }: { standings: (Standing & { gained?: number })[] }) {
   return (
     <ol className={`mx-auto max-w-[70rem] gap-x-5 pr-1 ${standings.length > 6 ? 'wide:columns-2' : 'wide:max-w-[45rem]'}`}>
-      {standings.map(({ playerId, nickname, score, rank }, i) => (
+      {standings.map(({ playerId, nickname, score, rank, gained }, i) => (
         <li key={playerId} style={{ animationDelay: `${i * 70}ms` }} className="animate-slide break-inside-avoid pb-3 short:pb-2">
           <div
             className={`pop mr-1 flex items-center gap-3 rounded-2xl px-4 py-1.5 font-display text-3xl text-ink short:py-0.5 short:text-2xl ${
@@ -90,7 +106,8 @@ function StandingRows({ standings }: { standings: Standing[] }) {
           >
             <span className="w-[1.6em]">{rank}°</span>
             <span className="min-w-0 flex-1 truncate">{nickname}</span>
-            <span>{score}</span>
+            {gained !== undefined && <span className="text-2xl text-plum short:text-xl">+{gained}</span>}
+            <span className="min-w-[1.5em] text-right">{score}</span>
           </div>
         </li>
       ))}
@@ -116,7 +133,14 @@ const STEPS = [
   { height: 'h-[42%]', color: 'bg-red text-white' },
 ];
 
-export function Podium({ game: { standings, teams } }: { game: GameState }) {
+interface PodiumProps {
+  board: Scoreboard;
+  title?: string;
+  replayLabel?: string;
+}
+
+export function Podium({ board: { standings, teams }, title = 'Podio finale', replayLabel = 'Gioca ancora' }: PodiumProps) {
+  const tournament = useStore((s) => (s.room?.game ? s.room.tournament : null));
   const online = useStore((s) => s.online);
   const hasPresenter = usePresenter((s) => s.enabled);
   const places = teams
@@ -126,15 +150,23 @@ export function Podium({ game: { standings, teams } }: { game: GameState }) {
 
   return (
     <Stage
-      title={<h1 className="pop-text text-5xl short:text-4xl">Podio finale</h1>}
+      title={<h1 className="pop-text text-5xl short:text-4xl">{tournament ? `Fine gioco ${tournament.played} di ${tournament.lineup.length}` : title}</h1>}
       actions={
         <div className="flex w-full flex-wrap justify-center gap-4 short:my-auto short:flex-col">
-          <Button variant="secondary" className={ACTION} disabled={!online} onClick={backToLobby}>
-            Torna alla lobby
-          </Button>
-          <Button className={ACTION} disabled={!online} onClick={playAgain}>
-            Gioca ancora
-          </Button>
+          {tournament ? (
+            <Button className={ACTION} disabled={!online} onClick={nextStep}>
+              Classifica del torneo
+            </Button>
+          ) : (
+            <>
+              <Button variant="secondary" className={ACTION} disabled={!online} onClick={backToLobby}>
+                Torna alla lobby
+              </Button>
+              <Button className={ACTION} disabled={!online} onClick={playAgain}>
+                {replayLabel}
+              </Button>
+            </>
+          )}
         </div>
       }
     >

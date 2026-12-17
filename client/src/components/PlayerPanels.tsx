@@ -1,5 +1,5 @@
 import type { Standing } from '@telequiz/shared';
-import { playerLeave, useMyTeam, useStore } from '../store';
+import { playerLeave, useMyTeam, useScoreboard, useStore } from '../store';
 import { TEAM_COLORS, teamOf } from '../teams';
 import { Button } from './Button';
 import { StatusDot } from './StatusDot';
@@ -71,7 +71,8 @@ const OUTCOMES = {
 
 export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
   const team = useMyTeam();
-  const isTied = useStore((s) => s.room?.game?.teams?.every((t) => t.rank === 1) ?? false);
+  const isTied = useScoreboard()?.teams?.every((t) => t.rank === 1) ?? false;
+  const isTournament = useStore((s) => s.room?.tournament && !s.room.game);
 
   if (team) {
     const [current, final] = OUTCOMES[isTied ? 'tied' : team.rank === 1 ? 'ahead' : 'behind'];
@@ -81,7 +82,7 @@ export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
         <p className={`font-display leading-none ${isFinished ? 'text-6xl tight:text-5xl short:text-4xl' : 'text-5xl short:text-4xl'}`}>{isFinished ? final : current}</p>
         <p className="mt-3 font-display text-3xl short:mt-1">{team.score} punti</p>
         <p className="text-lg font-bold">
-          {isFinished && me.rank === 1 && me.score > 0 ? `MVP della partita con ${me.score} punti!` : `I tuoi punti: ${me.score}`}
+          {isFinished && me.rank === 1 && me.score > 0 ? `MVP ${isTournament ? 'del torneo' : 'della partita'} con ${me.score} punti!` : `I tuoi punti: ${me.score}`}
         </p>
       </section>
     );

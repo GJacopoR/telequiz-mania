@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
-import type { GameState, Player } from '@telequiz/shared';
+import type { GameState, Player, TournamentState } from '@telequiz/shared';
 import { hintLine, presenterLine } from '../presenter';
 import { playChain, playFanfare, playHint, playQuestion, playReveal, playWrong } from '../sound';
-import { speak, stopSpeaking, usePresenter } from '../speech';
+import { speak, usePresenter, useSpeech } from '../speech';
 import { HostCatena } from './HostCatena';
 import { HostQuiz } from './HostQuiz';
 
-export function HostGame({ game, players }: { game: GameState; players: Player[] }) {
+export function HostGame({ game, players, tournament }: { game: GameState; players: Player[]; tournament: TournamentState | null }) {
   // Changes once per step, not on every state update.
   const cue = `${game.step}-${game.index}`;
   useStepSounds(game, cue);
   useCatenaSounds(game);
-  usePresenterVoice(game, cue);
+  useSpeech(cue, () => presenterLine(game, tournament), SPEECH_DELAY[game.step]);
 
   return game.kind === 'quiz' ? <HostQuiz quiz={game} players={players} /> : <HostCatena game={game} players={players} />;
 }
@@ -54,10 +54,3 @@ function useCatenaSounds(game: GameState) {
 
 // Lets each sound effect finish before the presenter talks.
 const SPEECH_DELAY = { question: 650, word: 650, reveal: 750, leaderboard: 250, finished: 2300 };
-
-function usePresenterVoice(game: GameState, cue: string) {
-  useEffect(() => {
-    speak(presenterLine(game), SPEECH_DELAY[game.step]);
-    return stopSpeaking;
-  }, [cue]);
-}

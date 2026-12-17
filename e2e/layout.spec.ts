@@ -178,6 +178,49 @@ test('team player screens fit in both orientations', async ({ game }) => {
   await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
 });
 
+const DESKTOP = [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]];
+
+for (const mode of ['Solo', 'Squadre']) {
+  test(`tournament screens fit, ${mode}`, async ({ game }) => {
+    test.setTimeout(90_000);
+    const host = await game.openHost();
+    await button(host, 'Presentatore: OFF').click();
+    await button(host, mode).click();
+    await expectFits(host, 'lobby', DESKTOP);
+    await button(host, 'Torneo').click();
+    const phone = await game.join(host, 'Zia Giuseppina');
+    for (const name of ['Nonno Ettore', 'Marco', 'Chiara']) await game.join(host, name);
+    await expectFits(host, 'lineup of 3', DESKTOP);
+    for (let i = 0; i < 2; i++) await button(host, 'Aggiungi gioco').click();
+    await expect(button(host, /Cambia gioco/)).toHaveCount(5);
+    await expectFits(host, 'lineup of 5', [[390, 720], ...DESKTOP]);
+    await expectFits(phone, 'waiting', [...PORTRAIT, ...ROTATED]);
+    await host.setViewportSize({ width: 1366, height: 650 });
+    for (let i = 5; i > 2; i--) {
+      await button(host, `Togli il gioco ${i - 1}`).click();
+      await expect(button(host, /Cambia gioco/)).toHaveCount(i - 1);
+    }
+    await button(host, 'Inizia torneo').click();
+
+    for (const step of ['standings', 'final']) {
+      for (let i = 1; i <= 5; i++) {
+        await expect(host.getByText(`${i}/5`, { exact: true })).toBeVisible();
+        if (step === 'standings') await answer(phone, 'right');
+        await button(host, /^Salta/).click();
+        await button(host, /^(Prossima domanda|Vai al podio|Avanti)$/).click();
+      }
+      await expectFits(host, `game podium before ${step}`, HOST_SIZES);
+      await expectFits(phone, `game podium before ${step}`, [...PORTRAIT, ...ROTATED]);
+      await button(host, 'Classifica del torneo').click();
+      await expect(button(host, /^(Prossimo gioco|Nuovo torneo)$/)).toBeVisible();
+      await expectFits(host, step, [[390, 720], ...HOST_SIZES]);
+      await expectFits(phone, step, [...PORTRAIT, ...ROTATED]);
+      await host.setViewportSize({ width: 1366, height: 650 });
+      if (step === 'standings') await button(host, 'Prossimo gioco').click();
+    }
+  });
+}
+
 // Shows the longest words the bank allows, with the widest letters.
 const stretchWord = (page: Page, letters: number) =>
   page.evaluate((count) => {

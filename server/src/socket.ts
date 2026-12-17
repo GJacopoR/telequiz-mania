@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
 import { Room } from './room';
+import type { SavedRoom } from './saved-room';
 
 interface SocketData {
   isHost?: boolean;
@@ -10,6 +11,8 @@ interface SocketData {
 const PAYLOAD_EVENTS = new Set([
   'host:selectGame',
   'host:setMode',
+  'host:setFormat',
+  'host:setLineup',
   'host:setMatchLength',
   'host:removePlayer',
   'player:join',
@@ -30,7 +33,7 @@ const asText = (value: unknown) => (typeof value === 'string' ? value : '');
 
 const result = (ok: boolean): Result => (ok ? { ok } : { ok, error: 'NOT_ALLOWED' });
 
-export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null) {
+export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null, savedRoom?: SavedRoom) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Detects a phone in standby within ~18s.
     pingInterval: 10_000,
@@ -38,8 +41,12 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     // Leaves Vite's HMR WebSocket on the same port alone.
     destroyUpgrade: false,
   });
-  const room: Room = new Room(() => broadcast());
-  const broadcast = () => io.to(room.code).emit('room:state', room.toState());
+  const room: Room = new Room(() => broadcast(), savedRoom?.load());
+  // Every change ends here, so this is also where it gets saved.
+  const broadcast = () => {
+    savedRoom?.save(room.toSnapshot());
+    io.to(room.code).emit('room:state', room.toState());
+  };
   const sendOwn = (moves: ReturnType<Room['ownMoves']>) => {
     for (const { socketId, own } of moves) io.to(socketId).emit('player:own', own);
   };
@@ -66,6 +73,16 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:setMode', (payload, ack) => {
       ack(result(room.setMode(payload.mode)));
+      broadcast();
+    });
+
+    socket.on('host:setFormat', (payload, ack) => {
+      ack(result(room.setFormat(payload.format)));
+      broadcast();
+    });
+
+    socket.on('host:setLineup', (payload, ack) => {
+      ack(result(room.setLineup(payload.lineup)));
       broadcast();
     });
 

@@ -2,19 +2,22 @@ import { createServer } from 'node:http';
 import { join } from 'node:path';
 import express from 'express';
 import { getLanAddresses } from './lan';
+import { SavedRoom } from './saved-room';
 import { attachSocketServer } from './socket';
 
 const PORT = Number(process.env.PORT) || 3000;
 const isDev = process.argv.includes('--dev');
+const dataDir = process.env.DATA_DIR ?? join(import.meta.dirname, '../data');
 const clientDir = join(import.meta.dirname, '../../client');
 
 const app = express();
 const httpServer = createServer(app);
 
-const { room } = attachSocketServer(httpServer, (code) => {
+const getJoinUrl = (code: string) => {
   const [ip] = getLanAddresses();
   return ip ? `http://${ip}:${PORT}/play?room=${code}` : null;
-});
+};
+const { room } = attachSocketServer(httpServer, getJoinUrl, new SavedRoom(join(dataDir, 'tournament.json')));
 
 if (isDev) {
   // Removes a service worker left on this origin by a previous production run.
@@ -48,7 +51,7 @@ httpServer.on('error', (error: NodeJS.ErrnoException) => {
 
 httpServer.listen(PORT, '0.0.0.0', () => {
   const [ip, ...others] = getLanAddresses();
-  console.log(`\n  Telequiz Mania, stanza ${room.code}`);
+  console.log(`\n  Telequiz Mania, stanza ${room.code}${room.toSnapshot() ? ' (torneo ripreso)' : ''}`);
   console.log(`  Host (TV):  http://localhost:${PORT}/host`);
   console.log(ip ? `  Telefoni:   http://${ip}:${PORT}/play` : '  Nessuna rete locale trovata. Usa LAN_IP=... per indicarla.');
   if (others.length) console.log(`  Altri IP:   ${others.join(', ')} (usa LAN_IP=... per cambiare)`);

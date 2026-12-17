@@ -7,6 +7,8 @@ import {
   type GameId,
   type GameMode,
   type HostJoinResult,
+  type LineupEntry,
+  type MatchFormat,
   type OwnMove,
   type PlayerAnswerResult,
   type PlayerGuessResult,
@@ -83,6 +85,8 @@ export async function hostJoin() {
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
 export const setMode = (mode: GameMode) => socket.emit('host:setMode', { mode }, ignoreAck);
+export const setFormat = (format: MatchFormat) => socket.emit('host:setFormat', { format }, ignoreAck);
+export const setLineup = (lineup: LineupEntry[]) => socket.emit('host:setLineup', { lineup }, ignoreAck);
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);
@@ -125,11 +129,14 @@ export async function playerJoin(code: string, rawNickname: string) {
 
 export const chooseTeam = (teamId: TeamId) => socket.emit('player:chooseTeam', { teamId }, ignoreAck);
 
+// The standings on screen: those of the game, or of the tournament between two games.
+export const useScoreboard = () => useStore(({ room }) => room?.game ?? room?.tournament ?? null);
+
 // Null in solo mode.
 export const useMyTeam = (): TeamStanding | null =>
   useStore(({ room, playerId }) => {
     const me = room?.players.find((p) => p.id === playerId);
-    return room?.game?.teams?.find((t) => t.teamId === me?.teamId) ?? null;
+    return (room?.game ?? room?.tournament)?.teams?.find((t) => t.teamId === me?.teamId) ?? null;
   });
 
 export async function playerAnswer(index: number, choice: number) {
