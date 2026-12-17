@@ -44,7 +44,7 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
             Domanda <span className="text-gold">{`${index + 1}/${total}`}</span>
           </span>
           <span className="text-2xl short:hidden">{question.category}</span>
-          <span className="ml-auto flex items-center gap-4">
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 short:flex-nowrap">
             {quiz.step === 'question' ? (
               <Countdown label="Risposte" endsAt={quiz.endsAt} doneIds={quiz.answeredIds} players={players} />
             ) : quiz.teams ? (

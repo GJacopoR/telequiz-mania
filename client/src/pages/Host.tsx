@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, isPlayable, type GameMode, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, type GameMode, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
@@ -70,7 +70,6 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
               key={game.id}
               game={game}
               selected={game.id === selectedGame}
-              isPlayable={isPlayable(game.id, mode)}
               onSelect={() => selectGame(game.id)}
             />
           ))}

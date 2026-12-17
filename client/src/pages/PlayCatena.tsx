@@ -5,6 +5,7 @@ import {
   wrongGuessPenalty,
   type CatenaOwn,
   type Standing,
+  type TeamStanding,
   type WordRevealStep,
   type WordStep,
 } from '@telequiz/shared';
@@ -12,7 +13,8 @@ import { Button } from '../components/Button';
 import { LetterTiles } from '../components/LetterTiles';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
 import { TimerBar, useSecondsLeft } from '../components/Timer';
-import { playerGuess, useStore } from '../store';
+import { playerGuess, useMyTeam, useStore } from '../store';
+import { teamOf } from '../teams';
 
 export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
   const own = useStore((s) => (s.own?.kind === 'catena' ? s.own : null));
@@ -48,8 +50,8 @@ export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
   );
 }
 
-function describeMiss(text: string, before: number, own: CatenaOwn, lettersBefore: number) {
-  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(before);
+function describeMiss(text: string, own: CatenaOwn, lettersBefore: number) {
+  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(own.wrong - 1);
   const effects = [lost > 0 && `−${lost} punti`, own.prefix.length > lettersBefore && 'una lettera in più'].filter(Boolean);
   const left = MAX_WRONG_GUESSES - own.wrong;
   const warning = left > 3 ? '' : left === 1 ? ' Ultimo tentativo!' : ` Restano ${left} tentativi.`;
@@ -61,6 +63,8 @@ function GuessForm({ game, own, isOpen }: { game: WordStep; own: CatenaOwn | nul
   const [text, setText] = useState('');
   const [message, setMessage] = useState('Che parola le unisce?');
   const isSending = useRef(false);
+  const isTeamGame = useMyTeam() !== null;
+  const tried = own?.tried ?? [];
   const wrong = own?.wrong ?? 0;
   const isBlocked = own?.isBlocked ?? false;
 
@@ -74,7 +78,7 @@ function GuessForm({ game, own, isOpen }: { game: WordStep; own: CatenaOwn | nul
     if (typeof reply === 'string') return setMessage(reply);
     if (reply.outcome === 'right') return;
     const lettersBefore = Math.max(own?.prefix.length ?? 0, game.prefix.length);
-    setMessage(reply.outcome === 'repeated' ? `“${guess}”: l’hai già provata.` : describeMiss(guess, wrong, reply.own, lettersBefore));
+    setMessage(reply.outcome === 'repeated' ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.` : describeMiss(guess, reply.own, lettersBefore));
     setText('');
   }
 
@@ -110,6 +114,11 @@ function GuessForm({ game, own, isOpen }: { game: WordStep; own: CatenaOwn | nul
           </p>
         )}
       </div>
+      {isTeamGame && tried.length > 0 && (
+        <p className="line-clamp-3 break-words text-lg leading-tight short:line-clamp-1 short:text-base short:leading-tight">
+          <span className="font-bold">Già provate:</span> {[...tried].reverse().join(', ')}
+        </p>
+      )}
     </form>
   );
 }
@@ -118,10 +127,39 @@ export function CatenaFeedback({ game, me }: { game: WordRevealStep; me: Standin
   const result = game.results.find((r) => r.playerId === me.playerId);
   const [, word] = game.words;
 
+  const team = useMyTeam();
+
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima parola." />;
+  if (team) return <TeamFeedback game={game} me={me} team={team} word={word} />;
   if (result.points === 0) {
     return <Panel color="bg-amber text-ink" title={`Era ${word}`} text={game.links.map((l) => l.text).join(' · ')} />;
   }
   const errors = result.wrong === 0 ? 'Nessun errore!' : `${result.wrong} ${result.wrong === 1 ? 'errore' : 'errori'}: −${wrongGuessPenalty(result.wrong)}`;
   return <Panel color="bg-emerald text-white" title={`${word}!`} text={`+${result.points} pt`} note={errors} big />;
+}
+
+interface TeamFeedbackProps {
+  game: WordRevealStep;
+  me: Standing;
+  team: TeamStanding;
+  word: string;
+}
+
+function TeamFeedback({ game, me, team, word }: TeamFeedbackProps) {
+  const solverId = game.results.find((r) => r.points > 0)?.playerId;
+  const solver = game.standings.find((s) => s.playerId === solverId);
+  const winner = game.teams?.find((t) => t.gained > 0);
+
+  if (team.gained > 0) {
+    const author = solverId === me.playerId ? 'L’hai indovinata tu!' : solver && `L’ha indovinata ${solver.nickname}!`;
+    return <Panel color="bg-emerald text-white" title={`${word}!`} text={`+${team.gained} pt`} note={author} big />;
+  }
+  return (
+    <Panel
+      color="bg-amber text-ink"
+      title={`Era ${word}`}
+      text={game.links.map((l) => l.text).join(' · ')}
+      note={winner ? `Punto alla ${teamOf(winner.teamId).name}` : 'Nessuna squadra ha indovinato'}
+    />
+  );
 }

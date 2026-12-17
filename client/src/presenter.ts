@@ -99,6 +99,11 @@ function catenaLine(game: CatenaState): string {
       return `${pick(intro)} Che parola unisce ${game.before} e ${game.after}? Inizia per ${game.prefix[0]}.`;
     }
     case 'reveal': {
+      // Short, because in a team match the next word comes sooner.
+      if (game.teams) {
+        const winner = game.teams.find((t) => t.gained > 0);
+        return winner ? `${game.words[1]}! Punto alla ${teamOf(winner.teamId).name}!` : `Nessuno! Era ${game.words[1]}.`;
+      }
       const solved = game.results.filter((r) => r.points > 0).length;
       const reaction = solved === 0 ? 'Nessuno! ' : solved === game.results.length ? 'Perfetto! ' : '';
       return `${reaction}Era ${game.words[1]}: ${game.links[0].text}, e poi ${game.links[1].text}.`;

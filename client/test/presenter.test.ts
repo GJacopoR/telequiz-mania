@@ -109,7 +109,7 @@ describe('teams', () => {
 describe('catena', () => {
   const base = { kind: 'catena' as const, total: 10, standings: [], teams: null };
   const wordAt = (index: number): CatenaState => ({
-    ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0,
+    ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0, teamWrong: null,
     endsAt: 0, durationMs: 30_000, serverNow: 0,
   });
   const revealWithSolved = (solved: number): CatenaState => ({
@@ -133,6 +133,16 @@ describe('catena', () => {
     expect(presenterLine(revealWithSolved(1))).toBe(explanation);
     expect(presenterLine(revealWithSolved(0))).toBe(`Nessuno! ${explanation}`);
     expect(presenterLine(revealWithSolved(3))).toBe(`Perfetto! ${explanation}`);
+  });
+
+  it('keeps the team reveal short, and names the team that scored', () => {
+    const withGains = (a: number, b: number) =>
+      ({
+        ...revealWithSolved(1),
+        teams: [{ teamId: 'a', score: a, rank: 1, gained: a }, { teamId: 'b', score: b, rank: 1, gained: b }],
+      }) as CatenaState;
+    expect(presenterLine(withGains(0, 1200))).toBe('Latte! Punto alla Squadra Turchese!');
+    expect(presenterLine(withGains(0, 0))).toBe('Nessuno! Era Latte.');
   });
 
   it('shares the standings lines with the quiz', () => {

@@ -1,4 +1,4 @@
-import { answer, answers, button, expect, joinTeam, readCode, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, guess, hiddenWord, joinTeam, readCode, startMatch, startWithWordOf, test } from './fixtures';
 
 test('a full team match, from choosing a team to the MVP', async ({ game }) => {
   const host = await game.openHost();
@@ -8,8 +8,6 @@ test('a full team match, from choosing a team to the MVP', async ({ game }) => {
   await expect(anna.getByRole('group', { name: 'Scegli la squadra' })).toHaveCount(0);
 
   await button(host, 'Squadre').click();
-  await expect(button(host, /La Catena di Parole/)).toBeDisabled();
-  await expect(host.getByText('Presto a squadre')).toBeVisible();
 
   for (const phone of [anna, bruno, carla]) await joinTeam(phone, 'Squadra Fucsia');
   await expect(host.getByRole('region', { name: 'Squadra Fucsia' }).getByRole('listitem')).toHaveCount(3);
@@ -70,7 +68,49 @@ test('going back to solo removes the teams', async ({ game }) => {
   await expect(button(anna, /Squadra/)).toHaveCount(2);
   await button(host, 'Solo').click();
   await expect(button(anna, /Squadra/)).toHaveCount(0);
-  await expect(button(host, /La Catena di Parole/)).toBeEnabled();
   await startMatch(host);
   await expect(anna.getByText('0 pt')).toBeVisible();
+});
+
+test('a catena team match: shared errors, a race for each word, a short reveal', async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Squadre').click();
+  const anna = await game.join(host, 'Anna');
+  await joinTeam(anna, 'Squadra Fucsia');
+  const aldo = await game.join(host, 'Aldo');
+  await joinTeam(aldo, 'Squadra Fucsia');
+  const bruno = await game.join(host, 'Bruno');
+  await joinTeam(bruno, 'Squadra Turchese');
+  const word = await startWithWordOf(host, anna, 6);
+
+  await guess(anna, 'sbagliata');
+  for (const phone of [anna, aldo]) {
+    await expect(phone.getByText('Già provate: sbagliata')).toBeVisible();
+    await expect(phone.getByText('Errori 1/12')).toBeVisible();
+    await expect(phone.getByRole('img', { name: `Inizia per ${word.slice(0, 2).toUpperCase()}`, exact: true })).toBeVisible();
+  }
+  await expect(host.locator('[data-team=a]')).toHaveText('Fucsia 1');
+  await expect(bruno.getByText('Già provate')).toHaveCount(0);
+  await expect(bruno.getByRole('img', { name: `Inizia per ${word[0].toUpperCase()}`, exact: true })).toBeVisible();
+
+  await guess(aldo, 'SBAGLIATA');
+  await expect(aldo.getByText('l’avete già provata')).toBeVisible();
+
+  await guess(bruno, word);
+  await expect(bruno.getByText('L’hai indovinata tu!')).toBeVisible();
+  await expect(anna.getByText('Punto alla Squadra Turchese')).toBeVisible();
+  await expect(host.locator('[data-team=b]')).toHaveText(/^Turchese \+1[34]\d\d$/);
+  await expect(host.getByRole('heading', { name: 'Parola 2/5' })).toBeVisible({ timeout: 5_500 });
+
+  await guess(anna, await hiddenWord(anna));
+  await expect(aldo.getByText('L’ha indovinata Anna!')).toBeVisible();
+  for (let i = 3; i <= 5; i++) {
+    await button(host, 'Avanti').click();
+    await expect(host.getByRole('heading', { name: `Parola ${i}/5` })).toBeVisible();
+    await guess(bruno, await hiddenWord(bruno));
+    await expect(bruno.getByText('L’hai indovinata tu!')).toBeVisible();
+  }
+  await button(host, 'Avanti').click();
+  await expect(host.getByRole('heading', { name: 'MVP' }).locator('..')).toContainText('Bruno');
+  await expect(bruno.getByText('Avete vinto!')).toBeVisible();
 });

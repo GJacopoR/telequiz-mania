@@ -81,15 +81,6 @@ describe('mode', () => {
     expect(room.setMode('altro' as never)).toBe(false);
     expect(state().mode).toBe('solo');
   });
-
-  it('leaves out La Catena di Parole, and drops it if it was selected', () => {
-    room.selectGame('catena');
-    room.setMode('squadre');
-    expect(state().selectedGame).toBe('quiz');
-    expect(room.selectGame('catena')).toBe(false);
-    room.setMode('solo');
-    expect(room.selectGame('catena')).toBe(true);
-  });
 });
 
 describe('choosing a team', () => {

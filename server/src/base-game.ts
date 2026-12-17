@@ -27,7 +27,7 @@ export abstract class BaseGame<Move extends { points: number }> {
   private timers: NodeJS.Timeout[] = [];
   private scores = new Map<string, number>();
   private starters = new Set<string>();
-  private readonly teams: { id: TeamId; score: number; gained: number }[] | null;
+  protected readonly teams: { id: TeamId; score: number; gained: number }[] | null;
 
   constructor(
     private readonly getPlayers: () => GamePlayer[],
@@ -112,8 +112,13 @@ export abstract class BaseGame<Move extends { points: number }> {
     return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })));
   }
 
+  // Whoever competes for points: a team, or a player in solo mode.
+  protected sideOf(playerId: string): string {
+    return this.getPlayers().find((p) => p.id === playerId)?.teamId ?? playerId;
+  }
+
   // The average of the members. Whoever is offline, or came in mid-round, counts only if they made a move.
-  private teamPoints(members: GamePlayer[]) {
+  protected teamPoints(members: GamePlayer[]) {
     const counted = members.filter(({ id, present }) => this.moves.has(id) || (present && this.starters.has(id)));
     const total = counted.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
     return counted.length > 0 ? Math.round(total / counted.length) : 0;

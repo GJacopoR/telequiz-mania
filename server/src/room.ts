@@ -1,10 +1,10 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
+  GAMES,
   MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
   TEAMS,
   canStart,
-  isPlayable,
   isValidNickname,
   normalizeNickname,
   type GameId,
@@ -119,7 +119,8 @@ export class Room {
   }
 
   selectGame(gameId: GameId): boolean {
-    if (!isPlayable(gameId, this.mode) || this.game) return false;
+    const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
+    if (!isAvailable || this.game) return false;
     this.selectedGame = gameId as PlayableGameId;
     return true;
   }
@@ -129,7 +130,6 @@ export class Room {
     if ((mode !== 'solo' && mode !== 'squadre') || this.game) return false;
     if (mode === this.mode) return true;
     this.mode = mode;
-    if (!isPlayable(this.selectedGame, mode)) this.selectedGame = 'quiz';
     const online = shuffle(this.players.filter((p) => p.socketId));
     const offline = this.players.filter((p) => !p.socketId);
     [...online, ...offline].forEach((p, i) => (p.teamId = mode === 'squadre' ? TEAMS[i % TEAMS.length].id : null));
@@ -193,6 +193,13 @@ export class Room {
       const own = this.ownMove(id);
       return socketId && own ? [{ socketId, own }] : [];
     });
+  }
+
+  // The same, for the team of a player. Empty in solo mode.
+  teamMoves(socketId: string) {
+    const teamId = this.players.find((p) => p.socketId === socketId)?.teamId;
+    const members = new Set(this.players.filter((p) => teamId && p.teamId === teamId).map((p) => p.socketId));
+    return this.ownMoves().filter((m) => members.has(m.socketId));
   }
 
   hint(): boolean {
