@@ -7,7 +7,7 @@ const REVEAL_MS = 6_000;
 const BASE_POINTS = 1000;
 const SPEED_BONUS = 500;
 
-interface BankQuestion extends Question {
+export interface BankQuestion extends Question {
   correctIndex: number;
 }
 
@@ -26,9 +26,8 @@ function shuffle<T>(items: T[]): T[] {
   return copy;
 }
 
-const usedQuestions = new Set<BankQuestion>();
-
-function drawQuestions(count: QuestionCount): BankQuestion[] {
+// Questions not asked yet come first; `usedQuestions` carries over between matches.
+function drawQuestions(count: QuestionCount, usedQuestions: Set<BankQuestion>): BankQuestion[] {
   const fresh = shuffle(bank.filter((q) => !usedQuestions.has(q)));
   const used = shuffle([...usedQuestions]);
   const picked = [...fresh, ...used].slice(0, count);
@@ -53,10 +52,11 @@ export class Quiz {
 
   constructor(
     count: QuestionCount,
+    usedQuestions: Set<BankQuestion>,
     private readonly getPlayers: () => QuizPlayer[],
     private readonly onTimer: () => void,
   ) {
-    this.questions = drawQuestions(count);
+    this.questions = drawQuestions(count, usedQuestions);
     this.startQuestion();
   }
 

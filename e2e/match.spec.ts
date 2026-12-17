@@ -1,0 +1,90 @@
+import { answer, answers, button, expect, readCode, startMatch, test } from './fixtures';
+
+test('a full match, from the lobby to a second game', async ({ game }) => {
+  const host = await game.openHost();
+  await expect(button(host, 'Inizia partita')).toBeDisabled();
+  await expect(button(host, /La Scossa/)).toBeDisabled();
+
+  const anna = await game.join(host, 'Anna');
+  const bruno = await game.join(host, 'Bruno');
+  await expect(host.getByText('Giocatori 2')).toBeVisible();
+  await startMatch(host);
+
+  for (let i = 1; i <= 5; i++) {
+    const question = await host.getByRole('heading', { level: 1 }).textContent();
+    await expect(anna.getByRole('heading', { level: 1 })).toHaveText(question!);
+
+    await answer(anna, 'right');
+    await expect(anna.getByRole('status')).toHaveText('Risposta inviata — in attesa…');
+    await expect(host.getByText('Risposte: 1/2')).toBeVisible();
+    await answer(bruno, 'wrong');
+
+    await expect(anna.getByRole('heading', { name: 'Risposta esatta!' })).toBeVisible();
+    await expect(bruno.getByRole('heading', { name: 'Risposta errata' })).toBeVisible();
+    await expect(host.getByText('1 risposta esatta')).toBeVisible();
+
+    if (i === 1) {
+      await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+      await expect(host.getByRole('listitem').first()).toContainText('Anna');
+    }
+    await button(host, i === 5 ? 'Vai al podio' : 'Prossima domanda').click();
+    if (i < 5) await expect(host.getByText(`Domanda ${i + 1}/5`)).toBeVisible();
+  }
+
+  await expect(host.getByRole('heading', { name: 'Podio finale' })).toBeVisible();
+  await expect(anna.getByText('1° su 2')).toBeVisible();
+  await expect(bruno.getByText('2° su 2')).toBeVisible();
+  await expect(bruno.getByText('0 punti')).toBeVisible();
+
+  await button(host, 'Gioca ancora').click();
+  await expect(answers(anna)).toHaveCount(4);
+  await expect(anna.getByText('0 pt')).toBeVisible();
+  await button(host, /^Termina/).click();
+  await expect(anna.getByText('Gioco scelto')).toBeVisible();
+});
+
+test('the question ends by itself when the time runs out', async ({ game }) => {
+  const host = await game.openHost();
+  const anna = await game.join(host, 'Anna');
+  await startMatch(host);
+  await expect(anna.getByRole('heading', { name: 'Tempo scaduto' })).toBeVisible({ timeout: 22_000 });
+});
+
+test('joining reports wrong codes and names already taken', async ({ game }) => {
+  const host = await game.openHost();
+  await game.join(host, 'Anna');
+  const phone = await game.openPhone('/play?room=AAAA');
+  await phone.getByLabel('Il tuo nome').fill('anna');
+  await button(phone, 'Entra in gioco').click();
+  await expect(phone.getByRole('alert')).toContainText('Stanza non trovata');
+  await phone.getByLabel('Codice stanza').fill((await readCode(host)).toLowerCase());
+  await button(phone, 'Entra in gioco').click();
+  await expect(phone.getByRole('alert')).toContainText('già in gioco');
+});
+
+test('a removed player is told and can come back', async ({ game }) => {
+  const host = await game.openHost();
+  const anna = await game.join(host, 'Anna');
+  await button(host, 'Rimuovi Anna').click();
+  await expect(anna.getByRole('alert')).toContainText('L’host ti ha tolto dalla stanza');
+  await button(anna, 'Entra in gioco').click();
+  await expect(host.getByText('Giocatori 1')).toBeVisible();
+});
+
+test('sound and presenter choices survive a reload', async ({ game }) => {
+  const host = await game.openHost();
+  await expect(button(host, 'Presentatore: OFF')).toBeVisible();
+  await button(host, 'Presentatore: OFF').click();
+  await host.reload();
+  await expect(button(host, /Presentatore: ON|Voce italiana non disponibile/)).toBeVisible();
+
+  await game.join(host, 'Anna');
+  await startMatch(host);
+  await expect(host.getByRole('img', { name: 'Gigi, il presentatore' })).toBeVisible();
+
+  const sound = button(host, /^(Audio|Attiva audio)/);
+  await expect(sound).toHaveAccessibleName('Audio: ON');
+  await sound.click();
+  await host.reload();
+  await expect(sound).toHaveAccessibleName('Audio: OFF');
+});

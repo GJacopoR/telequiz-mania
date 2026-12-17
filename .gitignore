@@ -5,3 +5,5 @@ dist/
 !.env.example
 .DS_Store
 .claude/settings.local.json
+test-results/
+playwright-report/
