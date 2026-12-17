@@ -8,15 +8,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  step: 'question', index, total: 10, question, standings: [], endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  step: 'reveal', index: 0, total: 10, question, standings: [], correctIndex: 1, picks: [0, right, 0, 0],
+  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], correctIndex: 1, picks: [0, right, 0, 0],
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ step, index: 0, total: 10, standings: list });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];

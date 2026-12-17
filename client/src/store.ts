@@ -6,10 +6,10 @@ import {
   type ErrorCode,
   type GameId,
   type HostJoinResult,
+  type OwnMove,
   type PlayerAnswerResult,
   type PlayerJoinResult,
   type PlayerResumeResult,
-  type QuestionCount,
   type RoomState,
 } from '@telequiz/shared';
 import { ACK_TIMEOUT, socket } from './socket';
@@ -23,7 +23,7 @@ interface AppState {
   joinUrl: string | null;
   playerToken: string | null;
   playerId: string | null;
-  choice: number | null;
+  own: OwnMove | null;
   clockOffset: number;
   nickname: string;
   notice: string | null;
@@ -35,7 +35,7 @@ export const useStore = create<AppState>(() => ({
   joinUrl: null,
   playerToken: localStorage.getItem(TOKEN_KEY),
   playerId: null,
-  choice: null,
+  own: null,
   clockOffset: 0,
   nickname: localStorage.getItem(NICKNAME_KEY) ?? '',
   notice: null,
@@ -57,9 +57,9 @@ function endSession(notice: string | null) {
 }
 
 function receiveRoom(room: RoomState, extra: Partial<AppState> = {}) {
-  const { quiz } = room;
-  if (quiz?.step === 'question') setState({ room, clockOffset: quiz.serverNow - Date.now(), ...extra });
-  else setState({ room, ...extra, choice: null });
+  const { game } = room;
+  if (game && 'serverNow' in game) setState({ room, clockOffset: game.serverNow - Date.now(), ...extra });
+  else setState({ room, ...extra, own: null });
 }
 
 socket.on('connect', () => setState({ online: true }));
@@ -75,7 +75,7 @@ export async function hostJoin() {
 }
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
-export const setQuestionCount = (count: QuestionCount) => socket.emit('host:setQuestionCount', { count }, ignoreAck);
+export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);
 export const nextQuestion = () => socket.emit('host:next', ignoreAck);
@@ -87,7 +87,7 @@ export async function playerResume() {
   const { playerToken } = getState();
   if (!playerToken) return;
   const res: PlayerResumeResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:resume', { playerToken });
-  if (res.ok) receiveRoom(res.room, { playerId: res.playerId, choice: res.choice });
+  if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });
   else endSession(ERROR_MESSAGES[res.error]);
 }
 
@@ -102,7 +102,7 @@ export async function playerJoin(code: string, rawNickname: string) {
     receiveRoom(res.room, {
       playerToken: res.playerToken,
       playerId: res.playerId,
-      choice: res.choice,
+      own: res.own,
       nickname,
     });
   } catch {
@@ -111,14 +111,14 @@ export async function playerJoin(code: string, rawNickname: string) {
 }
 
 export async function playerAnswer(index: number, choice: number) {
-  setState({ choice });
+  setState({ own: { kind: 'quiz', choice } });
   try {
     const res: PlayerAnswerResult = await socket
       .timeout(ACK_TIMEOUT)
       .emitWithAck('player:answer', { index, choice });
-    setState({ choice: res.ok ? res.choice : null });
+    setState({ own: res.ok ? { kind: 'quiz', choice: res.choice } : null });
   } catch {
-    setState({ choice: null });
+    setState({ own: null });
   }
 }
 

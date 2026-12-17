@@ -4,8 +4,8 @@ import bank from '../src/questions.json';
 type Step = QuizState['step'];
 
 export function quizAt<S extends Step>(room: RoomState, step: S) {
-  if (room.quiz?.step !== step) throw new Error(`Expected step ${step}, got ${room.quiz?.step}`);
-  return room.quiz as Extract<QuizState, { step: S }>;
+  if (room.game?.step !== step) throw new Error(`Expected step ${step}, got ${room.game?.step}`);
+  return room.game as Extract<QuizState, { step: S }>;
 }
 
 export function correctChoice(room: RoomState): number {

@@ -1,4 +1,5 @@
 export type GameId = 'quiz' | 'scossa' | 'ghigliottina' | 'catena';
+export type PlayableGameId = 'quiz';
 export type Phase = 'lobby' | 'playing';
 
 export interface Game {
@@ -23,14 +24,16 @@ export interface Player {
 export interface RoomState {
   code: string;
   phase: Phase;
-  selectedGame: GameId;
-  questionCount: QuestionCount;
+  selectedGame: PlayableGameId;
+  matchLength: Record<PlayableGameId, number>;
   players: Player[];
-  quiz: QuizState | null;
+  game: GameState | null;
 }
 
-export const QUESTION_COUNTS = [5, 10, 15] as const;
-export type QuestionCount = (typeof QUESTION_COUNTS)[number];
+// Choices offered in the lobby: questions for the quiz.
+export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
+  quiz: [5, 10, 15],
+};
 
 export interface Question {
   category: string;
@@ -51,18 +54,23 @@ export interface RoundResult {
   points: number;
 }
 
+// `serverNow` lets phones correct their own clock.
+interface TimedStep {
+  endsAt: number;
+  durationMs: number;
+  serverNow: number;
+}
+
 interface QuizBase {
+  kind: 'quiz';
   index: number;
   total: number;
   standings: Standing[];
 }
 
-export interface QuestionStep extends QuizBase {
+export interface QuestionStep extends QuizBase, TimedStep {
   step: 'question';
   question: Question;
-  endsAt: number;
-  durationMs: number;
-  serverNow: number;
   answeredIds: string[];
 }
 
@@ -80,18 +88,23 @@ export interface StandingsStep extends QuizBase {
 
 export type QuizState = QuestionStep | RevealStep | StandingsStep;
 
+export type GameState = QuizState;
+
+// What a player already did in the open round, sent only to that player.
+export type OwnMove = { kind: 'quiz'; choice: number };
+
 export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'NOT_ALLOWED';
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
 export type HostJoinResult = Result<{ room: RoomState; joinUrl: string | null }>;
-export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; choice: number | null; room: RoomState }>;
-export type PlayerResumeResult = Result<{ playerId: string; choice: number | null; room: RoomState }>;
+export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; own: OwnMove | null; room: RoomState }>;
+export type PlayerResumeResult = Result<{ playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerAnswerResult = Result<{ choice: number }>;
 type Ack<R = Result> = (result: R) => void;
 
 export interface ClientToServerEvents {
   'host:join': (ack: Ack<HostJoinResult>) => void;
   'host:selectGame': (payload: { gameId: GameId }, ack: Ack) => void;
-  'host:setQuestionCount': (payload: { count: QuestionCount }, ack: Ack) => void;
+  'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;
   'host:next': (ack: Ack) => void;

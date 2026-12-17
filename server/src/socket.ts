@@ -9,7 +9,7 @@ interface SocketData {
 
 const PAYLOAD_EVENTS = new Set([
   'host:selectGame',
-  'host:setQuestionCount',
+  'host:setMatchLength',
   'host:removePlayer',
   'player:join',
   'player:resume',
@@ -58,8 +58,8 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       broadcast();
     });
 
-    socket.on('host:setQuestionCount', (payload, ack) => {
-      ack(result(room.setQuestionCount(payload.count)));
+    socket.on('host:setMatchLength', (payload, ack) => {
+      ack(result(room.setMatchLength(payload.length)));
       broadcast();
     });
 
@@ -104,7 +104,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       if (!joined.ok) return ack(joined);
       const { token, id } = joined.player;
       socket.join(room.code);
-      ack({ ok: true, playerToken: token, playerId: id, choice: room.choiceOf(id), room: room.toState() });
+      ack({ ok: true, playerToken: token, playerId: id, own: room.ownMove(id), room: room.toState() });
       broadcast();
     });
 
@@ -114,7 +114,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const { player, previousSocketId } = resumed;
       if (previousSocketId && previousSocketId !== socket.id) io.in(previousSocketId).disconnectSockets(true);
       socket.join(room.code);
-      ack({ ok: true, playerId: player.id, choice: room.choiceOf(player.id), room: room.toState() });
+      ack({ ok: true, playerId: player.id, own: room.ownMove(player.id), room: room.toState() });
       broadcast();
     });
 

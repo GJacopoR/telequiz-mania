@@ -54,7 +54,7 @@ function PlayerBar({ me, seconds, message }: { me: Standing; seconds?: number; m
 
 function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
   const { question, index, endsAt, durationMs } = quiz;
-  const choice = useStore((s) => s.choice);
+  const choice = useStore((s) => s.own?.choice ?? null);
   const online = useStore((s) => s.online);
   const seconds = useSecondsLeft(endsAt);
   const isOpen = choice === null && seconds > 0;

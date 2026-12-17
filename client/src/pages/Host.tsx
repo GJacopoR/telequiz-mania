@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { GAMES, QUESTION_COUNTS, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_LENGTHS, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
@@ -10,14 +10,14 @@ import { RoomCode } from '../components/RoomCode';
 import { useConnection } from '../socket';
 import { unlockSound } from '../sound';
 import { primeSpeech } from '../speech';
-import { hostJoin, removePlayer, selectGame, setQuestionCount, startGame, useStore } from '../store';
+import { hostJoin, removePlayer, selectGame, setMatchLength, startGame, useStore } from '../store';
 import { HostQuiz } from './HostQuiz';
 
 export default function Host() {
   useConnection(hostJoin);
   const room = useStore((s) => s.room);
   const online = useStore((s) => s.online);
-  const quiz = room?.quiz;
+  const quiz = room?.game;
 
   useEffect(() => {
     document.documentElement.classList.add('tv');
@@ -52,7 +52,7 @@ export default function Host() {
 }
 
 function Lobby({ room, online }: { room: RoomState; online: boolean }) {
-  const { players, selectedGame, questionCount, code } = room;
+  const { players, selectedGame, matchLength, code } = room;
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
@@ -71,14 +71,14 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label="Numero di domande" className="flex items-center gap-2">
             <span className="mr-1 text-2xl font-bold">Domande</span>
-            {QUESTION_COUNTS.map((count) => (
+            {MATCH_LENGTHS[selectedGame].map((count) => (
               <button
                 key={count}
                 type="button"
-                aria-pressed={count === questionCount}
-                onClick={() => setQuestionCount(count)}
+                aria-pressed={count === matchLength[selectedGame]}
+                onClick={() => setMatchLength(count)}
                 className={`h-[max(3.5rem,48px)] w-[max(4rem,48px)] pop pop-press rounded-2xl font-display text-3xl text-ink ${
-                  count === questionCount ? 'bg-gold' : 'bg-cream'
+                  count === matchLength[selectedGame] ? 'bg-gold' : 'bg-cream'
                 }`}
               >
                 {count}

@@ -14,7 +14,7 @@ export default function Play() {
   const playerToken = useStore((s) => s.playerToken);
 
   return (
-    <main className={`screen flex flex-col ${room?.quiz ? 'screen-fit' : ''}`}>
+    <main className={`screen flex flex-col ${room?.game ? 'screen-fit' : ''}`}>
       {!playerToken ? (
         <>
           <Logo className="pt-2 text-center text-5xl short:hidden" />
@@ -28,7 +28,7 @@ export default function Play() {
 }
 
 function Session({ room }: { room: RoomState | null }) {
-  if (room?.quiz) return <PlayQuiz quiz={room.quiz} />;
+  if (room?.game) return <PlayQuiz quiz={room.game} />;
   if (room) return <WaitingRoom room={room} />;
   return (
     <p role="status" className="m-auto text-center font-display text-3xl">
@@ -123,7 +123,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
           <GameIcon gameId={game.id} className="h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10" />
           <p className="text-lg leading-tight text-plum">Gioco scelto</p>
           <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{game.title}</p>
-          <p className="text-lg leading-tight text-plum">{room.questionCount} domande</p>
+          <p className="text-lg leading-tight text-plum">{room.matchLength.quiz} domande</p>
         </section>
         <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>
       </div>

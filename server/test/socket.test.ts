@@ -37,7 +37,7 @@ afterEach(async () => {
 
 async function connect(): Promise<Client> {
   const client: Client = io(url, { transports: ['websocket'], forceNew: true, reconnection: false });
-  client.onAny((_event, payload) => payload?.quiz?.step === 'question' && questionPayloads.push(JSON.stringify(payload)));
+  client.onAny((_event, payload) => payload?.game?.step === 'question' && questionPayloads.push(JSON.stringify(payload)));
   client.on('room:state', (state) => (client.state = state));
   clients.push(client);
   await new Promise<void>((resolve) => client.on('connect', resolve));
@@ -71,7 +71,7 @@ async function resume(playerToken: string) {
 }
 
 const waitForStep = (client: Client, step: string) =>
-  vi.waitFor(() => expect(client.state?.quiz?.step ?? 'lobby').toBe(step), { timeout: 5000 });
+  vi.waitFor(() => expect(client.state?.game?.step ?? 'lobby').toBe(step), { timeout: 5000 });
 
 describe('host', () => {
   it('receives the room and the join link', async () => {
@@ -81,7 +81,7 @@ describe('host', () => {
 
   it.each([
     ['host:selectGame', { gameId: 'quiz' }],
-    ['host:setQuestionCount', { count: 5 }],
+    ['host:setMatchLength', { length: 5 }],
     ['host:startGame'],
     ['host:skipTimer'],
     ['host:next'],
@@ -137,11 +137,11 @@ describe('match', () => {
     const { client: host } = await connectHost();
     const anna = await connectPlayer('Anna');
     const bruno = await connectPlayer('Bruno');
-    await host.emitWithAck('host:setQuestionCount', { count: 5 });
+    await host.emitWithAck('host:setMatchLength', { length: 5 });
     await host.emitWithAck('host:startGame');
 
     for (let index = 0; index < 5; index++) {
-      await vi.waitFor(() => expect(anna.client.state?.quiz).toMatchObject({ step: 'question', index }));
+      await vi.waitFor(() => expect(anna.client.state?.game).toMatchObject({ step: 'question', index }));
       const room = anna.client.state!;
       await anna.client.emitWithAck('player:answer', { index, choice: correctChoice(room) });
       await bruno.client.emitWithAck('player:answer', { index, choice: wrongChoice(room) });
@@ -150,7 +150,7 @@ describe('match', () => {
     }
 
     await waitForStep(bruno.client, 'finished');
-    expect(bruno.client.state!.quiz!.standings).toMatchObject([
+    expect(bruno.client.state!.game!.standings).toMatchObject([
       { nickname: 'Anna', rank: 1 },
       { nickname: 'Bruno', rank: 2, score: 0 },
     ]);
@@ -167,8 +167,8 @@ describe('match', () => {
     await anna.client.emitWithAck('player:answer', { index: 0, choice: 2 });
     anna.client.disconnect();
     bruno.client.disconnect();
-    expect((await resume(anna.playerToken)).resumed).toMatchObject({ ok: true, choice: 2 });
-    expect((await resume(bruno.playerToken)).resumed).toMatchObject({ ok: true, choice: null });
+    expect((await resume(anna.playerToken)).resumed).toMatchObject({ ok: true, own: { kind: 'quiz', choice: 2 } });
+    expect((await resume(bruno.playerToken)).resumed).toMatchObject({ ok: true, own: null });
   });
 });
 
@@ -191,7 +191,7 @@ describe('malformed messages', () => {
 
   it('refuses bad host payloads', async () => {
     const { client } = await connectHost();
-    for (const event of ['host:selectGame', 'host:setQuestionCount', 'host:removePlayer']) {
+    for (const event of ['host:selectGame', 'host:setMatchLength', 'host:removePlayer']) {
       expect(await raw(client, event, null)).toMatchObject({ ok: false });
       expect(await raw(client, event, {})).toMatchObject({ ok: false });
     }
