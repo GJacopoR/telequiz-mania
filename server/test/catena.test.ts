@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatenaState } from '@telequiz/shared';
-import chains from '../src/chains.json';
-import { maxShownLetters, normalizeGuess } from '../src/catena';
+import chains from '../src/bank/catena.json';
+import { maxShownLetters } from '../src/catena';
+import { normalizeGuess } from '../src/normalize';
 import { Room } from '../src/room';
 import { chainAt, hiddenWord, leaksWord, wordAt } from './helpers';
 

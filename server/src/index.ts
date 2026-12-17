@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import express from 'express';
+import { History } from './history';
 import { getLanAddresses } from './lan';
 import { SavedRoom } from './saved-room';
 import { attachSocketServer } from './socket';
@@ -17,7 +18,9 @@ const getJoinUrl = (code: string) => {
   const [ip] = getLanAddresses();
   return ip ? `http://${ip}:${PORT}/play?room=${code}` : null;
 };
-const { room } = attachSocketServer(httpServer, getJoinUrl, new SavedRoom(join(dataDir, 'tournament.json')));
+const savedRoom = new SavedRoom(join(dataDir, 'tournament.json'));
+const history = new History(join(dataDir, 'history.json'));
+const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history);
 
 if (isDev) {
   // Removes a service worker left on this origin by a previous production run.

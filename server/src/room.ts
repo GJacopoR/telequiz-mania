@@ -18,9 +18,10 @@ import {
   type RoomState,
   type TeamId,
 } from '@telequiz/shared';
-import { Catena, type Chain, type GuessResult } from './catena';
+import { Catena, type GuessResult } from './catena';
 import { shuffle } from './draw';
-import { Quiz, type BankQuestion } from './quiz';
+import { History } from './history';
+import { Quiz } from './quiz';
 import type { RoomSnapshot } from './saved-room';
 import { Tournament, isLineup } from './tournament';
 
@@ -67,12 +68,11 @@ export class Room {
   private tournament: Tournament | null = null;
   private isAuto = false;
   private autoNext: { screen: string; endsAt: number; durationMs: number; timer: NodeJS.Timeout } | null = null;
-  private readonly usedQuestions = new Set<BankQuestion>();
-  private readonly usedChains = new Set<Chain>();
 
   constructor(
     private readonly onTimer: () => void,
     saved: RoomSnapshot | null = null,
+    private readonly history = new History(),
   ) {
     this.code = saved?.code ?? generateCode();
     if (!saved) return;
@@ -332,8 +332,8 @@ export class Room {
     };
     this.game =
       gameId === 'quiz'
-        ? new Quiz(length, this.usedQuestions, getPlayers, onTimer)
-        : new Catena(length, this.usedChains, getPlayers, onTimer);
+        ? new Quiz(length, this.history, getPlayers, onTimer)
+        : new Catena(length, this.history, getPlayers, onTimer);
   }
 
   // As soon as a game ends, so that a restart cannot lose it.

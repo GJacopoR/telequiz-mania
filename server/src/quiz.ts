@@ -1,11 +1,14 @@
 import type { OwnMove, Question, QuizState } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
-import { drawFresh, shuffle } from './draw';
-import bank from './questions.json';
+import bank from './bank/quiz.json';
+import { drawFresh, pickVaried, shuffle } from './draw';
+import type { History } from './history';
 
 const QUESTION_MS = 20_000;
 
-export interface BankQuestion extends Question {
+interface BankQuestion extends Question {
+  id: string;
+  difficulty: number;
   correctIndex: number;
 }
 
@@ -19,9 +22,14 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   private index = -1;
   private readonly questions: BankQuestion[];
 
-  constructor(count: number, used: Set<BankQuestion>, getPlayers: () => GamePlayer[], onTimer: () => void) {
+  constructor(
+    count: number,
+    private readonly history: History,
+    getPlayers: () => GamePlayer[],
+    onTimer: () => void,
+  ) {
     super(getPlayers, onTimer);
-    this.questions = drawFresh(bank, count, used).map(shuffleOptions);
+    this.questions = drawFresh(bank, count, history.of('quiz'), pickVaried).map(shuffleOptions);
     this.startQuestion();
   }
 
@@ -82,6 +90,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
 
   private startQuestion() {
     this.index++;
+    this.history.mark('quiz', this.questions[this.index].id);
     this.startRound(QUESTION_MS);
   }
 

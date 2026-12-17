@@ -1,0 +1,23 @@
+{
+  "category": "Musica",
+  "questions": [
+    {
+      "id": "musica-001",
+      "text": "Quale gruppo italiano ha vinto l’Eurovision Song Contest nel 2021?",
+      "options": ["Måneskin", "Il Volo", "Negramaro", "Pinguini Tattici Nucleari"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "musica-002",
+      "text": "Chi ha composto «La traviata»?",
+      "options": ["Giuseppe Verdi", "Giacomo Puccini", "Gioachino Rossini", "Vincenzo Bellini"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}

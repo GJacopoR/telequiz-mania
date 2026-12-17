@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
+import type { History } from './history';
 import { Room } from './room';
 import type { SavedRoom } from './saved-room';
 
@@ -34,7 +35,12 @@ const asText = (value: unknown) => (typeof value === 'string' ? value : '');
 
 const result = (ok: boolean): Result => (ok ? { ok } : { ok, error: 'NOT_ALLOWED' });
 
-export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null, savedRoom?: SavedRoom) {
+export function attachSocketServer(
+  httpServer: HttpServer,
+  getJoinUrl: (code: string) => string | null,
+  savedRoom?: SavedRoom,
+  history?: History,
+) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Detects a phone in standby within ~18s.
     pingInterval: 10_000,
@@ -42,7 +48,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     // Leaves Vite's HMR WebSocket on the same port alone.
     destroyUpgrade: false,
   });
-  const room: Room = new Room(() => broadcast(), savedRoom?.load());
+  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history);
   // Every change ends here, so this is also where it gets saved.
   const broadcast = () => {
     room.refreshAuto();

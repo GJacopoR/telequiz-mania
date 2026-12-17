@@ -1,6 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { rmSync } from 'node:fs';
 import { TEAMS, type GameMode, type TeamId } from '@telequiz/shared';
+import { readJson, writeJson } from './json-file';
 import { isLineup, type TournamentRecord } from './tournament';
 
 // A tournament left open on another evening is not worth bringing back.
@@ -46,11 +46,13 @@ export class SavedRoom {
 
   load(): RoomSnapshot | null {
     try {
-      const { savedAt, room } = JSON.parse(readFileSync(this.path, 'utf8')) ?? {};
+      const saved = readJson(this.path) as any;
+      if (saved === undefined) return null;
+      const { savedAt, room } = saved ?? {};
       if (!isSnapshot(room)) throw new Error('contenuto non valido');
       return Date.now() - savedAt < MAX_AGE_MS ? room : null;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.warn('Torneo salvato illeggibile', error);
+      this.warn('Torneo salvato illeggibile', error);
       return null;
     }
   }
@@ -62,10 +64,7 @@ export class SavedRoom {
     this.lastSaved = content;
     try {
       if (!room) return rmSync(this.path, { force: true });
-      mkdirSync(dirname(this.path), { recursive: true });
-      // A crash while writing must not ruin the previous save.
-      writeFileSync(`${this.path}.tmp`, JSON.stringify({ savedAt: Date.now(), room }), { mode: 0o600 });
-      renameSync(`${this.path}.tmp`, this.path);
+      writeJson(this.path, { savedAt: Date.now(), room });
     } catch (error) {
       this.warn('Torneo non salvato', error);
     }

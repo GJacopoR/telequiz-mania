@@ -1,0 +1,14 @@
+{
+  "category": "Arte",
+  "questions": [
+    {
+      "id": "arte-001",
+      "text": "Chi ha affrescato la volta della Cappella Sistina?",
+      "options": ["Michelangelo Buonarroti", "Raffaello Sanzio", "Leonardo da Vinci", "Sandro Botticelli"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}
