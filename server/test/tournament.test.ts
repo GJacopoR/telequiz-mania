@@ -249,15 +249,58 @@ describe('in a room', () => {
     expect(room.next()).toBe(true);
   });
 
-  it('lets a late player in with zero points, and drops one who leaves', () => {
+  it('lets a late player in from the next game', () => {
     join('Anna');
     room.startGame();
     playGame('Anna');
     room.next();
     join('Dino');
-    expect(tournament().standings).toMatchObject([{ nickname: 'Anna', score: 10 }, { nickname: 'Dino', score: 0 }]);
+    expect(tournament().standings).toHaveLength(1);
+    room.next();
+    playGame('Dino');
+    room.next();
+    expect([score('Anna'), score('Dino')]).toEqual([10, 10]);
+  });
+
+  it('keeps the standings when players leave, and gives them their points back', () => {
+    const anna = join('Anna');
+    join('Bruno');
+    room.startGame();
+    playGame('Anna', 'Bruno');
+    room.next();
+    const before = tournament().standings;
     room.removeBySocket('Anna');
-    expect(tournament().standings).toMatchObject([{ nickname: 'Dino', rank: 1 }]);
+    expect(tournament().standings).toEqual(before);
+    expect(room.resume(anna.token, 'old-phone')).toBeNull();
+
+    const saved = JSON.parse(JSON.stringify(room.toSnapshot()));
+    expect(new Room(() => {}, saved).toState().tournament!.standings).toEqual(before);
+
+    expect(join('anna').id).toBe(anna.id);
+    expect(tournament().standings).toEqual(before);
+    room.next();
+    playGame('Bruno');
+    room.next();
+    expect([score('anna'), score('Bruno')]).toEqual([10, 10]);
+  });
+
+  it('forgets who left once back in the lobby', () => {
+    join('Anna');
+    join('Bruno');
+    room.startGame();
+    room.removeBySocket('Bruno');
+    expect(state().players).toHaveLength(2);
+    room.backToLobby();
+    expect(state().players).toMatchObject([{ nickname: 'Anna' }]);
+  });
+
+  it('keeps in the lobby who left and came back', () => {
+    join('Anna');
+    room.startGame();
+    room.removeBySocket('Anna');
+    join('Anna');
+    room.backToLobby();
+    expect(state().players).toMatchObject([{ nickname: 'Anna', connected: true }]);
   });
 
   it('goes on from a snapshot, starting the interrupted game again', () => {

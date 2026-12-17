@@ -11,10 +11,12 @@ let warn: ReturnType<typeof vi.spyOn>;
 const room: RoomSnapshot = {
   code: 'BCDF',
   mode: 'solo',
-  players: [{ id: 'p1', nickname: 'Anna', token: 't1', teamId: null }],
+  isAuto: false,
+  players: [{ id: 'p1', nickname: 'Anna', token: 't1', teamId: null, hasLeft: false }],
   tournament: {
     lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'catena', length: 10 }],
     played: 1,
+    entrants: [{ id: 'p1', nickname: 'Anna' }],
     totals: { p1: { points: 10, closeness: 1, gained: 10 } },
   },
 };
@@ -86,6 +88,7 @@ describe('saved room', () => {
     ['a bad lineup', broken((r) => (r.tournament.lineup[0].length = 99))],
     ['more games played than planned', broken((r) => (r.tournament.played = 3))],
     ['points that are not numbers', broken((r) => (r.tournament.totals.p1.points = '10'))],
+    ['an entrant without a name', broken((r) => (r.tournament.entrants = [{ id: 'p1' }]))],
     ['no totals', broken((r) => (r.tournament.totals = null))],
   ])('ignores a file with %s, and warns', (_name, content) => {
     write(content);

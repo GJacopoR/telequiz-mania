@@ -26,6 +26,8 @@ interface Total {
 export interface TournamentRecord {
   lineup: LineupEntry[];
   played: number;
+  // Who is in the standings of the last game.
+  entrants: { id: string; nickname: string }[];
   // By player or team id.
   totals: Record<string, Total>;
 }
@@ -43,6 +45,7 @@ export function isLineup(value: unknown): value is LineupEntry[] {
 // Adds up finished games. It only reads their standings, so any game fits.
 export class Tournament {
   private played: number;
+  private entrants: TournamentRecord['entrants'];
   private totals: Map<string, Total>;
 
   constructor(
@@ -50,6 +53,7 @@ export class Tournament {
     record?: TournamentRecord,
   ) {
     this.played = record?.played ?? 0;
+    this.entrants = record?.entrants ?? [];
     this.totals = new Map(Object.entries(record?.totals ?? {}));
   }
 
@@ -63,6 +67,7 @@ export class Tournament {
 
   record({ standings, teams }: Scoreboard) {
     this.played++;
+    this.entrants = standings.map(({ playerId, nickname }) => ({ id: playerId, nickname }));
     for (const total of this.totals.values()) total.gained = 0;
 
     const best = Math.max(0, ...standings.map((s) => s.score));
@@ -79,7 +84,7 @@ export class Tournament {
   toState(players: Player[], isPlaying: boolean): TournamentState {
     const rank = <T extends Total>(entries: T[]) =>
       ranked(entries, (a, b) => b.points - a.points || Number((b.closeness - a.closeness).toFixed(6)));
-    const standings = rank(players.map((p) => ({ ...p, ...this.totalOf(p.id) })));
+    const standings = rank((this.played > 0 ? this.entrants : players).map((p) => ({ ...p, ...this.totalOf(p.id) })));
     const teams = rank(TEAMS.map((t) => ({ ...t, ...this.totalOf(t.id) })));
 
     return {
@@ -94,7 +99,7 @@ export class Tournament {
   }
 
   toRecord(): TournamentRecord {
-    return { lineup: this.lineup, played: this.played, totals: Object.fromEntries(this.totals) };
+    return { lineup: this.lineup, played: this.played, entrants: this.entrants, totals: Object.fromEntries(this.totals) };
   }
 
   private add(id: string, score: number, best: number, points: number) {

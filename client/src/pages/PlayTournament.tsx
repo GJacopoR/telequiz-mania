@@ -1,12 +1,12 @@
 import type { TournamentState } from '@telequiz/shared';
-import { FinishedActions, PlayerBar, ScoreCard } from '../components/PlayerPanels';
+import { FinishedActions, Newcomer, PlayerBar, ScoreCard } from '../components/PlayerPanels';
 import { useMyTeam, useStore } from '../store';
 
 export function PlayTournament({ tournament }: { tournament: TournamentState }) {
   const playerId = useStore((s) => s.playerId);
   const team = useMyTeam();
   const me = tournament.standings.find((s) => s.playerId === playerId);
-  if (!me) return null;
+  if (!me) return <Newcomer />;
 
   const { played, lineup, step } = tournament;
   const isFinished = step === 'finished';

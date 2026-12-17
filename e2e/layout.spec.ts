@@ -38,6 +38,15 @@ const findProblems = (page: Page) =>
     for (const tile of document.querySelectorAll('p[role=img] > span')) {
       if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
     }
+    const status = [...document.querySelectorAll('header [role=timer], header [data-team]')];
+    for (const el of status) {
+      const a = el.getBoundingClientRect();
+      for (const button of document.querySelectorAll('header button')) {
+        const b = button.getBoundingClientRect();
+        const isCovered = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        if (isCovered) problems.push(`"${el.textContent}" is under "${button.getAttribute('aria-label') ?? button.textContent}"`);
+      }
+    }
     const row = [...document.querySelectorAll('[data-word], p[role=img]')].filter((el) => el.getClientRects().length > 0);
     row.slice(1).forEach((el, i) => {
       const [a, b] = [row[i].getBoundingClientRect(), el.getBoundingClientRect()];
@@ -186,6 +195,7 @@ for (const mode of ['Solo', 'Squadre']) {
     const host = await game.openHost();
     await button(host, 'Presentatore: OFF').click();
     await button(host, mode).click();
+    await button(host, 'Automatico: OFF').click();
     await expectFits(host, 'lobby', DESKTOP);
     await button(host, 'Torneo').click();
     const phone = await game.join(host, 'Zia Giuseppina');

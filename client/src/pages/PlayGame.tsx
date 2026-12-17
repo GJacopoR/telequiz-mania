@@ -1,5 +1,5 @@
 import type { GameState } from '@telequiz/shared';
-import { FinishedActions, PlayerBar, ScoreCard } from '../components/PlayerPanels';
+import { FinishedActions, Newcomer, PlayerBar, ScoreCard } from '../components/PlayerPanels';
 import { useStore } from '../store';
 import { CatenaFeedback, GuessPad } from './PlayCatena';
 import { AnswerPad, QuizFeedback } from './PlayQuiz';
@@ -8,7 +8,7 @@ export function PlayGame({ game }: { game: GameState }) {
   const playerId = useStore((s) => s.playerId);
   const isTournament = useStore((s) => s.room?.tournament != null);
   const me = game.standings.find((s) => s.playerId === playerId);
-  if (!me) return null;
+  if (!me) return <Newcomer />;
 
   if (game.step === 'question') return <AnswerPad key={game.endsAt} quiz={game} me={me} />;
   if (game.step === 'word') return <GuessPad key={game.endsAt} game={game} me={me} />;

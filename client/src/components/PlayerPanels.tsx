@@ -57,6 +57,15 @@ export function Panel({ color, title, text, note, big }: PanelProps) {
   );
 }
 
+// The standings stay as they are until the next round, so a new player has to wait for it.
+export function Newcomer() {
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col">
+      <Panel color="bg-cream text-ink" title="Ci sei!" text="Guarda la TV: entri in gioco tra poco." />
+    </div>
+  );
+}
+
 interface ScoreCardProps {
   me: Standing;
   players: number;

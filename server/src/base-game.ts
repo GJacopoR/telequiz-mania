@@ -8,6 +8,7 @@ export interface GamePlayer {
   id: string;
   nickname: string;
   present: boolean;
+  hasLeft: boolean;
   teamId: TeamId | null;
 }
 
@@ -21,6 +22,7 @@ export abstract class BaseGame<Move extends { points: number }> {
   private timers: NodeJS.Timeout[] = [];
   private scores = new Map<string, number>();
   private starters = new Set<string>();
+  private scored: GamePlayer[] = [];
   protected readonly teams: { id: TeamId; score: number; gained: number }[] | null;
 
   constructor(
@@ -36,6 +38,10 @@ export abstract class BaseGame<Move extends { points: number }> {
   abstract next(): boolean;
   protected abstract readonly revealMs: number;
   protected abstract afterReveal(): void;
+
+  isOnLeaderboard() {
+    return this.step === 'leaderboard';
+  }
 
   isFinished() {
     return this.step === 'finished';
@@ -98,9 +104,11 @@ export abstract class BaseGame<Move extends { points: number }> {
     return { endsAt: this.endsAt, durationMs: this.roundMs, serverNow: Date.now() };
   }
 
+  // Once a round is scored, whoever comes or goes does not change them until the next one.
   protected standings(): Standing[] {
+    const players = this.step === 'round' ? this.getPlayers() : this.scored;
     return ranked(
-      this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })),
+      players.map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })),
       byScore,
     );
   }
@@ -122,7 +130,9 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   private scoreRound(players: GamePlayer[]) {
-    this.results = players.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
+    this.scored = players;
+    const active = players.filter(({ id, hasLeft }) => !hasLeft || this.moves.has(id));
+    this.results = active.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
     for (const { playerId, move } of this.results) {
       this.scores.set(playerId, this.scoreOf(playerId) + (move?.points ?? 0));
     }

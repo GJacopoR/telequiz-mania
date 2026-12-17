@@ -46,6 +46,9 @@ export interface RoomState {
   players: Player[];
   game: GameState | null;
   tournament: TournamentState | null;
+  // Moves on from standings and podiums without the host.
+  isAuto: boolean;
+  autoNext: Timing | null;
 }
 
 // Choices offered in the lobby: questions for the quiz, words for the catena.
@@ -107,7 +110,7 @@ export interface RoundResult {
 }
 
 // `serverNow` lets phones correct their own clock.
-interface TimedStep {
+export interface Timing {
   endsAt: number;
   durationMs: number;
   serverNow: number;
@@ -119,7 +122,7 @@ interface QuizBase extends Scoreboard {
   total: number;
 }
 
-export interface QuestionStep extends QuizBase, TimedStep {
+export interface QuestionStep extends QuizBase, Timing {
   step: 'question';
   question: Question;
   answeredIds: string[];
@@ -152,7 +155,7 @@ interface CatenaBase extends Scoreboard {
   total: number;
 }
 
-export interface WordStep extends CatenaBase, TimedStep {
+export interface WordStep extends CatenaBase, Timing {
   step: 'word';
   before: string;
   after: string;
@@ -206,6 +209,7 @@ export interface ClientToServerEvents {
   'host:setMode': (payload: { mode: GameMode }, ack: Ack) => void;
   'host:setFormat': (payload: { format: MatchFormat }, ack: Ack) => void;
   'host:setLineup': (payload: { lineup: LineupEntry[] }, ack: Ack) => void;
+  'host:setAuto': (payload: { isAuto: boolean }, ack: Ack) => void;
   'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;

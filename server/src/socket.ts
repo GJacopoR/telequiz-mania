@@ -13,6 +13,7 @@ const PAYLOAD_EVENTS = new Set([
   'host:setMode',
   'host:setFormat',
   'host:setLineup',
+  'host:setAuto',
   'host:setMatchLength',
   'host:removePlayer',
   'player:join',
@@ -44,6 +45,7 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
   const room: Room = new Room(() => broadcast(), savedRoom?.load());
   // Every change ends here, so this is also where it gets saved.
   const broadcast = () => {
+    room.refreshAuto();
     savedRoom?.save(room.toSnapshot());
     io.to(room.code).emit('room:state', room.toState());
   };
@@ -83,6 +85,11 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:setLineup', (payload, ack) => {
       ack(result(room.setLineup(payload.lineup)));
+      broadcast();
+    });
+
+    socket.on('host:setAuto', (payload, ack) => {
+      ack(result(room.setAuto(payload.isAuto)));
       broadcast();
     });
 

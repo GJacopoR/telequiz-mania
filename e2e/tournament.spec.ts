@@ -88,7 +88,7 @@ test('a solo tournament survives a killed server, then ends on the podium', asyn
   const late = await game.openPhone(`/play?room=${code}`);
   await late.getByLabel('Il tuo nome').fill('Carla');
   await button(late, 'Entra in gioco').click();
-  await expect(standings(late)).toBeVisible();
+  await expect(late.getByRole('heading', { name: 'Ci sei!' })).toBeVisible();
 
   await button(host, 'Prossimo gioco').click();
   await playCatena(host, bruno);

@@ -65,9 +65,11 @@ function endSession(notice: string | null) {
 }
 
 function receiveRoom(room: RoomState, extra: Partial<AppState> = {}) {
-  const { game } = room;
-  if (game && 'serverNow' in game) setState({ room, clockOffset: game.serverNow - Date.now(), ...extra });
-  else setState({ room, ...extra, own: null });
+  const { game, autoNext } = room;
+  const isRound = game !== null && 'serverNow' in game;
+  const timing = isRound ? game : autoNext;
+  if (timing) setState({ clockOffset: timing.serverNow - Date.now() });
+  setState({ room, ...extra, ...(isRound ? {} : { own: null }) });
 }
 
 socket.on('connect', () => setState({ online: true }));
@@ -87,6 +89,7 @@ export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { g
 export const setMode = (mode: GameMode) => socket.emit('host:setMode', { mode }, ignoreAck);
 export const setFormat = (format: MatchFormat) => socket.emit('host:setFormat', { format }, ignoreAck);
 export const setLineup = (lineup: LineupEntry[]) => socket.emit('host:setLineup', { lineup }, ignoreAck);
+export const setAuto = (isAuto: boolean) => socket.emit('host:setAuto', { isAuto }, ignoreAck);
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);

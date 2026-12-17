@@ -60,6 +60,14 @@ Both are shuffled in every match, and nothing repeats until everything has been 
 - `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
 - `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
 
+## Automatic mode
+
+"Automatico" on the host screen moves from one screen to the next without clicks, until the final podium. It can be switched at any time, and the buttons still work to go faster. Leaderboards stay for 9 seconds, a game's podium in a tournament for 12 and the tournament standings for 14, so Gigi can finish reading. It waits while no player is connected.
+
+## Standings
+
+They do not change until the next round, whoever comes or goes. A player who leaves during a match keeps the place, and gets the points back by joining again with the same name.
+
 ## Teams
 
 "Squadre" in the lobby splits the players into two fixed teams, Squadra Fucsia and Squadra Turchese. Players can switch on their phones until the match starts, and late ones join the smaller team. Each team needs at least one connected player to start.

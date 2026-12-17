@@ -40,6 +40,7 @@ beforeEach(async () => {
 afterEach(async () => {
   clients.forEach((c) => c.disconnect());
   server.room.backToLobby();
+  server.room.refreshAuto();
   await server.io.close();
 });
 
@@ -91,6 +92,7 @@ describe('host', () => {
     ['host:selectGame', { gameId: 'quiz' }],
     ['host:setMode', { mode: 'squadre' }],
     ['host:setFormat', { format: 'torneo' }],
+    ['host:setAuto', { isAuto: true }],
     ['host:setLineup', { lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'quiz', length: 5 }] }],
     ['host:setMatchLength', { length: 5 }],
     ['host:startGame'],
@@ -352,6 +354,23 @@ describe('tournament', () => {
   });
 });
 
+describe('auto mode', () => {
+  it('can be switched on and off in the middle of a match', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    await host.emitWithAck('host:setMatchLength', { length: 5 });
+    await host.emitWithAck('host:startGame');
+    await host.emitWithAck('host:setAuto', { isAuto: true });
+    await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: true, autoNext: null }));
+    await anna.client.emitWithAck('player:answer', { index: 0, choice: 0 });
+    await waitForStep(host, 'reveal');
+    await vi.waitFor(() => expect(host.state?.game?.step).toBe('leaderboard'), { timeout: 8_000 });
+    expect(host.state!.autoNext).toMatchObject({ durationMs: 9_000 });
+    await host.emitWithAck('host:setAuto', { isAuto: false });
+    await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: false, autoNext: null }));
+  }, 12_000);
+});
+
 describe('malformed messages', () => {
   it.each([
     ['a missing payload', 'player:join'],
@@ -375,7 +394,7 @@ describe('malformed messages', () => {
 
   it('refuses bad host payloads', async () => {
     const { client } = await connectHost();
-    for (const event of ['host:selectGame', 'host:setMode', 'host:setFormat', 'host:setLineup', 'host:setMatchLength', 'host:removePlayer']) {
+    for (const event of ['host:selectGame', 'host:setMode', 'host:setFormat', 'host:setLineup', 'host:setAuto', 'host:setMatchLength', 'host:removePlayer']) {
       expect(await raw(client, event, null)).toMatchObject({ ok: false });
       expect(await raw(client, event, {})).toMatchObject({ ok: false });
     }
