@@ -9,6 +9,13 @@ export interface GamePlayer {
   present: boolean;
 }
 
+// Tied entries share the same rank.
+function ranked<T extends { score: number }>(entries: T[]) {
+  return entries
+    .map((entry) => ({ ...entry, rank: 1 + entries.filter((other) => other.score > entry.score).length }))
+    .sort((a, b) => a.rank - b.rank);
+}
+
 // Shared by every game: timed rounds, one scoring move per player, reveal and standings.
 export abstract class BaseGame<Move extends { points: number }> {
   protected step: 'round' | 'reveal' | 'leaderboard' | 'finished' = 'round';
@@ -43,10 +50,7 @@ export abstract class BaseGame<Move extends { points: number }> {
     if (this.step !== 'round') return false;
     this.dispose();
     this.step = 'reveal';
-    this.results = this.getPlayers().map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
-    for (const { playerId, move } of this.results) {
-      this.scores.set(playerId, this.scoreOf(playerId) + (move?.points ?? 0));
-    }
+    this.scoreRound(this.getPlayers());
     this.schedule(this.revealMs, () => this.afterReveal());
     return true;
   }
@@ -93,10 +97,14 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   protected standings(): Standing[] {
-    const players = this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) }));
-    return players
-      .map((p) => ({ ...p, rank: 1 + players.filter((other) => other.score > p.score).length }))
-      .sort((a, b) => a.rank - b.rank);
+    return ranked(this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })));
+  }
+
+  private scoreRound(players: GamePlayer[]) {
+    this.results = players.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
+    for (const { playerId, move } of this.results) {
+      this.scores.set(playerId, this.scoreOf(playerId) + (move?.points ?? 0));
+    }
   }
 
   private scoreOf(playerId: string) {
