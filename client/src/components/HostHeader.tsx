@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 import { toggleSound, useSound } from '../sound';
 import { togglePresenter, usePresenter } from '../speech';
-import { backToLobby, useStore } from '../store';
+import { backToLobby, setAuto, useStore } from '../store';
 import { Button } from './Button';
 
 export function HostHeader({ children }: { children: ReactNode }) {
   const online = useStore((s) => s.online);
-  const quiz = useStore((s) => s.room?.game);
+  const room = useStore((s) => s.room);
+  const isPlaying = room?.phase === 'playing';
+  const tournament = room?.tournament;
+  const isOver = tournament ? tournament.step === 'finished' : room?.game?.step === 'finished';
+
+  function endMatch() {
+    const isSure = !tournament || window.confirm('Vuoi terminare il torneo? La classifica andrà persa.');
+    if (isSure) backToLobby();
+  }
 
   return (
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3 short:flex-nowrap">
@@ -22,11 +30,12 @@ export function HostHeader({ children }: { children: ReactNode }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2 short:flex-nowrap">
-        <SoundToggle compact={!!quiz} />
-        <PresenterToggle compact={!!quiz} />
-        {quiz && quiz.step !== 'finished' && (
-          <Button variant="secondary" size="sm" disabled={!online} onClick={backToLobby}>
-            Termina<span className="hidden sm:inline short:hidden"> partita</span>
+        <SoundToggle />
+        <PresenterToggle />
+        {room && <AutoToggle isOn={room.isAuto} />}
+        {isPlaying && !isOver && (
+          <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
+            Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
           </Button>
         )}
       </div>
@@ -34,18 +43,13 @@ export function HostHeader({ children }: { children: ReactNode }) {
   );
 }
 
-interface ToggleProps {
-  compact: boolean;
-}
-
-function SoundToggle({ compact }: ToggleProps) {
+function SoundToggle() {
   const { muted, unlocked } = useSound();
   const isOn = unlocked && !muted;
 
   return (
     <Toggle
       isOn={isOn}
-      compact={compact}
       label={isOn ? 'Audio: ON' : muted ? 'Audio: OFF' : 'Attiva audio'}
       onClick={toggleSound}
       icon={
@@ -58,14 +62,13 @@ function SoundToggle({ compact }: ToggleProps) {
   );
 }
 
-function PresenterToggle({ compact }: ToggleProps) {
+function PresenterToggle() {
   const { enabled, hasVoice } = usePresenter();
   const label = !enabled ? 'Presentatore: OFF' : hasVoice ? 'Presentatore: ON' : 'Voce italiana non disponibile';
 
   return (
     <Toggle
       isOn={enabled}
-      compact={compact}
       label={label}
       onClick={togglePresenter}
       icon={
@@ -79,14 +82,26 @@ function PresenterToggle({ compact }: ToggleProps) {
   );
 }
 
-interface ToggleButtonProps extends ToggleProps {
+// Circling arrows: the game moves on by itself.
+function AutoToggle({ isOn }: { isOn: boolean }) {
+  return (
+    <Toggle
+      isOn={isOn}
+      label={isOn ? 'Automatico: ON' : 'Automatico: OFF'}
+      onClick={() => setAuto(!isOn)}
+      icon={<path d="M4 12a8 8 0 0 1 14-5.3L20 9m0-5v5h-5M20 12a8 8 0 0 1-14 5.3L4 15m0 5v-5h5" />}
+    />
+  );
+}
+
+interface ToggleProps {
   isOn: boolean;
   label: string;
   icon: ReactNode;
   onClick: () => void;
 }
 
-function Toggle({ isOn, compact, label, icon, onClick }: ToggleButtonProps) {
+function Toggle({ isOn, label, icon, onClick }: ToggleProps) {
   return (
     <Button
       variant={isOn ? 'primary' : 'secondary'}
@@ -108,7 +123,7 @@ function Toggle({ isOn, compact, label, icon, onClick }: ToggleButtonProps) {
       >
         {icon}
       </svg>
-      <span className={compact ? 'hidden sm:inline short:hidden' : ''}>{label}</span>
+      <span className="hidden sm:inline short:hidden">{label}</span>
     </Button>
   );
 }

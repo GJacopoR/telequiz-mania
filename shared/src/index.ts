@@ -3,6 +3,7 @@ export type PlayableGameId = 'quiz' | 'catena';
 export type Phase = 'lobby' | 'playing';
 export type GameMode = 'solo' | 'squadre';
 export type TeamId = 'a' | 'b';
+export type MatchFormat = 'partita' | 'torneo';
 
 export interface Game {
   id: GameId;
@@ -38,10 +39,16 @@ export interface RoomState {
   code: string;
   phase: Phase;
   mode: GameMode;
+  format: MatchFormat;
   selectedGame: PlayableGameId;
   matchLength: Record<PlayableGameId, number>;
+  lineup: LineupEntry[];
   players: Player[];
   game: GameState | null;
+  tournament: TournamentState | null;
+  // Moves on from standings and podiums without the host.
+  isAuto: boolean;
+  autoNext: Timing | null;
 }
 
 // Choices offered in the lobby: questions for the quiz, words for the catena.
@@ -51,6 +58,14 @@ export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
 };
 
 export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole' };
+
+export interface LineupEntry {
+  gameId: PlayableGameId;
+  length: number;
+}
+
+export const LINEUP_MIN = 2;
+export const LINEUP_MAX = 5;
 
 export interface Question {
   category: string;
@@ -69,8 +84,23 @@ export interface TeamStanding {
   teamId: TeamId;
   score: number;
   rank: number;
-  // Points from the last revealed round, 0 while a round is open.
+  // Points from the last round of a game, 0 while a round is open, or from the last game of a tournament.
   gained: number;
+}
+
+// What games and tournaments have in common.
+export interface Scoreboard {
+  standings: Standing[];
+  // Null in solo mode.
+  teams: TeamStanding[] | null;
+}
+
+export interface TournamentState extends Scoreboard {
+  lineup: LineupEntry[];
+  // Finished games, including one whose podium is still on screen.
+  played: number;
+  step: 'match' | 'standings' | 'finished';
+  standings: (Standing & { gained: number })[];
 }
 
 export interface RoundResult {
@@ -80,22 +110,19 @@ export interface RoundResult {
 }
 
 // `serverNow` lets phones correct their own clock.
-interface TimedStep {
+export interface Timing {
   endsAt: number;
   durationMs: number;
   serverNow: number;
 }
 
-interface QuizBase {
+interface QuizBase extends Scoreboard {
   kind: 'quiz';
   index: number;
   total: number;
-  standings: Standing[];
-  // Null in solo mode.
-  teams: TeamStanding[] | null;
 }
 
-export interface QuestionStep extends QuizBase, TimedStep {
+export interface QuestionStep extends QuizBase, Timing {
   step: 'question';
   question: Question;
   answeredIds: string[];
@@ -122,15 +149,13 @@ export interface ChainLink {
   text: string;
 }
 
-interface CatenaBase {
+interface CatenaBase extends Scoreboard {
   kind: 'catena';
   index: number;
   total: number;
-  standings: Standing[];
-  teams: TeamStanding[] | null;
 }
 
-export interface WordStep extends CatenaBase, TimedStep {
+export interface WordStep extends CatenaBase, Timing {
   step: 'word';
   before: string;
   after: string;
@@ -182,6 +207,9 @@ export interface ClientToServerEvents {
   'host:join': (ack: Ack<HostJoinResult>) => void;
   'host:selectGame': (payload: { gameId: GameId }, ack: Ack) => void;
   'host:setMode': (payload: { mode: GameMode }, ack: Ack) => void;
+  'host:setFormat': (payload: { format: MatchFormat }, ack: Ack) => void;
+  'host:setLineup': (payload: { lineup: LineupEntry[] }, ack: Ack) => void;
+  'host:setAuto': (payload: { isAuto: boolean }, ack: Ack) => void;
   'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;

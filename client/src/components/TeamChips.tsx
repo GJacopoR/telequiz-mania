@@ -11,7 +11,7 @@ export function TeamChips({ children }: { children: (teamId: TeamId) => ReactNod
           data-team={id}
           className={`whitespace-nowrap rounded-xl border-[3px] border-ink px-2 text-2xl leading-tight short:text-xl ${TEAM_COLORS[id]}`}
         >
-          {shortName} {children(id)}
+          <span className="slim:sr-only">{shortName}</span> {children(id)}
         </span>
       ))}
     </span>

@@ -312,6 +312,53 @@ describe('match flow', () => {
     expect(standing('Anna').score).toBe(1500);
   });
 
+  it('freezes the standings once the question is over, whoever leaves or joins', () => {
+    const [anna] = join('Anna', 'Bruno');
+    start();
+    answerRight('Anna');
+    answerWrong('Bruno');
+    const before = state().game!.standings;
+    room.removeBySocket('Anna');
+    join('Carla');
+    expect(state().game!.standings).toEqual(before);
+    vi.advanceTimersByTime(6_000);
+    expect(step()).toBe('leaderboard');
+    expect(state().game!.standings).toEqual(before);
+
+    expect(join('Anna')[0].id).toBe(anna.id);
+    room.next();
+    expect(standing('Anna').score).toBe(1500);
+    expect(standing('Carla').score).toBe(0);
+  });
+
+  it('keeps the podium when players leave it', () => {
+    join('Anna', 'Bruno');
+    start();
+    for (let i = 0; i < 5; i++) {
+      answerRight('Anna');
+      room.skipTimer();
+      room.next();
+    }
+    const podium = state().game!.standings;
+    room.removeBySocket('Anna');
+    room.removeBySocket('Bruno');
+    expect(state().game!.standings).toEqual(podium);
+    expect(room.playAgain()).toBe(false);
+    expect(state()).toMatchObject({ phase: 'lobby', players: [] });
+  });
+
+  it('counts the answer of a player who then left, but not one who left without answering', () => {
+    join('Anna', 'Bruno', 'Carla');
+    start();
+    answerRight('Anna');
+    room.removeBySocket('Anna');
+    room.removeBySocket('Bruno');
+    answerWrong('Carla');
+    expect(quizAt(state(), 'reveal').results).toHaveLength(2);
+    expect(standing('Anna').score).toBe(1500);
+    expect(standing('Bruno').score).toBe(0);
+  });
+
   it('does not wait for a removed player', () => {
     const [, bruno] = join('Anna', 'Bruno');
     start();

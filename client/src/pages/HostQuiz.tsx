@@ -17,13 +17,13 @@ export function HostQuiz({ quiz, players }: { quiz: QuizState; players: Player[]
     case 'leaderboard':
       return (
         <Leaderboard
-          game={quiz}
+          board={quiz}
           progress={`Domanda ${quiz.index + 1} di ${quiz.total}`}
           nextLabel="Prossima domanda"
         />
       );
     case 'finished':
-      return <Podium game={quiz} />;
+      return <Podium board={quiz} />;
   }
 }
 

@@ -1,4 +1,5 @@
 import { TEAMS, type GameState, type OwnMove, type Standing, type TeamId, type TeamStanding } from '@telequiz/shared';
+import { byScore, ranked } from './ranking';
 
 const BASE_POINTS = 1000;
 const SPEED_BONUS = 500;
@@ -7,14 +8,8 @@ export interface GamePlayer {
   id: string;
   nickname: string;
   present: boolean;
+  hasLeft: boolean;
   teamId: TeamId | null;
-}
-
-// Tied entries share the same rank.
-function ranked<T extends { score: number }>(entries: T[]) {
-  return entries
-    .map((entry) => ({ ...entry, rank: 1 + entries.filter((other) => other.score > entry.score).length }))
-    .sort((a, b) => a.rank - b.rank);
 }
 
 // Shared by every game: timed rounds, one scoring move per player, reveal and standings.
@@ -27,6 +22,7 @@ export abstract class BaseGame<Move extends { points: number }> {
   private timers: NodeJS.Timeout[] = [];
   private scores = new Map<string, number>();
   private starters = new Set<string>();
+  private scored: GamePlayer[] = [];
   protected readonly teams: { id: TeamId; score: number; gained: number }[] | null;
 
   constructor(
@@ -42,6 +38,10 @@ export abstract class BaseGame<Move extends { points: number }> {
   abstract next(): boolean;
   protected abstract readonly revealMs: number;
   protected abstract afterReveal(): void;
+
+  isOnLeaderboard() {
+    return this.step === 'leaderboard';
+  }
 
   isFinished() {
     return this.step === 'finished';
@@ -104,12 +104,17 @@ export abstract class BaseGame<Move extends { points: number }> {
     return { endsAt: this.endsAt, durationMs: this.roundMs, serverNow: Date.now() };
   }
 
+  // Once a round is scored, whoever comes or goes does not change them until the next one.
   protected standings(): Standing[] {
-    return ranked(this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })));
+    const players = this.step === 'round' ? this.getPlayers() : this.scored;
+    return ranked(
+      players.map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })),
+      byScore,
+    );
   }
 
   protected teamStandings(): TeamStanding[] | null {
-    return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })));
+    return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })), byScore);
   }
 
   // Whoever competes for points: a team, or a player in solo mode.
@@ -125,7 +130,9 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   private scoreRound(players: GamePlayer[]) {
-    this.results = players.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
+    this.scored = players;
+    const active = players.filter(({ id, hasLeft }) => !hasLeft || this.moves.has(id));
+    this.results = active.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
     for (const { playerId, move } of this.results) {
       this.scores.set(playerId, this.scoreOf(playerId) + (move?.points ?? 0));
     }

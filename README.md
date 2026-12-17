@@ -24,6 +24,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 |---|---|
 | `PORT` | Change the port (default 3000) |
 | `LAN_IP` | Force the address in the QR code if the detected one is wrong |
+| `DATA_DIR` | Where the tournament in progress is saved (default `server/data`) |
 
 ## Tests
 
@@ -34,7 +35,7 @@ npm test
 npm run test:e2e
 ```
 
-- `npm test`: game rules, teams, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
+- `npm test`: game rules, teams, tournament, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
 - `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
 
 Check by hand before game night:
@@ -43,12 +44,13 @@ Check by hand before game night:
 - [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
 - [ ] Rotate a phone during a question: everything stays on screen
 - [ ] Turn on audio and Gigi on the TV: the chime and the voice are clear
+- [ ] Stop the server during a tournament and start it again: the standings and the players come back
 - [ ] Add the app to the home screen on an iPhone and an Android phone
 
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
 - `client`: React pages `/`, `/host`, `/play`
 
 ## Questions and chains
@@ -58,6 +60,14 @@ Both are shuffled in every match, and nothing repeats until everything has been 
 - `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
 - `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
 
+## Automatic mode
+
+"Automatico" on the host screen moves from one screen to the next without clicks, until the final podium. It can be switched at any time, and the buttons still work to go faster. Leaderboards stay for 9 seconds, a game's podium in a tournament for 12 and the tournament standings for 14, so Gigi can finish reading. It waits while no player is connected.
+
+## Standings
+
+They do not change until the next round, whoever comes or goes. A player who leaves during a match keeps the place, and gets the points back by joining again with the same name.
+
 ## Teams
 
 "Squadre" in the lobby splits the players into two fixed teams, Squadra Fucsia and Squadra Turchese. Players can switch on their phones until the match starts, and late ones join the smaller team. Each team needs at least one connected player to start.
@@ -65,6 +75,20 @@ Both are shuffled in every match, and nothing repeats until everything has been 
 - **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
 - **MVP:** the player with the most personal points, shown on the podium.
 - **La Catena di Parole:** teams race for each word. See below.
+
+## Tournament
+
+"Torneo" in the lobby plays a lineup of 2 to 5 games, alone or in teams. Tap a game or its length to change it. Every game counts the same, because only the final places give points:
+
+| Mode | Points per game |
+|---|---|
+| Solo | 10, 7, 5, 3, 2, then 1 each |
+| Squadre | win 3, draw 1, loss 0 |
+
+- A score of 0 gives no points, and tied places get the same.
+- If the totals are tied, whoever came closer to the winner's score across the games is ahead.
+- In teams, players also collect the solo points, only for the MVP.
+- **Restart:** the tournament is saved in `server/data/tournament.json`, with the room code, players and teams. After a restart phones come back by themselves, and the interrupted game begins again. The file is deleted when the tournament ends with "Torna alla lobby" or "Termina torneo", and ignored after 12 hours.
 
 ## La Catena di Parole
 
