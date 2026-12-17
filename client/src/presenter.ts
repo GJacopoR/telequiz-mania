@@ -1,4 +1,4 @@
-import type { QuizState, RevealStep, Standing } from '@telequiz/shared';
+import type { CatenaState, GameState, QuizState, RevealStep, Standing } from '@telequiz/shared';
 
 const lastPick = new Map<string[], number>();
 
@@ -52,7 +52,12 @@ function winnerLine(standings: Standing[]) {
     : `Finale in parità! Vincono ${joinNames(winners)} con ${score} punti! Un bell’applauso!`;
 }
 
-export function presenterLine(quiz: QuizState): string {
+const FIRST_CHAIN = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
+const NEXT_CHAIN = ['Nuova catena!', 'Si riparte con un’altra catena!'];
+const LAST_CHAIN = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
+const NEXT_LINK = ['Andiamo avanti.', 'Prossimo anello.', 'E adesso?'];
+
+function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
     case 'question': {
       const intro = quiz.index === 0 ? FIRST : quiz.index === quiz.total - 1 ? LAST : NEXT;
@@ -66,3 +71,25 @@ export function presenterLine(quiz: QuizState): string {
       return winnerLine(quiz.standings);
   }
 }
+
+function catenaLine(game: CatenaState): string {
+  switch (game.step) {
+    case 'link': {
+      const { words, active, mask, chain, chains } = game;
+      const chainIntro = chain === 0 ? FIRST_CHAIN : chain === chains - 1 ? LAST_CHAIN : NEXT_CHAIN;
+      const intro = pick(active === 1 ? chainIntro : NEXT_LINK);
+      return `${intro} Che parola unisce ${words[active - 1]} e ${words[active + 1]}? Inizia per ${mask[0]}.`;
+    }
+    case 'reveal': {
+      const solved = game.results.filter((r) => r.points > 0).length;
+      const reaction = solved === 0 ? 'Nessuno! ' : solved === game.results.length ? 'Perfetto! ' : '';
+      return `${reaction}Era ${game.words[game.active]}: ${game.links[0]}, e poi ${game.links[1]}.`;
+    }
+    case 'leaderboard':
+      return leaderboardLine(game.standings);
+    case 'finished':
+      return winnerLine(game.standings);
+  }
+}
+
+export const presenterLine = (game: GameState) => (game.kind === 'quiz' ? quizLine(game) : catenaLine(game));

@@ -1,0 +1,61 @@
+import { useEffect, type ReactNode } from 'react';
+import type { Player } from '@telequiz/shared';
+import { playTick } from '../sound';
+import { HostHeader } from './HostHeader';
+import { useSecondsLeft } from './Timer';
+
+interface StageProps {
+  title: ReactNode;
+  actions: ReactNode;
+  children: ReactNode;
+}
+
+// On short landscape screens the actions move from a footer to a side column.
+export function Stage({ title, actions, children }: StageProps) {
+  return (
+    <>
+      <HostHeader>{title}</HostHeader>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4 short:flex-row short:gap-3">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4 short:gap-2">{children}</div>
+        <div className="flex shrink-0 flex-wrap items-center gap-4 pb-1 pr-1 short:w-[9.5rem] short:flex-col short:flex-nowrap short:items-stretch">
+          {actions}
+        </div>
+      </div>
+    </>
+  );
+}
+
+export const ACTION = 'short:px-2 short:text-xl';
+
+interface CountdownProps {
+  label: string;
+  endsAt: number;
+  doneIds: string[];
+  players: Player[];
+}
+
+export function Countdown({ label, endsAt, doneIds, players }: CountdownProps) {
+  const seconds = useSecondsLeft(endsAt);
+  const expected = players.filter((p) => p.connected || doneIds.includes(p.id)).length;
+
+  useEffect(() => {
+    if (seconds > 0 && seconds <= 5) playTick();
+  }, [seconds]);
+
+  return (
+    <>
+      <span className="whitespace-nowrap">
+        {label}: <span className="text-gold">{`${doneIds.length}/${expected}`}</span>
+      </span>
+      <span
+        role="timer"
+        aria-label="Secondi rimasti"
+        className={`w-[2em] rounded-xl border-[3px] border-ink text-center text-4xl ${
+          seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'
+        }`}
+      >
+        {seconds}
+      </span>
+    </>
+  );
+}

@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react';
-import { GAMES, NICKNAME_MAX, ROOM_CODE_LENGTH, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_UNITS, NICKNAME_MAX, ROOM_CODE_LENGTH, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameIcon } from '../components/GameIcon';
 import { Logo } from '../components/Logo';
 import { StatusDot } from '../components/StatusDot';
 import { useConnection } from '../socket';
 import { playerJoin, playerLeave, playerResume, useStore } from '../store';
-import { PlayQuiz } from './PlayQuiz';
+import { PlayGame } from './PlayGame';
 
 export default function Play() {
   useConnection(playerResume);
@@ -28,7 +28,7 @@ export default function Play() {
 }
 
 function Session({ room }: { room: RoomState | null }) {
-  if (room?.game) return <PlayQuiz quiz={room.game} />;
+  if (room?.game) return <PlayGame game={room.game} />;
   if (room) return <WaitingRoom room={room} />;
   return (
     <p role="status" className="m-auto text-center font-display text-3xl">
@@ -123,7 +123,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
           <GameIcon gameId={game.id} className="h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10" />
           <p className="text-lg leading-tight text-plum">Gioco scelto</p>
           <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{game.title}</p>
-          <p className="text-lg leading-tight text-plum">{room.matchLength.quiz} domande</p>
+          <p className="text-lg leading-tight text-plum">{`${room.matchLength[room.selectedGame]} ${MATCH_UNITS[room.selectedGame]}`}</p>
         </section>
         <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>
       </div>

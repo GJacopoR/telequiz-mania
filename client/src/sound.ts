@@ -68,6 +68,20 @@ export const playQuestion = () =>
     [784, 0.24, 0.45],
   ]);
 
+export const playHint = () =>
+  play('triangle', 0.2, [
+    [880, 0, 0.1],
+    [1175, 0.08, 0.2],
+  ]);
+
+export const playChain = () =>
+  play('square', 0.07, [
+    [392, 0, 0.1],
+    [523, 0.1, 0.1],
+    [659, 0.2, 0.1],
+    [784, 0.3, 0.35],
+  ]);
+
 export const playTick = () => play('square', 0.04, [[1000, 0, 0.06]]);
 
 export const playReveal = () =>

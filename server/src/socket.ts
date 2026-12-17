@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, Result, ServerToClientEvents } from '@telequiz/shared';
+import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
 import { Room } from './room';
 
 interface SocketData {
@@ -14,6 +14,7 @@ const PAYLOAD_EVENTS = new Set([
   'player:join',
   'player:resume',
   'player:answer',
+  'player:guess',
 ]);
 
 // Any device on the Wi-Fi can send anything, and an exception in a handler would stop the server.
@@ -73,6 +74,11 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       broadcast();
     });
 
+    socket.on('host:hint', (ack) => {
+      ack(result(room.hint()));
+      broadcast();
+    });
+
     socket.on('host:next', (ack) => {
       ack(result(room.next()));
       broadcast();
@@ -122,6 +128,14 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const choice = room.answer(socket.id, payload.index, payload.choice);
       ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
       broadcast();
+    });
+
+    socket.on('player:guess', (payload, ack) => {
+      const text = asText(payload.text).slice(0, GUESS_MAX);
+      const guess = room.guess(socket.id, payload.chain, payload.active, text);
+      if (typeof guess === 'string') return ack({ ok: false, error: guess });
+      ack({ ok: true, word: guess.word });
+      if (guess.word) broadcast();
     });
 
     socket.on('player:leave', (ack) => {

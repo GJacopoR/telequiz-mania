@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { GAMES, MATCH_LENGTHS, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_LENGTHS, MATCH_UNITS, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
@@ -11,13 +11,13 @@ import { useConnection } from '../socket';
 import { unlockSound } from '../sound';
 import { primeSpeech } from '../speech';
 import { hostJoin, removePlayer, selectGame, setMatchLength, startGame, useStore } from '../store';
-import { HostQuiz } from './HostQuiz';
+import { HostGame } from './HostGame';
 
 export default function Host() {
   useConnection(hostJoin);
   const room = useStore((s) => s.room);
   const online = useStore((s) => s.online);
-  const quiz = room?.game;
+  const game = room?.game;
 
   useEffect(() => {
     document.documentElement.classList.add('tv');
@@ -33,12 +33,12 @@ export default function Host() {
   }, []);
 
   // Only the question can be taller than a portrait phone; the other steps scroll their lists instead.
-  const fit = !quiz ? '' : quiz.step === 'question' || quiz.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
+  const fit = !game ? '' : game.step === 'question' || game.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
 
   return (
     <main className={`screen flex flex-col gap-3 sm:gap-4 short:gap-2 ${fit}`}>
-      {room && quiz ? (
-        <HostQuiz quiz={quiz} players={room.players} />
+      {room && game ? (
+        <HostGame game={game} players={room.players} />
       ) : (
         <>
           <HostHeader>
@@ -58,7 +58,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
       <JoinPanel code={code} />
       <div className="flex min-h-0 min-w-0 flex-col gap-4 pr-1">
-        <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-2">
+        <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
           {GAMES.map((game) => (
             <GameCard
               key={game.id}
@@ -69,8 +69,8 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
           ))}
         </section>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Numero di domande" className="flex items-center gap-2">
-            <span className="mr-1 text-2xl font-bold">Domande</span>
+          <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
+            <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
             {MATCH_LENGTHS[selectedGame].map((count) => (
               <button
                 key={count}

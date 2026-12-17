@@ -5,7 +5,7 @@ export default {
     extend: {
       screens: {
         wide: { raw: '(orientation: landscape) and (min-width: 560px)' },
-        short: { raw: '(orientation: landscape) and (max-height: 480px)' },
+        short: { raw: '(orientation: landscape) and (min-width: 560px) and (max-height: 480px)' },
         tight: { raw: '(orientation: portrait) and (max-height: 560px)' },
       },
       colors: {

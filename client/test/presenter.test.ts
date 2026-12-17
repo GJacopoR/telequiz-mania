@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { QuizState, Standing } from '@telequiz/shared';
+import type { CatenaState, QuizState, Standing } from '@telequiz/shared';
 import { presenterLine } from '../src/presenter';
 
 const standings = (...players: [nickname: string, score: number, rank: number][]): Standing[] =>
@@ -19,7 +19,7 @@ const revealWith = (right: number, players: number): QuizState => ({
 const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list });
 
 // Lines are picked at random, so collect every variant.
-const variants = (quiz: QuizState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
+const variants = (quiz: QuizState | CatenaState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
 
 describe('questions', () => {
   it('always reads the question', () => {
@@ -77,5 +77,42 @@ describe('podium', () => {
     expect(presenterLine(ranking('finished', standings(['Anna', 3000, 1], ['Bruno', 3000, 1])))).toContain('Vincono Anna e Bruno');
     expect(presenterLine(ranking('finished', standings(['Anna', 0, 1])))).toContain('Nessun punto');
     expect(presenterLine(ranking('finished', []))).toContain('Partita finita');
+  });
+});
+
+describe('catena', () => {
+  const board = { kind: 'catena' as const, chains: 3, standings: [] };
+  const linkAt = (chain: number, active: number): CatenaState => ({
+    ...board, step: 'link', chain, active, words: ['Caffè', active === 3 ? 'Latte' : null, 'Miele', null, 'Park'],
+    mask: ['L', null, null], canHint: true, solvedIds: [], endsAt: 0, durationMs: 25_000, serverNow: 0,
+  });
+  const revealWithSolved = (solved: number): CatenaState => ({
+    ...board, step: 'reveal', chain: 0, active: 1, words: ['Caffè', 'Latte', 'Miele', null, 'Park'],
+    links: ['caffellatte', 'latte e miele'], results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0 })),
+  });
+
+  it('reads the two visible words and the first letter', () => {
+    for (const line of variants(linkAt(0, 1))) expect(line).toMatch(/ Che parola unisce Caffè e Miele\? Inizia per L\.$/);
+    for (const line of variants(linkAt(0, 3))) expect(line).toContain('Miele e Park');
+  });
+
+  it('introduces each chain only at its first link', () => {
+    expect(variants(linkAt(0, 1)).every((l) => /prima catena/i.test(l))).toBe(true);
+    expect(variants(linkAt(1, 1)).some((l) => /(prima|ultima) catena/i.test(l))).toBe(false);
+    expect(variants(linkAt(2, 1)).every((l) => /ultima catena/i.test(l))).toBe(true);
+    expect(variants(linkAt(2, 3)).some((l) => /catena/i.test(l))).toBe(false);
+  });
+
+  it('explains the answer, with a reaction for all or nobody', () => {
+    const explanation = 'Era Latte: caffellatte, e poi latte e miele.';
+    expect(presenterLine(revealWithSolved(1))).toBe(explanation);
+    expect(presenterLine(revealWithSolved(0))).toBe(`Nessuno! ${explanation}`);
+    expect(presenterLine(revealWithSolved(3))).toBe(`Perfetto! ${explanation}`);
+  });
+
+  it('shares the standings lines with the quiz', () => {
+    const list = standings(['Anna', 3000, 1], ['Bruno', 10, 2]);
+    expect(presenterLine({ ...board, step: 'finished', chain: 2, standings: list })).toContain('Vince Anna con 3000 punti');
+    expect(presenterLine({ ...board, step: 'leaderboard', chain: 0, standings: list })).toContain('In testa Anna');
   });
 });

@@ -1,0 +1,72 @@
+import type { Standing } from '@telequiz/shared';
+import { playerLeave, useStore } from '../store';
+import { Button } from './Button';
+import { StatusDot } from './StatusDot';
+
+export function PlayerBar({ me, seconds, message }: { me: Standing; seconds?: number; message?: string }) {
+  const online = useStore((s) => s.online);
+
+  return (
+    <header className="flex min-h-[2.5rem] shrink-0 items-center gap-3 font-display text-xl short:min-h-[2rem]">
+      <StatusDot online={online} />
+      <span className="min-w-0 flex-1 truncate">{online ? me.nickname : 'Riconnessione…'}</span>
+      {message && (
+        <span aria-hidden className="hidden shrink-0 whitespace-nowrap text-gold short:block">
+          {message}
+        </span>
+      )}
+      <span className="pop-text whitespace-nowrap text-gold">{me.score} pt</span>
+      {seconds !== undefined && (
+        <span
+          role="timer"
+          aria-label="Secondi rimasti"
+          className={`w-[2em] rounded-xl border-[3px] border-ink text-center text-2xl leading-tight ${
+            seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'
+          }`}
+        >
+          {seconds}
+        </span>
+      )}
+    </header>
+  );
+}
+
+export function Panel({ color, title, text, big }: { color: string; title: string; text: string; big?: boolean }) {
+  return (
+    <section role="status" className={`flex min-w-0 flex-1 pop animate-pop flex-col justify-center rounded-3xl px-5 py-6 text-center tight:py-3 short:py-3 ${color}`}>
+      <h1 className="font-display text-4xl leading-tight">{title}</h1>
+      <p className={`mt-2 break-words leading-tight ${big ? 'font-display text-5xl' : 'text-xl font-bold'}`}>{text}</p>
+    </section>
+  );
+}
+
+interface ScoreCardProps {
+  me: Standing;
+  players: number;
+  isFinished: boolean;
+}
+
+export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
+  return (
+    <section className="flex min-w-0 flex-1 flex-col pop justify-center rounded-3xl bg-cream px-5 py-6 text-center text-ink tight:py-3 short:py-2">
+      <p className="text-lg text-plum">{isFinished ? 'Posizione finale' : 'Sei in posizione'}</p>
+      <p className={`font-display leading-none ${isFinished ? 'text-8xl tight:text-7xl short:text-5xl' : 'text-6xl'}`}>
+        {me.rank}° <span className="text-2xl text-plum">su {players}</span>
+      </p>
+      <p className="mt-3 font-display text-3xl short:mt-1">{me.score} punti</p>
+    </section>
+  );
+}
+
+export function FinishedActions() {
+  const online = useStore((s) => s.online);
+
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-4 text-center short:flex-row short:justify-between">
+      <p className="text-xl font-bold short:text-base">In attesa dell’host per la prossima partita…</p>
+      <Button variant="secondary" size="sm" className="w-full max-w-md short:w-auto short:whitespace-nowrap" disabled={!online} onClick={playerLeave}>
+        Esci dalla stanza
+      </Button>
+    </div>
+  );
+}

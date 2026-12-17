@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import chains from '../server/src/chains.json' with { type: 'json' };
 import bank from '../server/src/questions.json' with { type: 'json' };
 
 export interface Options {
@@ -115,4 +116,26 @@ export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
   const right = await correctIndex(phone);
   await answers(phone).nth(kind === 'right' ? right : (right + 1) % 4).click();
+}
+
+export async function startCatena(host: Page, length = 2) {
+  await button(host, 'La Catena di Parole').click();
+  await button(host, new RegExp(`^${length}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Catena 1/${length}` })).toBeVisible();
+}
+
+export async function hiddenWord(phone: Page) {
+  const before = await phone.locator('[data-word=before]').textContent();
+  const after = await phone.locator('[data-word=after]').textContent();
+  for (const { words } of chains) {
+    const i = words.indexOf(before!);
+    if (i !== -1 && words[i + 2] === after) return words[i + 1];
+  }
+  throw new Error(`No chain with ${before} and ${after}`);
+}
+
+export async function guess(phone: Page, word: string) {
+  await phone.getByLabel('La tua parola').fill(word);
+  await button(phone, 'Invia').click();
 }

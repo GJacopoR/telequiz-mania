@@ -11,6 +11,7 @@ import {
   type Result,
   type RoomState,
 } from '@telequiz/shared';
+import { Catena, type Chain, type GuessResult } from './catena';
 import { Quiz, type BankQuestion } from './quiz';
 
 interface RoomPlayer {
@@ -35,10 +36,11 @@ const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLoc
 export class Room {
   readonly code = generateCode();
   private selectedGame: PlayableGameId = 'quiz';
-  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10 };
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 3 };
   private players: RoomPlayer[] = [];
-  private game: Quiz | null = null;
+  private game: Quiz | Catena | null = null;
   private readonly usedQuestions = new Set<BankQuestion>();
+  private readonly usedChains = new Set<Chain>();
 
   constructor(private readonly onTimer: () => void) {}
 
@@ -121,7 +123,12 @@ export class Room {
 
   startGame(): boolean {
     if (this.game || this.players.length === 0) return false;
-    this.game = new Quiz(this.matchLength.quiz, this.usedQuestions, () => this.gamePlayers(), this.onTimer);
+    const { quiz, catena } = this.matchLength;
+    const getPlayers = () => this.gamePlayers();
+    this.game =
+      this.selectedGame === 'quiz'
+        ? new Quiz(quiz, this.usedQuestions, getPlayers, this.onTimer)
+        : new Catena(catena, this.usedChains, getPlayers, this.onTimer);
     return true;
   }
 
@@ -142,7 +149,18 @@ export class Room {
 
   answer(socketId: string, index: number, choice: number): number | null {
     const player = this.players.find((p) => p.socketId === socketId);
-    return (player && this.game?.answer(player.id, index, choice)) ?? null;
+    if (!player || !(this.game instanceof Quiz)) return null;
+    return this.game.answer(player.id, index, choice);
+  }
+
+  guess(socketId: string, chain: number, active: number, text: string): GuessResult {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || !(this.game instanceof Catena)) return 'NOT_ALLOWED';
+    return this.game.guess(player.id, chain, active, text);
+  }
+
+  hint(): boolean {
+    return this.game instanceof Catena && this.game.hint();
   }
 
   private gamePlayers() {

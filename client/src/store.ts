@@ -8,6 +8,7 @@ import {
   type HostJoinResult,
   type OwnMove,
   type PlayerAnswerResult,
+  type PlayerGuessResult,
   type PlayerJoinResult,
   type PlayerResumeResult,
   type RoomState,
@@ -48,6 +49,7 @@ const ERROR_MESSAGES: Record<ErrorCode, string> = {
   INVALID_NICKNAME: `Il nome deve avere da ${NICKNAME_MIN} a ${NICKNAME_MAX} caratteri.`,
   NICKNAME_TAKEN: 'Questo nome è già in gioco. Scegline un altro.',
   INVALID_TOKEN: 'Il tuo posto nella stanza non è più disponibile. Entra di nuovo.',
+  TOO_FAST: 'Un attimo! Aspetta un secondo e riprova.',
   NOT_ALLOWED: 'Operazione non consentita in questo momento.',
 };
 
@@ -78,7 +80,8 @@ export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { g
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);
-export const nextQuestion = () => socket.emit('host:next', ignoreAck);
+export const askHint = () => socket.emit('host:hint', ignoreAck);
+export const nextStep = () => socket.emit('host:next', ignoreAck);
 export const playAgain = () => socket.emit('host:playAgain', ignoreAck);
 export const backToLobby = () => socket.emit('host:backToLobby', ignoreAck);
 export const removePlayer = (playerId: string) => socket.emit('host:removePlayer', { playerId }, ignoreAck);
@@ -119,6 +122,21 @@ export async function playerAnswer(index: number, choice: number) {
     setState({ own: res.ok ? { kind: 'quiz', choice: res.choice } : null });
   } catch {
     setState({ own: null });
+  }
+}
+
+// Returns the message to show, or null when the guess is right.
+export async function playerGuess(chain: number, active: number, text: string): Promise<string | null> {
+  try {
+    const res: PlayerGuessResult = await socket
+      .timeout(ACK_TIMEOUT)
+      .emitWithAck('player:guess', { chain, active, text });
+    if (!res.ok) return ERROR_MESSAGES[res.error];
+    if (res.word === null) return `“${text}” non è la parola giusta. Riprova!`;
+    setState({ own: { kind: 'catena', word: res.word } });
+    return null;
+  } catch {
+    return 'Il server non risponde. Riprova.';
   }
 }
 

@@ -1,0 +1,66 @@
+[
+  {
+    "words": ["Caffè", "Latte", "Miele", "Luna", "Park"],
+    "links": ["caffellatte", "latte e miele", "luna di miele", "luna park"]
+  },
+  {
+    "words": ["Acqua", "Fuoco", "Amico", "Cuore", "Leone"],
+    "links": ["acqua e fuoco", "fuoco amico", "amico del cuore", "cuor di leone"],
+    "accept": { "Cuore": ["cuor"] }
+  },
+  {
+    "words": ["Pane", "Burro", "Cacao", "Polvere", "Stelle"],
+    "links": ["pane e burro", "burro di cacao", "cacao in polvere", "polvere di stelle"]
+  },
+  {
+    "words": ["Carta", "Penna", "Sfera", "Cristallo", "Scarpetta"],
+    "links": ["carta e penna", "penna a sfera", "sfera di cristallo", "scarpetta di cristallo"]
+  },
+  {
+    "words": ["Sale", "Pepe", "Nero", "Gatto", "Stivali", "Gomma", "Masticare"],
+    "links": ["sale e pepe", "pepe nero", "gatto nero", "gatto con gli stivali", "stivali di gomma", "gomma da masticare"],
+    "accept": { "Gomma": ["gomme"] }
+  },
+  {
+    "words": ["Occhiali", "Sole", "Mare", "Stella", "Cadente"],
+    "links": ["occhiali da sole", "sole e mare", "stella di mare", "stella cadente"],
+    "accept": { "Stella": ["stelle"] }
+  },
+  {
+    "words": ["Palla", "Neve", "Fiocco", "Azzurro", "Principe", "Piccolo", "Schermo"],
+    "links": ["palla di neve", "fiocco di neve", "fiocco azzurro", "principe azzurro", "il piccolo principe", "piccolo schermo"]
+  },
+  {
+    "words": ["Ferro", "Cavallo", "Battaglia", "Campo", "Calcio", "Rigore", "Area"],
+    "links": ["ferro di cavallo", "cavallo di battaglia", "campo di battaglia", "campo da calcio", "calcio di rigore", "area di rigore"]
+  },
+  {
+    "words": ["Uovo", "Pasqua", "Colomba", "Pace", "Guerra"],
+    "links": ["uovo di Pasqua", "colomba di Pasqua", "colomba della pace", "guerra e pace"]
+  },
+  {
+    "words": ["Pizza", "Margherita", "Fiore", "Zucca", "Halloween", "Dolcetto", "Scherzetto"],
+    "links": ["pizza margherita", "la margherita è un fiore", "fiore di zucca", "zucca di Halloween", "dolcetto di Halloween", "dolcetto o scherzetto"],
+    "accept": { "Dolcetto": ["dolcetti"] }
+  },
+  {
+    "words": ["Stretta", "Mano", "Bagaglio", "Viaggio", "Nozze", "Oro", "Medaglia"],
+    "links": ["stretta di mano", "bagaglio a mano", "bagaglio da viaggio", "viaggio di nozze", "nozze d’oro", "medaglia d’oro"]
+  },
+  {
+    "words": ["Babbo", "Natale", "Albero", "Maestro", "Scuola", "Guida", "Turistica"],
+    "links": ["Babbo Natale", "albero di Natale", "albero maestro", "maestro di scuola", "scuola guida", "guida turistica"]
+  },
+  {
+    "words": ["Cane", "Guardia", "Corpo", "Anima", "Gemella"],
+    "links": ["cane da guardia", "guardia del corpo", "anima e corpo", "anima gemella"]
+  },
+  {
+    "words": ["Vino", "Rosso", "Semaforo", "Verde", "Speranza"],
+    "links": ["vino rosso", "semaforo rosso", "semaforo verde", "verde speranza"]
+  },
+  {
+    "words": ["Buco", "Serratura", "Chiave", "Violino", "Corda"],
+    "links": ["buco della serratura", "chiave della serratura", "chiave di violino", "corda di violino"]
+  }
+]

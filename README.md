@@ -40,6 +40,7 @@ npm run test:e2e
 Check by hand before game night:
 
 - [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
+- [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
 - [ ] Rotate a phone during a question: everything stays on screen
 - [ ] Turn on audio and Gigi on the TV: the chime and the voice are clear
 - [ ] Add the app to the home screen on an iPhone and an Android phone
@@ -47,12 +48,15 @@ Check by hand before game night:
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room), quiz engine in `quiz.ts`
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
 - `client`: React pages `/`, `/host`, `/play`
 
-## Questions
+## Questions and chains
 
-Questions live in `server/src/questions.json`. Each needs four different options and the `correctIndex` of the right one. Their order and the order of the options are shuffled in every match.
+Both are shuffled in every match, and nothing repeats until everything has been played. Run `npm test` after editing them.
+
+- `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
+- `server/src/chains.json`: each chain has 5 or 7 `words`, where every second one is hidden. `links` explains each pair of neighbours. `accept` optionally lists other right answers for a hidden word.
 
 ## Presenter
 

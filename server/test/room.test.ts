@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { QuizState } from '@telequiz/shared';
 import { Room } from '../src/room';
 import { correctChoice, quizAt, wrongChoice } from './helpers';
 
@@ -27,7 +28,7 @@ function start(length = 5) {
 
 const state = () => room.toState();
 const step = () => state().game?.step;
-const answer = (socketId: string, choice: number) => room.answer(socketId, state().game!.index, choice);
+const answer = (socketId: string, choice: number) => room.answer(socketId, (state().game as QuizState).index, choice);
 const answerRight = (socketId: string) => answer(socketId, correctChoice(state()));
 const answerWrong = (socketId: string) => answer(socketId, wrongChoice(state()));
 const standing = (nickname: string) => state().game!.standings.find((s) => s.nickname === nickname)!;
@@ -100,7 +101,7 @@ describe('reconnecting', () => {
 
 describe('lobby', () => {
   it('starts with the quiz and 10 questions selected', () => {
-    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', matchLength: { quiz: 10 }, game: null });
+    expect(state()).toMatchObject({ phase: 'lobby', selectedGame: 'quiz', matchLength: { quiz: 10, catena: 3 }, game: null });
   });
 
   it('refuses games that are not available and odd match lengths', () => {
