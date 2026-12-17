@@ -20,7 +20,7 @@ test('a full catena match, then a quiz in the same room', async ({ game }) => {
     await expect(anna.getByText('Nessun errore!')).toBeVisible();
     await expect(bruno.getByRole('heading', { name: `Era ${word}` })).toBeVisible();
     await expect(host.getByRole('img', { name: word.toUpperCase(), exact: true })).toBeVisible();
-    await expect(host.getByText(/\((parola composta|modo di dire|categoria|frase)\)/)).toHaveCount(2);
+    await expect(host.getByText(/\((parola composta|modo di dire|frase)\)/)).toHaveCount(2);
     await button(host, 'Avanti').click();
   }
   await expect(host.getByRole('heading', { name: 'Podio finale' })).toBeVisible();

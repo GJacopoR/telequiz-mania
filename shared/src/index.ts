@@ -92,7 +92,7 @@ export interface StandingsStep extends QuizBase {
 
 export type QuizState = QuestionStep | RevealStep | StandingsStep;
 
-export const LINK_TYPES = ['parola composta', 'modo di dire', 'categoria', 'frase'] as const;
+export const LINK_TYPES = ['parola composta', 'modo di dire', 'frase'] as const;
 
 export interface ChainLink {
   type: (typeof LINK_TYPES)[number];

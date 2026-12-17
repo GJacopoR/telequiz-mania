@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatenaState } from '@telequiz/shared';
+import chains from '../src/chains.json';
 import { maxShownLetters, normalizeGuess } from '../src/catena';
 import { Room } from '../src/room';
 import { chainAt, hiddenWord, leaksWord, wordAt } from './helpers';
@@ -261,10 +262,10 @@ describe('wrong guesses', () => {
 });
 
 describe('anti-cheat', () => {
-  it('sends only the agreed fields, and never the word, in all 45 chains', () => {
+  it('sends only the agreed fields, and never the word, in every chain', () => {
     const [anna, bruno] = join('Anna', 'Bruno');
     const seen = new Set<string>();
-    for (let match = 0; match < 3; match++) {
+    for (let match = 0; match < Math.ceil(chains.length / 15); match++) {
       start(15);
       while (step() !== 'finished') {
         if (step() === 'word') {
@@ -286,7 +287,7 @@ describe('anti-cheat', () => {
       }
       room.backToLobby();
     }
-    expect(seen.size).toBe(45);
+    expect(seen.size).toBe(chains.length);
   });
 });
 

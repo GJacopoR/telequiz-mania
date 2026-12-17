@@ -118,8 +118,8 @@ test('player match screens fit in both orientations', async ({ game }) => {
 const stretchWord = (page: Page, letters: number) =>
   page.evaluate((count) => {
     const [before, after] = document.querySelectorAll('[data-word]');
-    before.textContent = 'Incudine';
-    after.textContent = 'Spazzolino';
+    before.textContent = 'Compleanno';
+    after.textContent = 'Cappuccetto';
     const tiles = [...document.querySelectorAll('p[role=img]')].find((el) => el.getClientRects().length > 0)!;
     while (tiles.children.length > count) tiles.lastElementChild!.remove();
     while (tiles.children.length < count) tiles.append(tiles.lastElementChild!.cloneNode(true));
@@ -142,7 +142,7 @@ for (const presenter of [false, true]) {
     await expect(button(host, 'Avanti')).toBeVisible();
     await host.evaluate(() => {
       for (const el of document.querySelectorAll('p[class*=animate-pop]')) {
-        el.firstChild!.textContent = 'violino e chitarra: strumenti a corda ';
+        el.firstChild!.textContent = 'la goccia che fa traboccare il vaso ';
         el.lastElementChild!.textContent = '(parola composta)';
       }
     });

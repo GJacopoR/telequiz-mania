@@ -56,7 +56,7 @@ Check by hand before game night:
 Both are shuffled in every match, and nothing repeats until everything has been played. Run `npm test` after editing them.
 
 - `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
-- `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire, categoria or frase. `accept` lists other right answers; they must start with the same letter.
+- `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
 
 ## La Catena di Parole
 
