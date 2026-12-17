@@ -1,7 +1,7 @@
 import type { QuizState, RoomState, WordStep } from '@telequiz/shared';
-import { normalizeGuess } from '../src/catena';
-import chains from '../src/chains.json';
-import bank from '../src/questions.json';
+import chains from '../src/bank/catena.json';
+import bank from '../src/bank/quiz.json';
+import { normalizeGuess } from '../src/normalize';
 
 type Step = QuizState['step'];
 

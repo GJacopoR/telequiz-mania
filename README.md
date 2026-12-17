@@ -24,7 +24,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 |---|---|
 | `PORT` | Change the port (default 3000) |
 | `LAN_IP` | Force the address in the QR code if the detected one is wrong |
-| `DATA_DIR` | Where the tournament in progress is saved (default `server/data`) |
+| `DATA_DIR` | Where the tournament in progress and the questions already played are saved (default `server/data`) |
 
 ## Tests
 
@@ -35,7 +35,7 @@ npm test
 npm run test:e2e
 ```
 
-- `npm test`: game rules, teams, tournament, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing `questions.json`.
+- `npm test`: game rules, teams, tournament, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing the questions.
 - `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
 
 Check by hand before game night:
@@ -55,10 +55,18 @@ Check by hand before game night:
 
 ## Questions and chains
 
-Both are shuffled in every match, and nothing repeats until everything has been played. Run `npm test` after editing them.
+Edit the files in `server/content`, then run `npm run bank:build`. It checks everything offline and writes the banks the game uses, in `server/src/bank`. Commit both. If something is wrong, it lists the errors and writes nothing.
 
-- `server/src/questions.json`: each question needs four different options and the `correctIndex` of the right one.
-- `server/src/chains.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
+- `quiz/<category>.json`: each question needs four different `options`, the `correctIndex` of the right one and a `difficulty` from 1 to 3.
+- `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
+
+Every item also has:
+
+- `id`: unique, and never changed or reused, because it identifies what has been played.
+- `source`: `manuale`, or `wikidata:` and the source item. In that case `asOf`, the date of the data (YYYY-MM-DD), is required.
+- `reviewed`: only `true` items get into the game.
+
+A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
 
 ## Automatic mode
 

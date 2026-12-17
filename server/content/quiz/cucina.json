@@ -1,0 +1,23 @@
+{
+  "category": "Cucina",
+  "questions": [
+    {
+      "id": "cucina-001",
+      "text": "Quale ingrediente non fa parte della carbonara tradizionale?",
+      "options": ["Panna", "Guanciale", "Pecorino romano", "Tuorli d’uovo"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "cucina-002",
+      "text": "Di quale regione è originaria la ’nduja?",
+      "options": ["Calabria", "Puglia", "Sicilia", "Campania"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}

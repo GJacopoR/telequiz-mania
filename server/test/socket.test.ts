@@ -13,6 +13,8 @@ import type {
   RoomState,
   ServerToClientEvents,
 } from '@telequiz/shared';
+import catena from '../src/bank/catena.json';
+import quiz from '../src/bank/quiz.json';
 import { SavedRoom } from '../src/saved-room';
 import { attachSocketServer } from '../src/socket';
 import { correctChoice, hiddenWord, leaksWord, wrongChoice } from './helpers';
@@ -369,6 +371,26 @@ describe('auto mode', () => {
     await host.emitWithAck('host:setAuto', { isAuto: false });
     await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: false, autoNext: null }));
   }, 12_000);
+});
+
+describe('bank details', () => {
+  it('never reach a device, in any step of any game', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    const received: string[] = [];
+    for (const client of [host, anna.client]) client.onAny((...args) => received.push(JSON.stringify(args)));
+    await host.emitWithAck('host:setFormat', { format: 'torneo' });
+    await host.emitWithAck('host:startGame');
+    while (host.state?.tournament?.step !== 'finished') {
+      await host.emitWithAck('host:skipTimer');
+      await host.emitWithAck('host:next');
+      await host.emitWithAck('host:next');
+    }
+    for (const step of ['question', 'word', 'reveal', 'finished']) expect(received.join()).toContain(`"step":"${step}"`);
+    expect(received.join()).not.toMatch(/"(source|reviewed|asOf|difficulty|accept)"/);
+    const ids = [...quiz, ...catena].map(({ id }) => `"${id}"`);
+    expect(ids.filter((id) => received.join().includes(`"id":${id}`))).toEqual([]);
+  });
 });
 
 describe('malformed messages', () => {

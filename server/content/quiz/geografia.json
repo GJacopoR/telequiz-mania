@@ -1,0 +1,23 @@
+{
+  "category": "Geografia",
+  "questions": [
+    {
+      "id": "geografia-001",
+      "text": "Qual è il fiume più lungo d’Italia?",
+      "options": ["Po", "Adige", "Tevere", "Arno"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "geografia-002",
+      "text": "Qual è la capitale dell’Australia?",
+      "options": ["Canberra", "Sydney", "Melbourne", "Perth"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}

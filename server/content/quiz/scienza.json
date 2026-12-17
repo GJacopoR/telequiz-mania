@@ -1,0 +1,23 @@
+{
+  "category": "Scienza",
+  "questions": [
+    {
+      "id": "scienza-001",
+      "text": "Che cosa misura la scala Richter?",
+      "options": ["La magnitudo dei terremoti", "La velocità del vento", "La temperatura della lava", "L’altezza delle onde"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "scienza-002",
+      "text": "Qual è il simbolo chimico dell’oro?",
+      "options": ["Au", "Ag", "Or", "O"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}

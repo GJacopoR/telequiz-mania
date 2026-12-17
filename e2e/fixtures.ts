@@ -4,8 +4,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
-import chains from '../server/src/chains.json' with { type: 'json' };
-import bank from '../server/src/questions.json' with { type: 'json' };
+import chains from '../server/src/bank/catena.json' with { type: 'json' };
+import bank from '../server/src/bank/quiz.json' with { type: 'json' };
 
 export interface Options {
   phone: string;

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { afterEach, expect, it, vi } from 'vitest';
 
-afterEach(() => vi.doUnmock('../src/chains.json'));
+afterEach(() => vi.doUnmock('../src/bank/catena.json'));
 
 const IDS = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
 
@@ -15,7 +15,7 @@ async function transcriptFor(hidden: string) {
     links: [{ type: 'frase', text: 'a' }, { type: 'frase', text: 'b' }],
     accept: [],
   };
-  vi.doMock('../src/chains.json', () => ({ default: Array.from({ length: 5 }, () => ({ ...chain })) }));
+  vi.doMock('../src/bank/catena.json', () => ({ default: Array.from({ length: 5 }, (_, i) => ({ ...chain, id: `${i}` })) }));
   const { attachSocketServer } = await import('../src/socket');
   const httpServer = createServer();
   const server = attachSocketServer(httpServer, () => null);

@@ -1,7 +1,9 @@
 import { MAX_WRONG_GUESSES, TEAMS, wrongGuessPenalty, type CatenaOwn, type CatenaState, type ChainLink, type TeamId } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
-import bank from './chains.json';
+import bank from './bank/catena.json';
 import { drawFresh } from './draw';
+import type { History } from './history';
+import { normalizeGuess } from './normalize';
 
 const WORD_SECONDS = 30;
 const MIN_POINTS = 200;
@@ -9,6 +11,7 @@ const GUESS_INTERVAL_MS = 500;
 const WORDS_PER_LEADERBOARD = 5;
 
 export interface Chain {
+  id: string;
   // The middle word is hidden.
   words: [before: string, hidden: string, after: string];
   links: [before: ChainLink, after: ChainLink];
@@ -16,13 +19,6 @@ export interface Chain {
 }
 
 export type GuessResult = { outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn } | 'TOO_FAST' | 'NOT_ALLOWED';
-
-// Ignores case, accents, spaces and punctuation.
-export const normalizeGuess = (text: string) =>
-  text
-    .normalize('NFD')
-    .toLowerCase()
-    .replace(/[^a-z]/g, '');
 
 // Counts the first letter too.
 export const maxShownLetters = (length: number) => Math.min(Math.floor(length * 0.75), length - 1);
@@ -35,9 +31,14 @@ export class Catena extends BaseGame<{ points: number }> {
   private wrongGuesses = new Map<string, Map<string, string>>();
   private lastGuessAt = new Map<string, number>();
 
-  constructor(count: number, used: Set<Chain>, getPlayers: () => GamePlayer[], onTimer: () => void) {
+  constructor(
+    count: number,
+    private readonly history: History,
+    getPlayers: () => GamePlayer[],
+    onTimer: () => void,
+  ) {
     super(getPlayers, onTimer);
-    this.chains = drawFresh(bank as Chain[], count, used);
+    this.chains = drawFresh(bank as Chain[], count, history.of('catena'));
     this.startWord();
   }
 
@@ -182,6 +183,7 @@ export class Catena extends BaseGame<{ points: number }> {
 
   private startWord() {
     this.index++;
+    this.history.mark('catena', this.current.id);
     this.hints = 0;
     this.wrongGuesses.clear();
     this.lastGuessAt.clear();

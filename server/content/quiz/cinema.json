@@ -1,0 +1,23 @@
+{
+  "category": "Cinema",
+  "questions": [
+    {
+      "id": "cinema-001",
+      "text": "Con quale film Roberto Benigni ha vinto l’Oscar come miglior attore?",
+      "options": ["La vita è bella", "Johnny Stecchino", "Il piccolo diavolo", "Pinocchio"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "cinema-002",
+      "text": "Chi ha diretto «La dolce vita»?",
+      "options": ["Federico Fellini", "Vittorio De Sica", "Luchino Visconti", "Michelangelo Antonioni"],
+      "correctIndex": 0,
+      "difficulty": 2,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}

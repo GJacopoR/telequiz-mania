@@ -1,0 +1,23 @@
+{
+  "category": "Sport",
+  "questions": [
+    {
+      "id": "sport-001",
+      "text": "In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?",
+      "options": ["2006", "1982", "1990", "1994"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    },
+    {
+      "id": "sport-002",
+      "text": "Quanti giocatori per squadra sono in campo nella pallavolo?",
+      "options": ["6", "5", "7", "11"],
+      "correctIndex": 0,
+      "difficulty": 1,
+      "source": "manuale",
+      "reviewed": true
+    }
+  ]
+}
