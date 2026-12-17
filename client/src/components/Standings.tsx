@@ -1,17 +1,18 @@
-import type { Standing } from '@telequiz/shared';
+import { TEAMS, type GameState, type Standing, type TeamStanding } from '@telequiz/shared';
 import { usePresenter } from '../speech';
 import { backToLobby, nextStep, playAgain, useStore } from '../store';
+import { TEAM_COLORS, bestOf, teamOf } from '../teams';
 import { Button } from './Button';
 import { Gigi } from './Gigi';
 import { ACTION, Stage } from './Stage';
 
 interface LeaderboardProps {
-  standings: Standing[];
+  game: GameState;
   progress: string;
   nextLabel: string;
 }
 
-export function Leaderboard({ standings, progress, nextLabel }: LeaderboardProps) {
+export function Leaderboard({ game: { standings, teams }, progress, nextLabel }: LeaderboardProps) {
   const online = useStore((s) => s.online);
   const hasPresenter = usePresenter((s) => s.enabled);
 
@@ -32,12 +33,50 @@ export function Leaderboard({ standings, progress, nextLabel }: LeaderboardProps
       <div className="flex min-h-0 flex-1 flex-col gap-4 wide:flex-row">
         {hasPresenter && <Gigi mood="happy" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[10rem]" />}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <StandingRows standings={standings} />
+          {teams ? <TeamCards teams={teams} standings={standings} /> : <StandingRows standings={standings} />}
         </div>
       </div>
     </Stage>
   );
 }
+
+function TeamCards({ teams, standings }: { teams: TeamStanding[]; standings: Standing[] }) {
+  const players = useStore((s) => s.room!.players);
+
+  return (
+    <ol className="mx-auto grid max-w-[70rem] gap-5 pb-1 pr-1 sm:grid-cols-2 wide:h-full wide:grid-cols-2 wide:grid-rows-[minmax(0,1fr)] short:gap-3">
+      {TEAMS.map(({ id, name }, i) => {
+        const { score, rank } = teams.find((t) => t.teamId === id)!;
+        const members = standings.filter((s) => players.some((p) => p.id === s.playerId && p.teamId === id));
+        return (
+          <li key={id} style={{ animationDelay: `${i * 120}ms` }} className="min-h-0 min-w-0 animate-rise">
+            <section className="pop flex max-h-full flex-col overflow-hidden rounded-3xl bg-cream text-ink">
+              <header className={`shrink-0 border-b-[3px] border-ink px-4 py-2 text-center font-display short:px-2 short:py-0.5 ${TEAM_COLORS[id]}`}>
+                <h2 className="text-3xl leading-tight short:text-2xl">{name}</h2>
+                <p className="text-6xl leading-none short:text-3xl short:leading-none">{score}</p>
+                <p className="text-2xl leading-tight short:hidden">{score === 0 ? 'Ancora a zero' : `${rank}° posto`}</p>
+              </header>
+              <div className="min-h-0 overflow-y-auto">
+                <MemberRows members={members} />
+              </div>
+            </section>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const MemberRows = ({ members }: { members: Standing[] }) => (
+  <ul className="flex flex-col px-4 py-2 font-display text-2xl leading-snug short:py-1 short:text-xl">
+    {members.map(({ playerId, nickname, score }) => (
+      <li key={playerId} className="flex gap-3">
+        <span className="min-w-0 flex-1 truncate">{nickname}</span>
+        <span className="text-plum">{score}</span>
+      </li>
+    ))}
+  </ul>
+);
 
 function StandingRows({ standings }: { standings: Standing[] }) {
   return (
@@ -59,6 +98,11 @@ function StandingRows({ standings }: { standings: Standing[] }) {
   );
 }
 
+const TEAM_PODIUM = [
+  { place: 1, delay: 0 },
+  { place: 0, delay: 700 },
+];
+
 const PODIUM = [
   { place: 1, delay: 700 },
   { place: 0, delay: 1400 },
@@ -72,10 +116,13 @@ const STEPS = [
   { height: 'h-[42%]', color: 'bg-red text-white' },
 ];
 
-export function Podium({ standings }: { standings: Standing[] }) {
+export function Podium({ game: { standings, teams } }: { game: GameState }) {
   const online = useStore((s) => s.online);
   const hasPresenter = usePresenter((s) => s.enabled);
-  const others = standings.slice(3);
+  const places = teams
+    ? teams.map(({ teamId, score, rank }) => ({ name: teamOf(teamId).name, score, rank, color: TEAM_COLORS[teamId] }))
+    : standings.map(({ nickname, score, rank }) => ({ name: nickname, score, rank, color: STEPS[rank - 1]?.color }));
+  const others = teams ? [] : standings.slice(3);
 
   return (
     <Stage
@@ -93,9 +140,9 @@ export function Podium({ standings }: { standings: Standing[] }) {
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 wide:flex-row short:gap-3">
         {hasPresenter && <Gigi mood="party" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[11rem]" />}
-        <ol className="mx-auto flex min-h-[12rem] w-full max-w-[55rem] flex-1 items-stretch gap-3 wide:min-h-0">
-          {PODIUM.map(({ place, delay }) => {
-            const standing = standings[place];
+        <ol className="mx-auto flex min-h-[10rem] w-full max-w-[55rem] flex-1 items-stretch gap-3 wide:min-h-0">
+          {(teams ? TEAM_PODIUM : PODIUM).map(({ place, delay }) => {
+            const standing = places[place];
             return (
               <li key={place} className="flex min-w-0 flex-1 flex-col justify-end">
                 {standing && (
@@ -104,12 +151,12 @@ export function Podium({ standings }: { standings: Standing[] }) {
                       style={{ animationDelay: `${delay + 500}ms` }}
                       className="pop-text shrink-0 animate-pop break-words pb-2 text-center font-display text-xl leading-tight sm:text-3xl short:pb-1 short:text-2xl"
                     >
-                      {standing.nickname}
+                      {standing.name}
                     </p>
                     <div className={`overflow-hidden ${STEPS[standing.rank - 1].height}`}>
                       <div
                         style={{ animationDelay: `${delay}ms` }}
-                        className={`flex h-full animate-podium flex-col items-center rounded-t-3xl border-[max(3px,0.13rem)] border-b-0 border-ink pt-2 font-display leading-tight ${STEPS[standing.rank - 1].color}`}
+                        className={`flex h-full animate-podium flex-col items-center rounded-t-3xl border-[max(3px,0.13rem)] border-b-0 border-ink pt-2 font-display leading-tight ${standing.color}`}
                       >
                         <span className="text-5xl wide:text-7xl short:text-4xl">{standing.rank}°</span>
                         <span className="text-2xl wide:text-4xl short:text-2xl">{standing.score}</span>
@@ -121,6 +168,7 @@ export function Podium({ standings }: { standings: Standing[] }) {
             );
           })}
         </ol>
+        {teams && <MvpCard standings={standings} />}
         {others.length > 0 && (
           <div className="max-h-[40%] min-h-0 overflow-y-auto wide:max-h-none wide:w-[20rem] short:w-[15rem]">
             <ol className="flex flex-col gap-2">
@@ -139,5 +187,23 @@ export function Podium({ standings }: { standings: Standing[] }) {
         )}
       </div>
     </Stage>
+  );
+}
+
+function MvpCard({ standings }: { standings: Standing[] }) {
+  const best = bestOf(standings);
+
+  return (
+    <section className="pop flex min-h-0 shrink-0 animate-rise flex-col self-center overflow-hidden rounded-3xl bg-cream text-ink wide:max-h-full wide:w-[22rem] short:w-[14rem]">
+      {best.length > 0 && (
+        <header className="border-ink bg-gold px-4 wide:border-b-[3px] py-2 text-center font-display short:py-1">
+          <h2 className="text-2xl leading-tight short:text-xl">MVP</h2>
+          <p className="break-words text-4xl leading-tight short:text-2xl">{best.map((s) => s.nickname).join(', ')}</p>
+        </header>
+      )}
+      <div className="hidden min-h-0 overflow-y-auto wide:block">
+        <MemberRows members={standings} />
+      </div>
+    </section>
   );
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, expect, startCatena, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, joinTeam, startCatena, startMatch, test } from './fixtures';
 
 // Rotated phones lose height to the browser bars.
 const ROTATED = [[844, 330], [667, 310], [568, 250]];
@@ -30,6 +30,10 @@ const findProblems = (page: Page) =>
     for (const el of document.querySelectorAll('button, li > div')) {
       const overflows = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
       if (overflows) problems.push(`"${el.textContent!.slice(0, 30)}" does not fit in its box`);
+    }
+    for (const el of document.querySelectorAll('p')) {
+      const isHidden = el.clientWidth <= 1;
+      if (!isHidden && el.scrollWidth > el.clientWidth + 1) problems.push(`text "${el.textContent!.slice(0, 30)}" is wider than its box`);
     }
     for (const tile of document.querySelectorAll('p[role=img] > span')) {
       if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
@@ -111,6 +115,66 @@ test('player match screens fit in both orientations', async ({ game }) => {
   }
   await button(host, 'Vai al podio').click();
   await expect(phone.getByText('Posizione finale')).toBeVisible();
+  await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
+});
+
+for (const presenter of [false, true]) {
+  test(`team host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+    const host = await game.openHost();
+    if (presenter) await button(host, 'Presentatore: OFF').click();
+    await button(host, 'Squadre').click();
+    const phone = await game.join(host, 'Zia Giuseppina');
+    await joinTeam(phone, 'Squadra Fucsia');
+    for (const name of ['Nonno Ettore', 'Marco', 'Chiara']) await game.join(host, name);
+    await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
+    await startMatch(host);
+    await expectFits(host, 'question', HOST_SIZES);
+    await answer(phone, 'right');
+    await button(host, 'Salta il tempo').click();
+    await expect(button(host, 'Prossima domanda')).toBeVisible();
+    await expectFits(host, 'reveal', HOST_SIZES);
+    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+    await expectFits(host, 'leaderboard', HOST_SIZES);
+
+    for (let i = 2; i <= 5; i++) {
+      await button(host, 'Prossima domanda').click();
+      await expect(host.getByText(`Domanda ${i}/5`)).toBeVisible();
+      await button(host, 'Salta il tempo').click();
+    }
+    await button(host, 'Vai al podio').click();
+    await expect(host.getByRole('heading', { name: 'MVP' })).toBeVisible();
+    await expectFits(host, 'podium', HOST_SIZES);
+    await host.setViewportSize({ width: 390, height: 720 });
+    for (const name of ['Torna alla lobby', 'Gioca ancora']) await button(host, name).click({ trial: true });
+  });
+}
+
+test('team player screens fit in both orientations', async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Turchese');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Fucsia');
+  await expectFits(phone, 'team choice', [...PORTRAIT, ...ROTATED]);
+  await phone.setViewportSize({ width: 320, height: 460 });
+  await expect(button(phone, 'Squadra Fucsia')).toBeInViewport({ ratio: 0.95 });
+
+  await startMatch(host);
+  await expect(answers(phone)).toHaveCount(4);
+  await expectFits(phone, 'question', [...PORTRAIT, ...ROTATED]);
+  await answer(phone, 'right');
+  await answer(other, 'wrong');
+  await expect(phone.getByText(/^Squadra: \+/)).toBeVisible();
+  await expectFits(phone, 'feedback', [...PORTRAIT, ...ROTATED]);
+
+  for (let i = 2; i <= 5; i++) {
+    await button(host, 'Prossima domanda').click();
+    await expect(host.getByText(`Domanda ${i}/5`)).toBeVisible();
+    await button(host, 'Salta il tempo').click();
+  }
+  await button(host, 'Vai al podio').click();
+  await expect(phone.getByText('Avete vinto!')).toBeVisible();
   await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
 });
 

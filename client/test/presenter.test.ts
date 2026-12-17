@@ -8,15 +8,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], correctIndex: 1, picks: [0, right, 0, 0],
+  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0],
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState | CatenaState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
@@ -80,8 +80,34 @@ describe('podium', () => {
   });
 });
 
+describe('teams', () => {
+  const teamGame = (step: 'leaderboard' | 'finished', a: number, b: number): QuizState => ({
+    ...ranking(step, standings(['Anna', 3000, 1], ['Bruno', 1000, 2])),
+    teams: [
+      { teamId: 'a' as const, score: a, rank: a >= b ? 1 : 2, gained: 0 },
+      { teamId: 'b' as const, score: b, rank: b >= a ? 1 : 2, gained: 0 },
+    ].sort((x, y) => x.rank - y.rank),
+  } as QuizState);
+
+  it('compares the two teams on the leaderboard', () => {
+    expect(presenterLine(teamGame('leaderboard', 900, 1200))).toBe(
+      'In testa la Squadra Turchese con 1200 punti, contro i 900 della Squadra Fucsia.',
+    );
+    expect(presenterLine(teamGame('leaderboard', 900, 900))).toContain('parità');
+    expect(presenterLine(teamGame('leaderboard', 0, 0))).toContain('a zero');
+  });
+
+  it('announces the winning team and the MVP', () => {
+    expect(presenterLine(teamGame('finished', 2000, 1200))).toBe(
+      'Partita finita! Vince la Squadra Fucsia, 2000 punti a 1200! MVP della partita: Anna con 3000 punti. Un bell’applauso!',
+    );
+    expect(presenterLine(teamGame('finished', 900, 900))).toContain('Finale in parità');
+    expect(presenterLine(teamGame('finished', 0, 0))).toContain('Nessun punto');
+  });
+});
+
 describe('catena', () => {
-  const base = { kind: 'catena' as const, total: 10, standings: [] };
+  const base = { kind: 'catena' as const, total: 10, standings: [], teams: null };
   const wordAt = (index: number): CatenaState => ({
     ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0,
     endsAt: 0, durationMs: 30_000, serverNow: 0,

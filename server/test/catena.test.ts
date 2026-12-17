@@ -275,7 +275,7 @@ describe('anti-cheat', () => {
           while (room.hint());
           guess('Bruno', word);
           expect(Object.keys(current()).sort()).toEqual(
-            ['after', 'before', 'durationMs', 'endsAt', 'index', 'kind', 'prefix', 'serverNow', 'solvedIds', 'standings', 'step', 'total', 'wrongGuesses'],
+            ['after', 'before', 'durationMs', 'endsAt', 'index', 'kind', 'prefix', 'serverNow', 'solvedIds', 'standings', 'step', 'teams', 'total', 'wrongGuesses'],
           );
           expect(Object.keys(own(anna.id)).sort()).toEqual(['isBlocked', 'kind', 'prefix', 'word', 'wrong']);
           expect(current().prefix.length).toBeLessThan(word.length);

@@ -1,4 +1,4 @@
-import type { GameState, OwnMove, Standing } from '@telequiz/shared';
+import { TEAMS, type GameState, type OwnMove, type Standing, type TeamId, type TeamStanding } from '@telequiz/shared';
 
 const BASE_POINTS = 1000;
 const SPEED_BONUS = 500;
@@ -7,6 +7,7 @@ export interface GamePlayer {
   id: string;
   nickname: string;
   present: boolean;
+  teamId: TeamId | null;
 }
 
 // Tied entries share the same rank.
@@ -25,11 +26,16 @@ export abstract class BaseGame<Move extends { points: number }> {
   private roundMs = 0;
   private timers: NodeJS.Timeout[] = [];
   private scores = new Map<string, number>();
+  private starters = new Set<string>();
+  private readonly teams: { id: TeamId; score: number; gained: number }[] | null;
 
   constructor(
     private readonly getPlayers: () => GamePlayer[],
     private readonly onTimer: () => void,
-  ) {}
+  ) {
+    const hasTeams = getPlayers().some((p) => p.teamId !== null);
+    this.teams = hasTeams ? TEAMS.map(({ id }) => ({ id, score: 0, gained: 0 })) : null;
+  }
 
   abstract toState(): GameState;
   abstract ownMove(playerId: string): OwnMove | null;
@@ -68,6 +74,8 @@ export abstract class BaseGame<Move extends { points: number }> {
     this.dispose();
     this.step = 'round';
     this.moves.clear();
+    this.starters = new Set(this.getPlayers().map((p) => p.id));
+    this.teams?.forEach((team) => (team.gained = 0));
     this.roundMs = ms;
     this.endsAt = Date.now() + ms;
     this.schedule(ms, () => this.skipTimer());
@@ -100,10 +108,25 @@ export abstract class BaseGame<Move extends { points: number }> {
     return ranked(this.getPlayers().map(({ id, nickname }) => ({ playerId: id, nickname, score: this.scoreOf(id) })));
   }
 
+  protected teamStandings(): TeamStanding[] | null {
+    return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })));
+  }
+
+  // The average of the members. Whoever is offline, or came in mid-round, counts only if they made a move.
+  private teamPoints(members: GamePlayer[]) {
+    const counted = members.filter(({ id, present }) => this.moves.has(id) || (present && this.starters.has(id)));
+    const total = counted.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
+    return counted.length > 0 ? Math.round(total / counted.length) : 0;
+  }
+
   private scoreRound(players: GamePlayer[]) {
     this.results = players.map(({ id }) => ({ playerId: id, move: this.moves.get(id) }));
     for (const { playerId, move } of this.results) {
       this.scores.set(playerId, this.scoreOf(playerId) + (move?.points ?? 0));
+    }
+    for (const team of this.teams ?? []) {
+      team.gained = this.teamPoints(players.filter((p) => p.teamId === team.id));
+      team.score += team.gained;
     }
   }
 

@@ -26,7 +26,13 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   }
 
   toState(): QuizState {
-    const base = { kind: 'quiz' as const, index: this.index, total: this.questions.length, standings: this.standings() };
+    const base = {
+      kind: 'quiz' as const,
+      index: this.index,
+      total: this.questions.length,
+      standings: this.standings(),
+      teams: this.teamStandings(),
+    };
     const { correctIndex, category, text, options } = this.questions[this.index];
     const question = { category, text, options };
 

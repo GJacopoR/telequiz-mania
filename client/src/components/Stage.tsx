@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import type { Player } from '@telequiz/shared';
 import { playTick } from '../sound';
 import { HostHeader } from './HostHeader';
+import { TeamChips } from './TeamChips';
 import { useSecondsLeft } from './Timer';
 
 interface StageProps {
@@ -36,7 +37,10 @@ interface CountdownProps {
 
 export function Countdown({ label, endsAt, doneIds, players }: CountdownProps) {
   const seconds = useSecondsLeft(endsAt);
-  const expected = players.filter((p) => p.connected || doneIds.includes(p.id)).length;
+  const progress = (members: Player[]) => {
+    const isDone = ({ id }: Player) => doneIds.includes(id);
+    return `${members.filter(isDone).length}/${members.filter((p) => p.connected || isDone(p)).length}`;
+  };
 
   useEffect(() => {
     if (seconds > 0 && seconds <= 5) playTick();
@@ -44,9 +48,13 @@ export function Countdown({ label, endsAt, doneIds, players }: CountdownProps) {
 
   return (
     <>
-      <span className="whitespace-nowrap">
-        {label}: <span className="text-gold">{`${doneIds.length}/${expected}`}</span>
-      </span>
+      {players.some((p) => p.teamId) ? (
+        <TeamChips>{(teamId) => progress(players.filter((p) => p.teamId === teamId))}</TeamChips>
+      ) : (
+        <span className="whitespace-nowrap">
+          {label}: <span className="text-gold">{progress(players)}</span>
+        </span>
+      )}
       <span
         role="timer"
         aria-label="Secondi rimasti"

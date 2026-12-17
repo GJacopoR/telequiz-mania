@@ -81,6 +81,7 @@ describe('host', () => {
 
   it.each([
     ['host:selectGame', { gameId: 'quiz' }],
+    ['host:setMode', { mode: 'squadre' }],
     ['host:setMatchLength', { length: 5 }],
     ['host:startGame'],
     ['host:skipTimer'],
@@ -173,6 +174,24 @@ describe('match', () => {
   });
 });
 
+describe('teams', () => {
+  it('lets players choose on their own phone and restores the team after a reload', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    const bruno = await connectPlayer('Bruno');
+    await host.emitWithAck('host:setMode', { mode: 'squadre' });
+    expect(await anna.client.emitWithAck('player:chooseTeam', { teamId: 'a' })).toEqual({ ok: true });
+    expect(await bruno.client.emitWithAck('player:chooseTeam', { teamId: 'b' })).toEqual({ ok: true });
+    await host.emitWithAck('host:startGame');
+    expect(await anna.client.emitWithAck('player:chooseTeam', { teamId: 'b' })).toEqual({ ok: false, error: 'NOT_ALLOWED' });
+
+    anna.client.disconnect();
+    const { resumed } = await resume(anna.playerToken);
+    expect(resumed.ok && resumed.room.players.map((p) => p.teamId)).toEqual(['a', 'b']);
+    for (const payload of questionPayloads) expect(payload).not.toMatch(/correctIndex|picks|results|choice|points/);
+  });
+});
+
 describe('catena', () => {
   async function startCatena(host: Client) {
     await host.emitWithAck('host:selectGame', { gameId: 'catena' });
@@ -240,6 +259,9 @@ describe('malformed messages', () => {
   it.each([
     ['a missing payload', 'player:join'],
     ['a null payload', 'player:answer', null],
+    ['a null team', 'player:chooseTeam', null],
+    ['a team of the wrong type', 'player:chooseTeam', { teamId: {} }],
+    ['a mode of the wrong type', 'host:setMode', { mode: [] }],
     ['a text payload', 'player:resume', 'token'],
     ['an extra argument', 'player:join', {}, {}],
     ['an unexpected payload', 'player:leave', {}],
@@ -256,7 +278,7 @@ describe('malformed messages', () => {
 
   it('refuses bad host payloads', async () => {
     const { client } = await connectHost();
-    for (const event of ['host:selectGame', 'host:setMatchLength', 'host:removePlayer']) {
+    for (const event of ['host:selectGame', 'host:setMode', 'host:setMatchLength', 'host:removePlayer']) {
       expect(await raw(client, event, null)).toMatchObject({ ok: false });
       expect(await raw(client, event, {})).toMatchObject({ ok: false });
     }

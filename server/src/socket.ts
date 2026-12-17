@@ -9,10 +9,12 @@ interface SocketData {
 
 const PAYLOAD_EVENTS = new Set([
   'host:selectGame',
+  'host:setMode',
   'host:setMatchLength',
   'host:removePlayer',
   'player:join',
   'player:resume',
+  'player:chooseTeam',
   'player:answer',
   'player:guess',
 ]);
@@ -56,6 +58,11 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:selectGame', (payload, ack) => {
       ack(result(room.selectGame(payload.gameId)));
+      broadcast();
+    });
+
+    socket.on('host:setMode', (payload, ack) => {
+      ack(result(room.setMode(payload.mode)));
       broadcast();
     });
 
@@ -122,6 +129,11 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       if (previousSocketId && previousSocketId !== socket.id) io.in(previousSocketId).disconnectSockets(true);
       socket.join(room.code);
       ack({ ok: true, playerId: player.id, own: room.ownMove(player.id), room: room.toState() });
+      broadcast();
+    });
+
+    socket.on('player:chooseTeam', (payload, ack) => {
+      ack(result(room.chooseTeam(socket.id, payload.teamId)));
       broadcast();
     });
 

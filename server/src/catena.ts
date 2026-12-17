@@ -43,7 +43,13 @@ export class Catena extends BaseGame<{ points: number }> {
 
   toState(): CatenaState {
     const { words, links } = this.current;
-    const base = { kind: 'catena' as const, index: this.index, total: this.chains.length, standings: this.standings() };
+    const base = {
+      kind: 'catena' as const,
+      index: this.index,
+      total: this.chains.length,
+      standings: this.standings(),
+      teams: this.teamStandings(),
+    };
 
     if (this.step === 'round') {
       const wrongGuesses = [...this.wrongGuesses.values()].reduce((sum, guesses) => sum + guesses.size, 0);

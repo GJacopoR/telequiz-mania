@@ -4,6 +4,7 @@ import { Gigi } from '../components/Gigi';
 import { OPTIONS, OptionBadge } from '../components/options';
 import { ACTION, Countdown, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
+import { TeamChips } from '../components/TeamChips';
 import { TimerBar } from '../components/Timer';
 import { usePresenter } from '../speech';
 import { nextStep, skipTimer, useStore } from '../store';
@@ -16,13 +17,13 @@ export function HostQuiz({ quiz, players }: { quiz: QuizState; players: Player[]
     case 'leaderboard':
       return (
         <Leaderboard
-          standings={quiz.standings}
+          game={quiz}
           progress={`Domanda ${quiz.index + 1} di ${quiz.total}`}
           nextLabel="Prossima domanda"
         />
       );
     case 'finished':
-      return <Podium standings={quiz.standings} />;
+      return <Podium game={quiz} />;
   }
 }
 
@@ -46,6 +47,8 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
           <span className="ml-auto flex items-center gap-4">
             {quiz.step === 'question' ? (
               <Countdown label="Risposte" endsAt={quiz.endsAt} doneIds={quiz.answeredIds} players={players} />
+            ) : quiz.teams ? (
+              <TeamChips>{(teamId) => `+${quiz.teams!.find((t) => t.teamId === teamId)!.gained}`}</TeamChips>
             ) : (
               <span>{correctCount === 1 ? '1 risposta esatta' : `${correctCount} risposte esatte`}</span>
             )}

@@ -4,6 +4,7 @@ import { Button } from '../components/Button';
 import { GameIcon } from '../components/GameIcon';
 import { Logo } from '../components/Logo';
 import { StatusDot } from '../components/StatusDot';
+import { TeamPicker } from '../components/TeamPicker';
 import { useConnection } from '../socket';
 import { playerJoin, playerLeave, playerResume, useStore } from '../store';
 import { PlayGame } from './PlayGame';
@@ -104,6 +105,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
   const nickname = useStore((s) => s.nickname);
   const online = useStore((s) => s.online);
   const game = GAMES.find((g) => g.id === room.selectedGame)!;
+  const isTeamGame = room.mode === 'squadre';
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 tight:gap-3 short:max-w-3xl short:gap-2">
@@ -117,15 +119,18 @@ function WaitingRoom({ room }: { room: RoomState }) {
         </p>
       </header>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center tight:gap-3 short:flex-row short:text-left">
-        <h1 className="max-w-full break-words pop-text font-display text-6xl leading-tight text-gold tight:text-5xl short:flex-1 short:text-center short:text-5xl">{nickname}</h1>
-        <section className="pop flex w-full animate-pop flex-col items-center gap-2 rounded-3xl bg-cream p-5 text-center text-ink tight:gap-1 tight:p-3 short:flex-1 short:gap-0 short:p-2">
-          <GameIcon gameId={game.id} className="h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10" />
-          <p className="text-lg leading-tight text-plum">Gioco scelto</p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 text-center tight:gap-3 short:flex-row short:flex-wrap short:gap-2 short:text-left">
+        <h1 className={`max-w-full break-words pop-text font-display text-6xl leading-tight text-gold short:flex-1 short:text-center ${isTeamGame ? 'tight:text-4xl short:text-3xl' : 'tight:text-5xl short:text-5xl'}`}>{nickname}</h1>
+        {isTeamGame && <TeamPicker players={room.players} />}
+        <section className={`pop flex w-full animate-pop flex-col items-center gap-2 rounded-3xl bg-cream p-5 text-center text-ink tight:gap-1 tight:p-3 short:flex-1 short:gap-0 short:p-2 ${isTeamGame ? 'short:py-0.5' : ''}`}>
+          <GameIcon gameId={game.id} className={`h-20 w-20 tight:h-14 tight:w-14 short:h-10 short:w-10 ${isTeamGame ? 'hidden' : ''}`} />
+          <p className={`text-lg leading-tight text-plum ${isTeamGame ? 'short:hidden' : ''}`}>Gioco scelto</p>
           <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{game.title}</p>
           <p className="text-lg leading-tight text-plum">{`${room.matchLength[room.selectedGame]} ${MATCH_UNITS[room.selectedGame]}`}</p>
         </section>
-        <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>
+        {!isTeamGame && (
+          <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>
+        )}
       </div>
 
       <Button variant="secondary" size="sm" className="w-full" disabled={!online} onClick={playerLeave}>

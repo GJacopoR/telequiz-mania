@@ -1,17 +1,23 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
-  GAMES,
   MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
+  TEAMS,
+  canStart,
+  isPlayable,
   isValidNickname,
   normalizeNickname,
   type GameId,
+  type GameMode,
   type OwnMove,
   type PlayableGameId,
+  type Player,
   type Result,
   type RoomState,
+  type TeamId,
 } from '@telequiz/shared';
 import { Catena, type Chain, type GuessResult } from './catena';
+import { shuffle } from './draw';
 import { Quiz, type BankQuestion } from './quiz';
 
 interface RoomPlayer {
@@ -20,6 +26,7 @@ interface RoomPlayer {
   token: string;
   socketId: string | null;
   droppedAt: number;
+  teamId: TeamId | null;
 }
 
 // A page reload must not count as leaving the current question.
@@ -35,6 +42,7 @@ const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLoc
 
 export class Room {
   readonly code = generateCode();
+  private mode: GameMode = 'solo';
   private selectedGame: PlayableGameId = 'quiz';
   private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
   private players: RoomPlayer[] = [];
@@ -48,9 +56,10 @@ export class Room {
     return {
       code: this.code,
       phase: this.game ? 'playing' : 'lobby',
+      mode: this.mode,
       selectedGame: this.selectedGame,
       matchLength: this.matchLength,
-      players: this.players.map(({ id, nickname, socketId }) => ({ id, nickname, connected: socketId !== null })),
+      players: this.publicPlayers(),
       game: this.game?.toState() ?? null,
     };
   }
@@ -71,7 +80,8 @@ export class Room {
       return { ok: true, player: existing };
     }
 
-    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0 };
+    const teamId = this.mode === 'squadre' ? this.smallerTeam() : null;
+    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0, teamId };
     this.players.push(player);
     return { ok: true, player };
   }
@@ -109,9 +119,27 @@ export class Room {
   }
 
   selectGame(gameId: GameId): boolean {
-    const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
-    if (!isAvailable || this.game) return false;
+    if (!isPlayable(gameId, this.mode) || this.game) return false;
     this.selectedGame = gameId as PlayableGameId;
+    return true;
+  }
+
+  // Splits the players evenly at random, or clears their teams.
+  setMode(mode: GameMode): boolean {
+    if ((mode !== 'solo' && mode !== 'squadre') || this.game) return false;
+    if (mode === this.mode) return true;
+    this.mode = mode;
+    if (!isPlayable(this.selectedGame, mode)) this.selectedGame = 'quiz';
+    const online = shuffle(this.players.filter((p) => p.socketId));
+    const offline = this.players.filter((p) => !p.socketId);
+    [...online, ...offline].forEach((p, i) => (p.teamId = mode === 'squadre' ? TEAMS[i % TEAMS.length].id : null));
+    return true;
+  }
+
+  chooseTeam(socketId: string, teamId: TeamId): boolean {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || this.mode !== 'squadre' || this.game || !TEAMS.some((t) => t.id === teamId)) return false;
+    player.teamId = teamId;
     return true;
   }
 
@@ -122,7 +150,7 @@ export class Room {
   }
 
   startGame(): boolean {
-    if (this.game || this.players.length === 0) return false;
+    if (this.game || !canStart(this.mode, this.publicPlayers())) return false;
     const { quiz, catena } = this.matchLength;
     const getPlayers = () => this.gamePlayers();
     this.game =
@@ -171,11 +199,25 @@ export class Room {
     return this.game instanceof Catena && this.game.hint();
   }
 
+  private publicPlayers(): Player[] {
+    return this.players.map(({ id, nickname, socketId, teamId }) => ({ id, nickname, connected: socketId !== null, teamId }));
+  }
+
+  // By players online, then by all players.
+  private smallerTeam(): TeamId {
+    const sizes = TEAMS.map(({ id }) => {
+      const members = this.players.filter((p) => p.teamId === id);
+      return { id, online: members.filter((p) => p.socketId).length, total: members.length };
+    });
+    return sizes.sort((a, b) => a.online - b.online || a.total - b.total)[0].id;
+  }
+
   private gamePlayers() {
     const now = Date.now();
-    return this.players.map(({ id, nickname, socketId, droppedAt }) => ({
+    return this.players.map(({ id, nickname, socketId, droppedAt, teamId }) => ({
       id,
       nickname,
+      teamId,
       present: socketId !== null || now - droppedAt < DROP_GRACE_MS,
     }));
   }

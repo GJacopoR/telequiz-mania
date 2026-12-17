@@ -112,6 +112,11 @@ export async function startMatch(host: Page, questions = 5) {
   await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
 }
 
+export async function joinTeam(phone: Page, team: string) {
+  await button(phone, new RegExp(team)).click();
+  await expect(button(phone, new RegExp(team))).toHaveAttribute('aria-pressed', 'true');
+}
+
 export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
   const right = await correctIndex(phone);

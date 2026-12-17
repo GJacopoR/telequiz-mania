@@ -1,30 +1,47 @@
 export type GameId = 'quiz' | 'catena' | 'intesa' | 'scossa' | 'ghigliottina';
 export type PlayableGameId = 'quiz' | 'catena';
 export type Phase = 'lobby' | 'playing';
+export type GameMode = 'solo' | 'squadre';
+export type TeamId = 'a' | 'b';
 
 export interface Game {
   id: GameId;
   title: string;
   available: boolean;
+  supportsTeams: boolean;
 }
 
 export const GAMES: Game[] = [
-  { id: 'quiz', title: 'Quiz a risposta multipla', available: true },
-  { id: 'catena', title: 'La Catena di Parole', available: true },
-  { id: 'intesa', title: 'L’Intesa Vincente', available: false },
-  { id: 'scossa', title: 'La Scossa', available: false },
-  { id: 'ghigliottina', title: 'La Ghigliottina', available: false },
+  { id: 'quiz', title: 'Quiz a risposta multipla', available: true, supportsTeams: true },
+  { id: 'catena', title: 'La Catena di Parole', available: true, supportsTeams: false },
+  { id: 'intesa', title: 'L’Intesa Vincente', available: false, supportsTeams: false },
+  { id: 'scossa', title: 'La Scossa', available: false, supportsTeams: false },
+  { id: 'ghigliottina', title: 'La Ghigliottina', available: false, supportsTeams: false },
+];
+
+export const isPlayable = (gameId: GameId, mode: GameMode) =>
+  GAMES.some((g) => g.id === gameId && g.available && (mode === 'solo' || g.supportsTeams));
+
+export const TEAMS: { id: TeamId; name: string; shortName: string }[] = [
+  { id: 'a', name: 'Squadra Fucsia', shortName: 'Fucsia' },
+  { id: 'b', name: 'Squadra Turchese', shortName: 'Turchese' },
 ];
 
 export interface Player {
   id: string;
   nickname: string;
   connected: boolean;
+  // Null in solo mode.
+  teamId: TeamId | null;
 }
+
+export const canStart = (mode: GameMode, players: Player[]) =>
+  mode === 'solo' ? players.length > 0 : TEAMS.every(({ id }) => players.some((p) => p.connected && p.teamId === id));
 
 export interface RoomState {
   code: string;
   phase: Phase;
+  mode: GameMode;
   selectedGame: PlayableGameId;
   matchLength: Record<PlayableGameId, number>;
   players: Player[];
@@ -52,6 +69,14 @@ export interface Standing {
   rank: number;
 }
 
+export interface TeamStanding {
+  teamId: TeamId;
+  score: number;
+  rank: number;
+  // Points from the last revealed round, 0 while a round is open.
+  gained: number;
+}
+
 export interface RoundResult {
   playerId: string;
   choice: number | null;
@@ -70,6 +95,8 @@ interface QuizBase {
   index: number;
   total: number;
   standings: Standing[];
+  // Null in solo mode.
+  teams: TeamStanding[] | null;
 }
 
 export interface QuestionStep extends QuizBase, TimedStep {
@@ -104,6 +131,7 @@ interface CatenaBase {
   index: number;
   total: number;
   standings: Standing[];
+  teams: TeamStanding[] | null;
 }
 
 export interface WordStep extends CatenaBase, TimedStep {
@@ -154,6 +182,7 @@ type Ack<R = Result> = (result: R) => void;
 export interface ClientToServerEvents {
   'host:join': (ack: Ack<HostJoinResult>) => void;
   'host:selectGame': (payload: { gameId: GameId }, ack: Ack) => void;
+  'host:setMode': (payload: { mode: GameMode }, ack: Ack) => void;
   'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;
@@ -164,6 +193,7 @@ export interface ClientToServerEvents {
   'host:removePlayer': (payload: { playerId: string }, ack: Ack) => void;
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
+  'player:chooseTeam': (payload: { teamId: TeamId }, ack: Ack) => void;
   'player:answer': (payload: { index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
   'player:guess': (payload: { index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
   'player:leave': (ack: Ack) => void;

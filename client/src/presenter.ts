@@ -1,4 +1,5 @@
-import type { CatenaState, GameState, QuizState, RevealStep, Standing } from '@telequiz/shared';
+import type { CatenaState, GameState, QuizState, RevealStep, Standing, TeamStanding } from '@telequiz/shared';
+import { bestOf, teamOf } from './teams';
 
 const lastPick = new Map<string[], number>();
 
@@ -32,7 +33,25 @@ function revealLine({ question, correctIndex, picks, results }: RevealStep) {
   return `La risposta giusta è: ${question.options[correctIndex]}. ${pick(quips)}`;
 }
 
-function leaderboardLine(standings: Standing[]) {
+function teamLeaderboardLine([first, second]: TeamStanding[]) {
+  if (first.score === 0) return 'Squadre ancora a zero: si può solo salire!';
+  if (second.rank === 1) return `Squadre in perfetta parità, con ${first.score} punti!`;
+  return `In testa la ${teamOf(first.teamId).name} con ${first.score} punti, contro i ${second.score} della ${teamOf(second.teamId).name}.`;
+}
+
+function teamWinnerLine([first, second]: TeamStanding[], standings: Standing[]) {
+  if (first.score === 0) return 'Partita finita! Nessun punto, ma ci rifacciamo subito!';
+  const outcome =
+    second.rank === 1
+      ? `Finale in parità, con ${first.score} punti a testa!`
+      : `Partita finita! Vince la ${teamOf(first.teamId).name}, ${first.score} punti a ${second.score}!`;
+  const best = bestOf(standings);
+  const mvp = best.length > 0 ? ` MVP della partita: ${joinNames(best)} con ${best[0].score} punti.` : '';
+  return `${outcome}${mvp} Un bell’applauso!`;
+}
+
+function leaderboardLine({ standings, teams }: GameState) {
+  if (teams) return teamLeaderboardLine(teams);
   const places = [1, 2, 3]
     .map((rank) => standings.filter((s) => s.rank === rank && s.score > 0))
     .filter((group) => group.length > 0)
@@ -43,7 +62,8 @@ function leaderboardLine(standings: Standing[]) {
   return places.length > 0 ? places.join(' ') : 'Tutti ancora a zero: si può solo salire!';
 }
 
-function winnerLine(standings: Standing[]) {
+function winnerLine({ standings, teams }: GameState) {
+  if (teams) return teamWinnerLine(teams, standings);
   const winners = standings.filter((s) => s.rank === 1);
   if (winners.length === 0 || winners[0].score === 0) return 'Partita finita! Nessun punto, ma ci rifacciamo subito!';
   const { score } = winners[0];
@@ -66,9 +86,9 @@ function quizLine(quiz: QuizState): string {
     case 'reveal':
       return revealLine(quiz);
     case 'leaderboard':
-      return leaderboardLine(quiz.standings);
+      return leaderboardLine(quiz);
     case 'finished':
-      return winnerLine(quiz.standings);
+      return winnerLine(quiz);
   }
 }
 
@@ -84,9 +104,9 @@ function catenaLine(game: CatenaState): string {
       return `${reaction}Era ${game.words[1]}: ${game.links[0].text}, e poi ${game.links[1].text}.`;
     }
     case 'leaderboard':
-      return leaderboardLine(game.standings);
+      return leaderboardLine(game);
     case 'finished':
-      return winnerLine(game.standings);
+      return winnerLine(game);
   }
 }
 
