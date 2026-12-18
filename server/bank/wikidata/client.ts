@@ -4,7 +4,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { readJson, writeJson } from '../../src/json-file';
 
 const ENDPOINT = 'https://query.wikidata.org/sparql';
-const USER_AGENT = 'quiz-content-generator/1.0 (offline use, low volume)';
+// Wikimedia asks every client to say who it is and how to reach its authors.
+export const USER_AGENT = 'TelequizMania/1.0 (https://github.com/GJacopoR/telequiz-mania; contact via GitHub) bank-fetch';
 const PAUSE_MS = 1_500;
 const WIKIPEDIA = 'https://it.wikipedia.org/w/api.php';
 const WIKIPEDIA_PAUSE_MS = 1_500;

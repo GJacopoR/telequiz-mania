@@ -56,11 +56,12 @@ describe('client', () => {
     expect(fetchUrl).toHaveBeenCalledOnce();
   });
 
-  it('identifies itself without personal details', async () => {
+  it('identifies itself with the project and how to reach it, as Wikimedia asks', async () => {
     const fetchUrl = vi.fn(async (..._args: Parameters<typeof fetch>) => reply(200, json([])));
     await new Wikidata(dir, fetchUrl, async () => {}).query('SELECT 4');
     const agent = (fetchUrl.mock.calls[0][1]!.headers as Record<string, string>)['User-Agent'];
-    expect(agent).toMatch(/^quiz-content-generator\/1\.0 \(/);
-    expect(agent).not.toMatch(/@|telequiz|jacopo/i);
+    expect(agent).toBe('TelequizMania/1.0 (https://github.com/GJacopoR/telequiz-mania; contact via GitHub) bank-fetch');
+    expect(agent).not.toMatch(/@/);
   });
+
 });
