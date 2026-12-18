@@ -18,7 +18,7 @@ export const SHARE_ALIKE = 'cc-by-sa/';
 // Longer texts do not fit on a small phone.
 export const MAX_QUESTION = 100;
 export const MAX_OPTION = 30;
-export const MAX_CURIOSITY = 110;
+export const MAX_CURIOSITY = 140;
 
 // At most one Curiosità question in five can be hard.
 const MAX_HARD_CURIOSITIES = 0.2;
@@ -60,10 +60,18 @@ export function isSource(value: unknown) {
 }
 
 // The Italian Wikipedia article a link points to, if it does.
-export function articleOf(url: string) {
+export function pageOf(url: string) {
   const { hostname, pathname } = new URL(url);
-  return hostname === 'it.wikipedia.org' && pathname.startsWith('/wiki/') ? decodeURIComponent(pathname.slice(6)).replaceAll('_', ' ') : null;
+  const language = /^(it|en)\.wikipedia\.org$/.exec(hostname)?.[1];
+  return language && pathname.startsWith('/wiki/') ? { language, article: decodeURIComponent(pathname.slice(6)).replaceAll('_', ' ') } : null;
 }
+
+export function articleOf(url: string) {
+  const page = pageOf(url);
+  return page?.language === 'it' ? page.article : null;
+}
+
+export const sourceFile = ({ language, article }: { language: string; article: string }) => `${language === 'it' ? '' : `${language}-`}${slug(article)}.json`;
 
 function checkCommon(item: Item, fields: string[]): string[] {
   const errors = Object.keys(item)

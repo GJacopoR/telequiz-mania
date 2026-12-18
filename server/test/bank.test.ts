@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBanks } from '../bank/banks';
-import { buildCatena, buildQuiz, checkChain, checkFact, checkQuestion, factKey, toJson } from '../bank/rules';
+import { buildCatena, buildQuiz, checkChain, checkFact, checkQuestion, factKey, pageOf, sourceFile, toJson } from '../bank/rules';
 import catena from '../src/bank/catena.json';
 import quiz from '../src/bank/quiz.json';
 
@@ -64,6 +64,16 @@ describe('question rules', () => {
     const errors = checkQuestion({ ...question, ...change });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(message);
+  });
+});
+
+describe('sources', () => {
+  it('know the language and article of a Wikipedia page, and where its text is kept', () => {
+    const english = pageOf('https://en.wikipedia.org/wiki/Hippo_roller')!;
+    expect(english).toEqual({ language: 'en', article: 'Hippo roller' });
+    expect(sourceFile(english)).toBe('en-hippo-roller.json');
+    expect(sourceFile(pageOf('https://it.wikipedia.org/wiki/Torre_di_Pisa')!)).toBe('torre-di-pisa.json');
+    expect(pageOf('https://www.wikidata.org/wiki/Q90')).toBeNull();
   });
 });
 
@@ -149,10 +159,10 @@ describe('bank rules', () => {
       Array.from({ length: count }, (_, i) => ({ ...question, id: `cur-${i}`, text: `Curiosa ${i}?`, curiosita, ...change(i) }));
     const build = (questions: object[]) => buildQuiz([...arte(many(15)), { name: 'curiosita.json', data: { category: 'Curiosità', questions } }]).errors;
 
-    it('allow a curiosity of up to 110 characters', () => {
+    it('allow a curiosity of up to 140 characters', () => {
       const sized = (length: number) => ({ text: `${'a'.repeat(length - 1)}.`, source: curiosita.source });
-      expect(checkQuestion({ ...question, curiosita: sized(110) })).toEqual([]);
-      expect(checkQuestion({ ...question, curiosita: sized(111) })[0]).toMatch(/110 caratteri/);
+      expect(checkQuestion({ ...question, curiosita: sized(140) })).toEqual([]);
+      expect(checkQuestion({ ...question, curiosita: sized(141) })[0]).toMatch(/140 caratteri/);
     });
 
     it('accept questions with a curiosity, a fifth of them hard', () => {

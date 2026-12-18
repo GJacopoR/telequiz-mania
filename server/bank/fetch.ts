@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeJson } from '../src/json-file';
 import { FACTS_PATH } from './banks';
-import { articleOf, factKey, slug, type Facts } from './rules';
+import { articleOf, factKey, pageOf, sourceFile, type Facts } from './rules';
 import { Wikidata } from './wikidata/client';
 import { factsOf, itemsOf } from './wikidata/facts';
 
@@ -41,16 +41,17 @@ const sorted = Object.fromEntries(Object.entries(facts).sort(([a], [b]) => a.loc
 writeFileSync(FACTS_PATH, `${JSON.stringify({ asOf: wikidata.asOf, facts: sorted }, null, 1)}\n`);
 console.log(`Fatti di Wikidata: ${Object.keys(facts).length}, al ${wikidata.asOf}`);
 
-const articles = [...new Set(questions.flatMap((q) => [q.source, q.curiosita?.source ?? '']).flatMap((url) => (url && articleOf(url)) || []))].sort();
+const urls = [...new Set(questions.flatMap((q) => [q.source, q.curiosita?.source ?? '']))].sort();
+const pages = urls.flatMap((url) => (url && pageOf(url)) || []);
 let saved = 0;
-for (const article of articles) {
-  const answer = (await wikidata.wikipedia({ action: 'query', prop: 'extracts', explaintext: '1', redirects: '1', titles: article })) as {
+for (const page of pages) {
+  const answer = (await wikidata.wikipedia({ action: 'query', prop: 'extracts', explaintext: '1', redirects: '1', titles: page.article }, page.language)) as {
     query: { pages: { extract?: string; missing?: boolean }[] };
   };
   const text = answer.query.pages[0]?.extract;
-  if (!text) missing.push(`voce "${article}" non trovata su Wikipedia`);
+  if (!text) missing.push(`voce "${page.article}" non trovata su Wikipedia (${page.language})`);
   else {
-    writeJson(join(DATA_DIR, 'fonti', `${slug(article)}.json`), { article, text });
+    writeJson(join(DATA_DIR, 'fonti', sourceFile(page)), { article: page.article, text });
     saved++;
   }
 }

@@ -9,7 +9,13 @@ const SOURCES = [
   {
     name: 'Wikipedia in italiano',
     href: 'https://it.wikipedia.org',
-    text: 'Fonte di ogni domanda. Le domande della categoria Curiosità sono adattate da testi di Wikipedia, in particolare dalla rubrica «Lo sapevi che», e come quei testi sono distribuite con licenza Creative Commons Attribuzione - Condividi allo stesso modo 4.0.',
+    text: 'Fonte di quasi tutte le domande. Le domande della categoria Curiosità sono adattate da testi di Wikipedia, in particolare dalla rubrica «Lo sapevi che», e come quei testi sono distribuite con licenza Creative Commons Attribuzione - Condividi allo stesso modo 4.0.',
+    license: 'https://creativecommons.org/licenses/by-sa/4.0/deed.it',
+  },
+  {
+    name: 'Wikipedia in inglese',
+    href: 'https://en.wikipedia.org',
+    text: 'Fonte di una parte delle Curiosità, tradotte e adattate dalla rubrica «Did you know» e dalle voci a cui rimanda. Anche queste sono distribuite con licenza Creative Commons Attribuzione - Condividi allo stesso modo 4.0.',
     license: 'https://creativecommons.org/licenses/by-sa/4.0/deed.it',
   },
   {

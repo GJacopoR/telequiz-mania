@@ -7,7 +7,6 @@ const ENDPOINT = 'https://query.wikidata.org/sparql';
 // Wikimedia asks every client to say who it is and how to reach its authors.
 export const USER_AGENT = 'TelequizMania/1.0 (https://github.com/GJacopoR/telequiz-mania; contact via GitHub) bank-fetch';
 const PAUSE_MS = 1_500;
-const WIKIPEDIA = 'https://it.wikipedia.org/w/api.php';
 const WIKIPEDIA_PAUSE_MS = 1_500;
 // The service stops queries at 60 seconds.
 const TIMEOUT_MS = 75_000;
@@ -90,14 +89,15 @@ export class Wikidata {
     return rows;
   }
 
-  // A call to the Italian Wikipedia API, kept like the queries.
-  async wikipedia(params: Record<string, string>): Promise<unknown> {
+  // A call to the Wikipedia API, Italian unless told otherwise, kept like the queries.
+  async wikipedia(params: Record<string, string>, language = 'it'): Promise<unknown> {
     const query = new URLSearchParams({ format: 'json', formatversion: '2', ...params });
-    const path = join(this.cacheDir, 'wikipedia', `${createHash('sha1').update(query.toString()).digest('hex')}.json`);
+    const key = language === 'it' ? query.toString() : `${language}:${query}`;
+    const path = join(this.cacheDir, 'wikipedia', `${createHash('sha1').update(key).digest('hex')}.json`);
     const saved = readJson(path);
     if (saved !== undefined) return saved;
     const answer = await this.retrying(async () => {
-      const response = await this.fetchUrl(`${WIKIPEDIA}?${query}`, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) });
+      const response = await this.fetchUrl(`https://${language}.wikipedia.org/w/api.php?${query}`, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(30_000) });
       if (!response.ok) throw this.failure(response);
       return response.json();
     }, WIKIPEDIA_PAUSE_MS);

@@ -367,11 +367,12 @@ describe('auto mode', () => {
     await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: true, autoNext: null }));
     await anna.client.emitWithAck('player:answer', { index: 0, choice: 0 });
     await waitForStep(host, 'reveal');
-    await vi.waitFor(() => expect(host.state?.game?.step).toBe('leaderboard'), { timeout: 8_000 });
+    // A reveal with a curiosity lasts 12 seconds.
+    await vi.waitFor(() => expect(host.state?.game?.step).toBe('leaderboard'), { timeout: 13_000 });
     expect(host.state!.autoNext).toMatchObject({ durationMs: 9_000 });
     await host.emitWithAck('host:setAuto', { isAuto: false });
     await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: false, autoNext: null }));
-  }, 12_000);
+  }, 17_000);
 });
 
 describe('bank details', () => {

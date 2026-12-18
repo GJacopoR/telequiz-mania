@@ -58,13 +58,13 @@ describe('match mix', () => {
 });
 
 describe('reveal', () => {
-  it('lasts 8 seconds in total with a curiosity, 6 without', () => {
+  it('lasts 12 seconds in total with a curiosity, 6 without', () => {
     room.setMatchLength(15);
     room.startGame();
     const lengths = new Set<number>();
     for (let i = 0; i < 15; i++) {
       room.skipTimer();
-      const ms = quizAt(room.toState(), 'reveal').curiosita ? 8_000 : 6_000;
+      const ms = quizAt(room.toState(), 'reveal').curiosita ? 12_000 : 6_000;
       lengths.add(ms);
       vi.advanceTimersByTime(ms - 1);
       expect(state().step).toBe('reveal');
@@ -72,7 +72,7 @@ describe('reveal', () => {
       expect(state().step).not.toBe('reveal');
       room.next();
     }
-    expect([...lengths].sort()).toEqual([6_000, 8_000]);
+    expect([...lengths].sort()).toEqual([12_000, 6_000]);
   });
 });
 

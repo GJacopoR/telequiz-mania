@@ -52,7 +52,7 @@ describe('flagging a wrong question', () => {
     room.startGame();
     const id = idOf(room);
     room.skipTimer();
-    vi.advanceTimersByTime(8_000);
+    vi.advanceTimersByTime(12_000);
     expect(room.toState().game!.step).toBe('leaderboard');
     expect(room.flag(1, true)).toBe(false);
     expect(room.flag(0, true)).toBe(true);

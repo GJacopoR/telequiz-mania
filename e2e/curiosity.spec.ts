@@ -25,7 +25,7 @@ test('every curiosity follows its answer on the TV and on phones', async ({ game
       const text = (await curiosity.textContent())!.replace('Lo sapevi? ', '');
       await expect(anna.getByText(text)).toBeVisible();
       await host.evaluate(() => {
-        document.querySelector('[data-curiosity]')!.lastChild!.textContent = `${'Una curiosità lunga '.repeat(6)}.`.slice(0, 120);
+        document.querySelector('[data-curiosity]')!.lastChild!.textContent = `${'Una curiosità lunga '.repeat(7)}.`.slice(0, 140);
       });
       await expectFits(host, 'reveal with a curiosity', HOST_SIZES);
       await expectFits(anna, 'feedback with a curiosity', [...PORTRAIT, ...ROTATED]);
@@ -40,7 +40,8 @@ test('the credits page lists the sources and their licenses', async ({ game }) =
   const page = await game.openPhone('/crediti');
   await expect(page.getByRole('heading', { name: 'Crediti' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Wikipedia in italiano' })).toHaveAttribute('href', 'https://it.wikipedia.org');
-  await expect(page.getByText(/Condividi allo stesso modo 4\.0/)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Wikipedia in inglese' })).toHaveAttribute('href', 'https://en.wikipedia.org');
+  await expect(page.getByText(/Condividi allo stesso modo 4\.0/)).toHaveCount(2);
   const landing = await game.openPhone('/');
   await landing.getByRole('link', { name: 'Crediti e fonti delle domande' }).click();
   await expect(landing).toHaveURL(/\/crediti$/);

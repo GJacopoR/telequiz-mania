@@ -25,6 +25,16 @@ describe('client', () => {
     expect(rows).toEqual([{ item: 'Q90', title: 'Parigi', value: '?' }]);
   });
 
+  it('reads Italian Wikipedia unless told otherwise, and caches each language apart', async () => {
+    const fetchUrl = vi.fn(async (url: RequestInfo | URL) => reply(200, JSON.stringify({ url: String(url) })));
+    const wikidata = new Wikidata(dir, fetchUrl, async () => {});
+    const params = { action: 'query', titles: 'Roma' };
+    expect(await wikidata.wikipedia(params)).toMatchObject({ url: expect.stringMatching(/^https:\/\/it\.wikipedia\.org\/w\/api\.php\?/) });
+    expect(await wikidata.wikipedia(params, 'en')).toMatchObject({ url: expect.stringMatching(/^https:\/\/en\.wikipedia\.org\/w\/api\.php\?/) });
+    await wikidata.wikipedia(params, 'en');
+    expect(fetchUrl).toHaveBeenCalledTimes(2);
+  });
+
   it('retries a timeout, a cut answer and a busy server, waiting as asked', async () => {
     const waits: number[] = [];
     const answers = [
