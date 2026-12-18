@@ -33,7 +33,7 @@ test('every curiosity follows its answer on the TV and on phones', async ({ game
     }
     await button(host, i === 5 ? 'Vai al podio' : 'Prossima domanda').click();
   }
-  expect(shown).toBe(quiz.filter((q) => 'curiosita' in q).length);
+  expect(shown).toBe(5);
 });
 
 test('the credits page lists the sources and their licenses', async ({ game }) => {

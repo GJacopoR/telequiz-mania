@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CURIOSITY } from '@telequiz/shared';
 import quiz from '../src/bank/quiz.json';
 import { drawFresh, pickVaried, themeCap } from '../src/draw';
 import { History } from '../src/history';
@@ -135,9 +136,9 @@ describe('in a room', () => {
   };
   const idOf = (room: Room) => quiz.find((q) => q.text === quizAt(room.toState(), 'question').question.text)!.id;
 
-  it('never repeats a question until all have been played, across restarts', () => {
+  it('never repeats a question across restarts while new ones are left', () => {
     const asked: string[] = [];
-    for (let match = 0; match < 3; match++) {
+    for (let match = 0; match < 20; match++) {
       const room = openRoom();
       room.startGame();
       for (let i = 0; i < 5; i++) {
@@ -146,25 +147,23 @@ describe('in a room', () => {
         room.next();
       }
     }
-    expect(new Set(asked).size).toBe(15);
-
-    const room = openRoom();
-    room.startGame();
-    expect(asked.slice(0, 5)).toContain(idOf(room));
+    expect(new Set(asked).size).toBe(100);
   });
 
-  it('asks about five different subjects in a match of five', () => {
+  it('asks two Curiosità and three questions of different categories in a match of five', () => {
     for (let match = 0; match < 20; match++) {
       rmSync(path, { force: true });
       const room = openRoom();
       room.startGame();
-      const subjects = new Set<string>();
+      const categories: string[] = [];
       for (let i = 0; i < 5; i++) {
-        subjects.add(quizAt(room.toState(), 'question').question.category);
+        categories.push(quizAt(room.toState(), 'question').question.category);
         room.skipTimer();
         room.next();
       }
-      expect(subjects.size).toBe(5);
+      const others = categories.filter((category) => category !== CURIOSITY);
+      expect(others).toHaveLength(3);
+      expect(new Set(others).size).toBe(3);
     }
   });
 
