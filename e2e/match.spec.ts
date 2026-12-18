@@ -3,7 +3,7 @@ import { answer, answers, button, expect, readCode, startMatch, test } from './f
 test('a full match, from the lobby to a second game', async ({ game }) => {
   const host = await game.openHost();
   await expect(button(host, 'Inizia partita')).toBeDisabled();
-  await expect(button(host, /La Scossa/)).toBeDisabled();
+  await expect(button(host, /Lettera dopo lettera/)).toBeDisabled();
 
   const anna = await game.join(host, 'Anna');
   const bruno = await game.join(host, 'Bruno');

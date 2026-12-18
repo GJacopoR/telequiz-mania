@@ -105,7 +105,7 @@ describe('lobby', () => {
   });
 
   it('refuses games that are not available and odd match lengths', () => {
-    expect(room.selectGame('scossa')).toBe(false);
+    expect(room.selectGame('lettere')).toBe(false);
     expect(room.setMatchLength(7)).toBe(false);
   });
 

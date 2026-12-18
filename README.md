@@ -115,3 +115,9 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 ## Installing as an app
 
 Browsers only allow service workers on HTTPS or `localhost`. Over LAN HTTP, "Add to Home Screen" opens full screen on iPhone and iPad, while Android usually creates a plain browser shortcut.
+
+## Licenses
+
+- **Code:** MIT, see `LICENSE`.
+- **Game content** (`server/content`, and the banks built from it in `server/src/bank`): CC BY-SA 4.0, see `server/content/LICENSE`.
+- **Fonts, libraries and other credits:** see `CREDITS.md`.
