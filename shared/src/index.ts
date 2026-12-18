@@ -67,6 +67,9 @@ export interface LineupEntry {
 }
 
 export const LINEUP_MIN = 2;
+
+// The category that makes up half of every quiz match.
+export const CURIOSITY = 'Curiosità';
 export const LINEUP_MAX = 5;
 
 export interface Question {

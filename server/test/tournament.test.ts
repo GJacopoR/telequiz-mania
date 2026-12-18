@@ -196,7 +196,7 @@ describe('in a room', () => {
     }
     room.answer('Anna', 4, correctChoice(state()));
     expect(tournament().played).toBe(0);
-    vi.advanceTimersByTime(6_000);
+    vi.advanceTimersByTime(8_000);
     expect(state().game!.step).toBe('finished');
     expect(tournament().played).toBe(1);
     vi.advanceTimersByTime(60_000);

@@ -4,7 +4,7 @@ import quiz from '../server/src/bank/quiz.json' with { type: 'json' };
 import { answer, button, expect, startMatch, test } from './fixtures';
 import { expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
 
-test('a curiosity follows the answer on the TV and on phones, once in a match of five', async ({ game }) => {
+test('every curiosity follows its answer on the TV and on phones', async ({ game }) => {
   test.setTimeout(90_000);
   // Every question has been played except those with a curiosity, so they come first.
   const played = quiz.filter((q) => !('curiosita' in q)).map((q) => q.id);
@@ -33,7 +33,7 @@ test('a curiosity follows the answer on the TV and on phones, once in a match of
     }
     await button(host, i === 5 ? 'Vai al podio' : 'Prossima domanda').click();
   }
-  expect(shown).toBe(1);
+  expect(shown).toBe(quiz.filter((q) => 'curiosita' in q).length);
 });
 
 test('the credits page lists the sources and their licenses', async ({ game }) => {

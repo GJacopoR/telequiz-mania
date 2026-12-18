@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { QuizState } from '@telequiz/shared';
+import { CURIOSITY, type QuizState } from '@telequiz/shared';
+import { interleave } from '../src/draw';
 import { Room } from '../src/room';
 import { quizAt } from './helpers';
 
-// Seven questions: the first three with a curiosity.
+// Ten Curiosità questions and ten others, two of which also have a curiosity.
 vi.mock('../src/bank/quiz.json', () => ({
-  default: Array.from({ length: 7 }, (_, i) => ({
-    id: `q${i}`, category: `C${i}`, difficulty: 1, text: `Domanda ${i}?`, options: ['Giusta', 'B', 'C', 'D'], correctIndex: 0, subject: `S${i}`,
-    ...(i < 3 && { curiosita: `Curiosità ${i}.` }),
+  default: Array.from({ length: 20 }, (_, i) => ({
+    id: `q${i}`, category: i < 10 ? 'Curiosità' : `C${i}`, difficulty: 1 + (i % 2), text: `Domanda ${i}?`,
+    options: ['Giusta', 'B', 'C', 'D'], correctIndex: 0, subject: `S${i}`,
+    ...((i < 10 || i === 10 || i === 11) && { curiosita: `Curiosità ${i}.` }),
   })),
 }));
 
@@ -23,41 +25,70 @@ afterEach(() => vi.useRealTimers());
 
 const state = () => room.toState().game as QuizState;
 
+// Plays a match by skipping every timer, and tells what each reveal showed.
 function play(length: number) {
   room.setMatchLength(length);
   room.startGame();
-  const shown: (string | null)[] = [];
+  const reveals: { category: string; curiosita: string | null }[] = [];
   for (let i = 0; i < length; i++) {
-    expect(JSON.stringify(room.toState())).not.toContain('Curiosità');
+    expect(JSON.stringify(room.toState())).not.toContain('Curiosità ');
     room.skipTimer();
-    shown.push(quizAt(room.toState(), 'reveal').curiosita);
+    const { question, curiosita } = quizAt(room.toState(), 'reveal');
+    reveals.push({ category: question.category, curiosita });
     room.next();
   }
-  return shown;
+  room.backToLobby();
+  return reveals;
 }
 
-describe('curiosity', () => {
-  it('is told only at the reveal, never while the question is open', () => {
-    expect(play(5).filter(Boolean)).toHaveLength(1);
+describe('match mix', () => {
+  it.each([[5, 2], [10, 5], [15, 7]])('makes %i questions with %i Curiosità, never three in a row', (length, expected) => {
+    for (let match = 0; match < 10; match++) {
+      const categories = play(length).map((r) => (r.category === CURIOSITY ? 'C' : 'o')).join('');
+      expect(categories.split('C').length - 1).toBe(expected);
+      expect(categories).not.toContain('CCC');
+    }
   });
 
-  it('comes at most once every five questions', () => {
-    vi.doMock('../src/bank/quiz.json');
-    const shown = play(5);
-    expect(shown.filter(Boolean)).toEqual([expect.stringMatching(/^Curiosità \d\.$/)]);
+  it('shows every curiosity, in Curiosità and in other categories, only at the reveal', () => {
+    const reveals = play(15);
+    for (const { category, curiosita } of reveals) if (category === CURIOSITY) expect(curiosita).toMatch(/^Curiosità \d+\.$/);
+    expect(reveals.filter((r) => r.curiosita).length).toBeGreaterThanOrEqual(7);
   });
+});
 
-  it('keeps the solution up 5 seconds longer', () => {
-    room.setMatchLength(5);
+describe('reveal', () => {
+  it('lasts 8 seconds in total with a curiosity, 6 without', () => {
+    room.setMatchLength(15);
     room.startGame();
-    for (let i = 0; i < 5; i++) {
+    const lengths = new Set<number>();
+    for (let i = 0; i < 15; i++) {
       room.skipTimer();
-      const hasCuriosity = state().step === 'reveal' && quizAt(room.toState(), 'reveal').curiosita !== null;
-      vi.advanceTimersByTime(hasCuriosity ? 10_999 : 5_999);
+      const ms = quizAt(room.toState(), 'reveal').curiosita ? 8_000 : 6_000;
+      lengths.add(ms);
+      vi.advanceTimersByTime(ms - 1);
       expect(state().step).toBe('reveal');
       vi.advanceTimersByTime(1);
       expect(state().step).not.toBe('reveal');
       room.next();
     }
+    expect([...lengths].sort()).toEqual([6_000, 8_000]);
+  });
+});
+
+describe('interleave', () => {
+  const count = (list: string[]) => list.join('').split('a').length - 1;
+
+  it('keeps every item and never puts more than two of the first list in a row', () => {
+    for (let i = 0; i < 200; i++) {
+      const mixed = interleave(['a', 'a', 'a', 'a', 'a'], ['b', 'b', 'b'], 2);
+      expect(count(mixed)).toBe(5);
+      expect(mixed.join('')).not.toContain('aaa');
+    }
+  });
+
+  it('puts the rest at the end when the second list runs out', () => {
+    expect(interleave(['a', 'a', 'a', 'a'], [], 2)).toEqual(['a', 'a', 'a', 'a']);
+    expect(interleave([], ['b', 'b'], 2)).toEqual(['b', 'b']);
   });
 });

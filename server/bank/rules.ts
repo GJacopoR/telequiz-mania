@@ -1,4 +1,4 @@
-import { LINK_TYPES, MATCH_LENGTHS } from '@telequiz/shared';
+import { CURIOSITY, LINK_TYPES, MATCH_LENGTHS } from '@telequiz/shared';
 import { normalizeGuess } from '../src/normalize';
 
 export interface ContentFile {
@@ -18,7 +18,13 @@ export const SHARE_ALIKE = 'cc-by-sa/';
 // Longer texts do not fit on a small phone.
 export const MAX_QUESTION = 100;
 export const MAX_OPTION = 30;
-export const MAX_CURIOSITY = 120;
+export const MAX_CURIOSITY = 110;
+
+// At most one Curiosità question in five can be hard.
+const MAX_HARD_CURIOSITIES = 0.2;
+
+// Words a family game does without: graphic death, violence, illness. A safety net: choosing the facts is what counts.
+const UNSUITABLE = /cadaver|sangu|uccis|ammazz|suicid|tortur|decapit|impicc|smembr|amput|autopsi|tumor|cancro|malatti|epidemi|infezion|stupr|mummi/i;
 
 const SOURCE_HOSTS = ['it.wikipedia.org', 'en.wikipedia.org', 'www.wikidata.org', 'opentdb.com', 'github.com'];
 
@@ -186,6 +192,19 @@ export function checkFact(item: Item, facts: Facts): string[] {
   return errors;
 }
 
+// Every Curiosità question tells its curiosity, is fit for a family, and few are hard.
+function checkCuriosities(entries: { file: string; item: Item }[]): string[] {
+  const errors = entries.flatMap(({ file, item }) => [
+    ...(item.curiosita ? [] : [`${file}, ${item.id}: ogni domanda di ${CURIOSITY} vuole la sua curiosità`]),
+    ...(UNSUITABLE.test(`${item.text} ${item.options.join(' ')}`) ? [`${file}, ${item.id}: la domanda non è adatta a un gioco di famiglia`] : []),
+  ]);
+  const hard = entries.filter(({ item }) => item.difficulty === 3).length;
+  if (hard > MAX_HARD_CURIOSITIES * entries.length) {
+    errors.push(`${CURIOSITY}: ${hard} domande difficili su ${entries.length}, al massimo il ${MAX_HARD_CURIOSITIES * 100}%`);
+  }
+  return errors;
+}
+
 export function buildQuiz(files: ContentFile[], excluded: string[] = [], facts: Facts = {}) {
   const errors: string[] = [];
   const entries = files.flatMap(({ name, data }) => {
@@ -204,6 +223,11 @@ export function buildQuiz(files: ContentFile[], excluded: string[] = [], facts: 
     for (const { file, item } of entries) {
       const question = item as Item;
       if (question.fact) errors.push(...checkFact(question, facts).map((error) => `${file}, ${question.id}: ${error}`));
+    }
+    errors.push(...checkCuriosities(entries.filter((e) => e.category === CURIOSITY).map((e) => ({ file: e.file, item: e.item as Item }))));
+    for (const { file, item } of entries) {
+      const { id, curiosita } = item as Item;
+      if (curiosita && UNSUITABLE.test(curiosita.text)) errors.push(`${file}, ${id}: la curiosità non è adatta a un gioco di famiglia`);
     }
   }
 

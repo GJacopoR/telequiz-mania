@@ -51,9 +51,9 @@ describe('reveal', () => {
 });
 
 describe('curiosity', () => {
-  it('replaces the remark with the curiosity, read after the answer', () => {
+  it('says only the answer and the curiosity, to fit the reveal', () => {
     const quiz = { ...revealWith(1, 3), curiosita: 'Fu scelta come compromesso tra Sydney e Melbourne.' } as QuizState;
-    expect(presenterLine(quiz)).toBe('La risposta giusta è: Canberra. Fu scelta come compromesso tra Sydney e Melbourne.');
+    expect(presenterLine(quiz)).toBe('Canberra! Fu scelta come compromesso tra Sydney e Melbourne.');
   });
 });
 

@@ -112,7 +112,8 @@ describe('bank rules', () => {
   });
 
   it('read adapted questions from their own folder, with the same rules', () => {
-    const files = [...arte(many(15)), { name: 'cc-by-sa/curiosita.json', data: { category: 'Curiosità', questions: [{ ...question, id: 'cur-1', text: 'Altra?' }] } }];
+    const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
+    const files = [...arte(many(15)), { name: 'cc-by-sa/curiosita.json', data: { category: 'Curiosità', questions: [{ ...question, id: 'cur-1', text: 'Altra?', curiosita }] } }];
     expect(buildQuiz(files)).toMatchObject({ errors: [] });
     expect(buildQuiz([...arte(many(15)), { ...files[1], name: 'cc-by-sa/arte.json' }]).errors.join()).toMatch(/cc-by-sa\/curiosita\.json/);
   });
@@ -140,6 +141,37 @@ describe('bank rules', () => {
     expect(buildCatena([{ name: 'base.json', data: [chain, twin] }]).errors).toEqual([
       expect.stringContaining('parola nascosta'), expect.stringContaining('coppia di parole'),
     ]);
+  });
+
+  describe('Curiosità', () => {
+    const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
+    const curious = (count: number, change: (i: number) => object = () => ({})) =>
+      Array.from({ length: count }, (_, i) => ({ ...question, id: `cur-${i}`, text: `Curiosa ${i}?`, curiosita, ...change(i) }));
+    const build = (questions: object[]) => buildQuiz([...arte(many(15)), { name: 'curiosita.json', data: { category: 'Curiosità', questions } }]).errors;
+
+    it('allow a curiosity of up to 110 characters', () => {
+      const sized = (length: number) => ({ text: `${'a'.repeat(length - 1)}.`, source: curiosita.source });
+      expect(checkQuestion({ ...question, curiosita: sized(110) })).toEqual([]);
+      expect(checkQuestion({ ...question, curiosita: sized(111) })[0]).toMatch(/110 caratteri/);
+    });
+
+    it('accept questions with a curiosity, a fifth of them hard', () => {
+      expect(build(curious(10, (i) => ({ difficulty: i < 2 ? 3 : 1 })))).toEqual([]);
+    });
+
+    it('want a curiosity for every question', () => {
+      expect(build(curious(2, (i) => (i === 0 ? { curiosita: undefined } : {})))).toEqual([expect.stringContaining('cur-0: ogni domanda di Curiosità')]);
+    });
+
+    it('allow at most a fifth of hard questions', () => {
+      expect(build(curious(10, (i) => ({ difficulty: i < 3 ? 3 : 1 })))).toEqual([expect.stringContaining('3 domande difficili su 10')]);
+    });
+
+    it('keep out graphic death, violence and illness, in any category', () => {
+      expect(build(curious(2, (i) => (i === 0 ? { options: ['Un cadavere', 'B', 'C', 'D'] } : {})))).toEqual([expect.stringContaining('cur-0: la domanda non è adatta')]);
+      const note = { text: 'Morì di una malattia rara.', source: curiosita.source };
+      expect(buildQuiz(arte(many(15, (i) => (i === 0 ? { curiosita: note } : {})))).errors).toEqual([expect.stringContaining('arte-0: la curiosità non è adatta')]);
+    });
   });
 
   describe('Wikidata facts', () => {

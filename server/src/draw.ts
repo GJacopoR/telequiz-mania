@@ -31,6 +31,21 @@ interface Graded {
   subject?: string;
 }
 
+// Mixes two lists at random, with never more than `maxInRow` items of the first one in a row, as long as the second one allows it.
+export function interleave<T>(first: T[], second: T[], maxInRow: number): T[] {
+  const [a, b] = [shuffle(first), shuffle(second)];
+  const mixed: T[] = [];
+  let inRow = 0;
+  while (a.length + b.length > 0) {
+    const mustTakeA = b.length === 0 || a.length > maxInRow * b.length;
+    const canTakeA = a.length > 0 && (inRow < maxInRow || b.length === 0);
+    const takeA = canTakeA && (mustTakeA || randomInt(a.length + b.length) < a.length);
+    mixed.push(takeA ? a.shift()! : b.shift()!);
+    inRow = takeA ? inRow + 1 : 0;
+  }
+  return mixed;
+}
+
 // Out of five questions: two easy, two medium, one hard.
 const DIFFICULTY_WEIGHTS: Record<number, number> = { 1: 2, 2: 2, 3: 1 };
 

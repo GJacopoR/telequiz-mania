@@ -1,15 +1,15 @@
-import type { OwnMove, Question, QuizState } from '@telequiz/shared';
+import { CURIOSITY, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/quiz.json';
-import { drawFresh, pickVaried, shuffle } from './draw';
+import { drawFresh, interleave, pickVaried, shuffle } from './draw';
 import type { Blacklist } from './blacklist';
 import type { History } from './history';
 
 const QUESTION_MS = 20_000;
 const REVEAL_MS = 6_000;
-// The time to read a curiosity, shown at most once every few questions so that the match keeps its pace.
-const CURIOSITY_MS = 5_000;
-const QUESTIONS_PER_CURIOSITY = 5;
+// Long enough for Gigi to read a curiosity after the answer.
+const CURIOSITY_REVEAL_MS = 8_000;
+const MAX_CURIOSITIES_IN_A_ROW = 2;
 
 interface BankQuestion extends Question {
   id: string;
@@ -28,7 +28,6 @@ function shuffleOptions(question: BankQuestion): BankQuestion {
 export class Quiz extends BaseGame<{ choice: number; points: number }> {
   private index = -1;
   private readonly questions: BankQuestion[];
-  private readonly withCuriosity: Set<number>;
 
   constructor(
     count: number,
@@ -38,20 +37,23 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
     onTimer: () => void,
   ) {
     super(getPlayers, onTimer);
-    this.questions = drawFresh(
-      (bank as BankQuestion[]).filter(({ id }) => !blacklist.has('quiz', id)),
-      count,
-      history.of('quiz'),
+    const available = (bank as BankQuestion[]).filter(({ id }) => !blacklist.has('quiz', id));
+    const played = history.of('quiz');
+    // Half of the match is Curiosità, as long as there are enough of them.
+    const curiosities = drawFresh(available.filter((q) => q.category === CURIOSITY), Math.floor(count / 2), played, pickVaried);
+    const others = drawFresh(available.filter((q) => q.category !== CURIOSITY), count - curiosities.length, played, pickVaried);
+    const extra = drawFresh(
+      available.filter((q) => q.category === CURIOSITY && !curiosities.includes(q)),
+      count - curiosities.length - others.length,
+      played,
       pickVaried,
-    ).map(shuffleOptions);
-    const cap = Math.ceil(this.questions.length / QUESTIONS_PER_CURIOSITY);
-    const indexes = this.questions.flatMap((q, i) => (q.curiosita ? [i] : []));
-    this.withCuriosity = new Set(indexes.slice(0, cap));
+    );
+    this.questions = interleave([...curiosities, ...extra], others, MAX_CURIOSITIES_IN_A_ROW).map(shuffleOptions);
     this.startQuestion();
   }
 
   protected get revealMs() {
-    return REVEAL_MS + (this.curiosity() ? CURIOSITY_MS : 0);
+    return this.curiosity() ? CURIOSITY_REVEAL_MS : REVEAL_MS;
   }
 
   toState(): QuizState {
@@ -116,7 +118,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
 
   // Only told once the answer is out, since it could give it away.
   private curiosity() {
-    return this.withCuriosity.has(this.index) ? this.questions[this.index].curiosita! : null;
+    return this.questions[this.index].curiosita ?? null;
   }
 
   private startQuestion() {
