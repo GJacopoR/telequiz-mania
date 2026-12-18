@@ -143,7 +143,7 @@ describe('in a room', () => {
     ['nothing', undefined],
     ['one game', [QUIZ]],
     ['six games', Array(6).fill(QUIZ)],
-    ['a game not available yet', [QUIZ, { gameId: 'scossa', length: 5 }]],
+    ['a game not available yet', [QUIZ, { gameId: 'lettere', length: 5 }]],
     ['an unknown length', [QUIZ, { gameId: 'quiz', length: 6 }]],
     ['an empty entry', [QUIZ, null]],
     ['an inherited property name', [QUIZ, { gameId: 'toString', length: 5 }]],
