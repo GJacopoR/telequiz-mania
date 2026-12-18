@@ -1,4 +1,4 @@
-import { answer, button, expect, startMatch, test } from './fixtures';
+import { answer, button, expect, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
 
 test('automatic mode goes on without clicks until it is switched off', async ({ game }) => {
   const host = await game.openHost();
@@ -8,16 +8,16 @@ test('automatic mode goes on without clicks until it is switched off', async ({ 
   await startMatch(host);
 
   await answer(anna, 'right');
-  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
   await host.reload();
   await expect(button(host, 'Automatico: ON')).toBeVisible();
   await expect(host.getByText('Domanda 2/5')).toBeVisible({ timeout: 11_000 });
 
   await button(host, 'Automatico: ON').click();
   await answer(anna, 'right');
-  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
   await host.waitForTimeout(10_000);
-  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
   await button(host, 'Prossima domanda').click();
   await expect(host.getByText('Domanda 3/5')).toBeVisible();
 });

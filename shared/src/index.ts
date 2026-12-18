@@ -136,6 +136,8 @@ export interface RevealStep extends QuizBase {
   correctIndex: number;
   picks: number[];
   results: RoundResult[];
+  // A fact about the answer, in some reveals only.
+  curiosita: string | null;
 }
 
 export interface StandingsStep extends QuizBase {

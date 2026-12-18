@@ -3,6 +3,12 @@ import type { QuizState } from '@telequiz/shared';
 import { Room } from '../src/room';
 import { correctChoice, quizAt, wrongChoice } from './helpers';
 
+// These tests count on the usual reveal, which a curiosity makes longer.
+vi.mock('../src/bank/quiz.json', async (load) => {
+  const { default: bank } = await load<{ default: { curiosita?: string }[] }>();
+  return { default: bank.map(({ curiosita: _, ...question }) => question) };
+});
+
 let room: Room;
 
 beforeEach(() => {

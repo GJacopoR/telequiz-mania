@@ -7,7 +7,7 @@
       "options": ["Panna", "Guanciale", "Pecorino romano", "Tuorli d’uovo"],
       "correctIndex": 0,
       "difficulty": 1,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Carbonara",
       "reviewed": true
     },
     {
@@ -16,7 +16,7 @@
       "options": ["Calabria", "Puglia", "Sicilia", "Campania"],
       "correctIndex": 0,
       "difficulty": 2,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Nduja",
       "reviewed": true
     }
   ]

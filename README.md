@@ -52,7 +52,7 @@ Check by hand before game night:
 
 - `shared`: types, Socket.IO event contract, game list
 - `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
-- `client`: React pages `/`, `/host`, `/play`
+- `client`: React pages `/`, `/host`, `/play`, `/crediti`
 
 ## Questions and chains
 

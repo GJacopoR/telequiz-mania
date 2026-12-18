@@ -7,7 +7,7 @@
       "options": ["Måneskin", "Il Volo", "Negramaro", "Pinguini Tattici Nucleari"],
       "correctIndex": 0,
       "difficulty": 2,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Eurovision_Song_Contest_2021",
       "reviewed": true
     },
     {
@@ -16,7 +16,7 @@
       "options": ["Giuseppe Verdi", "Giacomo Puccini", "Gioachino Rossini", "Vincenzo Bellini"],
       "correctIndex": 0,
       "difficulty": 2,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/La_traviata",
       "reviewed": true
     }
   ]

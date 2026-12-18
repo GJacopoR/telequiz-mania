@@ -1,4 +1,4 @@
-import { answer, answers, button, expect, readCode, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, readCode, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
 
 test('a full match, from the lobby to a second game', async ({ game }) => {
   const host = await game.openHost();
@@ -24,7 +24,7 @@ test('a full match, from the lobby to a second game', async ({ game }) => {
     await expect(host.getByText('1 risposta esatta')).toBeVisible();
 
     if (i === 1) {
-      await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+      await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
       await expect(host.getByRole('listitem').first()).toContainText('Anna');
     }
     await button(host, i === 5 ? 'Vai al podio' : 'Prossima domanda').click();

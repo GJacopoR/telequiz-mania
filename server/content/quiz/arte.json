@@ -7,7 +7,7 @@
       "options": ["Michelangelo Buonarroti", "Raffaello Sanzio", "Leonardo da Vinci", "Sandro Botticelli"],
       "correctIndex": 0,
       "difficulty": 1,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Volta_della_Cappella_Sistina",
       "reviewed": true
     }
   ]

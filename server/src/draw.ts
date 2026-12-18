@@ -27,25 +27,25 @@ interface Graded {
   category: string;
   difficulty: number;
   // Only for generated questions.
-  template?: string;
+  theme?: string;
   subject?: string;
 }
 
 // Out of five questions: two easy, two medium, one hard.
 const DIFFICULTY_WEIGHTS: Record<number, number> = { 1: 2, 2: 2, 3: 1 };
 
-// How many questions of the same template a match can have.
-export const templateCap = (count: number) => (count <= 5 ? 1 : 2);
+// How many questions of the same theme a match can have.
+export const themeCap = (count: number) => (count <= 5 ? 1 : 2);
 
 // Takes each time the category used least so far, then the difficulty furthest below its share.
-// A template stays within its cap, and a subject comes once, as long as other questions are left.
+// A theme stays within its cap, and a subject comes once, as long as other questions are left.
 export function pickVaried<T extends Graded>(candidates: T[], count: number): T[] {
   let left = [...candidates];
   const picked: T[] = [];
-  const cap = templateCap(count);
+  const cap = themeCap(count);
   while (picked.length < count && left.length > 0) {
-    const isAllowed = ({ template, subject }: T) =>
-      (template === undefined || picked.filter((p) => p.template === template).length < cap) &&
+    const isAllowed = ({ theme, subject }: T) =>
+      (theme === undefined || picked.filter((p) => p.theme === theme).length < cap) &&
       (subject === undefined || !picked.some((p) => p.subject === subject));
     const allowed = left.filter(isAllowed);
     if (allowed.length > 0 && allowed.length < left.length) left = [...allowed, ...left.filter((q) => !isAllowed(q))];

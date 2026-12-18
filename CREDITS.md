@@ -2,7 +2,12 @@
 
 ## Content
 
-The questions and the chains of La Catena di Parole are written for this game, and are licensed under CC BY-SA 4.0: see `server/content/LICENSE`.
+The questions and the chains of La Catena di Parole are written for this game, and are licensed under CC BY-SA 4.0: see `server/content/LICENSE`. They draw on these sources:
+
+- **Wikidata** (https://www.wikidata.org), CC0: facts that `npm run bank:build` uses to check answers, such as capitals, authors and directors.
+- **Italian Wikipedia** (https://it.wikipedia.org), CC BY-SA 4.0: the source of every question. Questions in `server/content/quiz/cc-by-sa` are adapted from Wikipedia texts, including the "Lo sapevi che" section, and are distributed under CC BY-SA 4.0; see the `LICENSE.md` in that folder. Every question links to its source in `source`.
+
+The same list, in Italian, is in the app at `/crediti`.
 
 ## Fonts
 

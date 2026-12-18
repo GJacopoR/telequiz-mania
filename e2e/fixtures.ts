@@ -105,6 +105,9 @@ export async function readCode(host: Page) {
   return label!.replace('Codice stanza', '').replaceAll(' ', '');
 }
 
+// A reveal lasts 6 seconds, 11 with a curiosity.
+export const REVEAL_TIMEOUT = 13_000;
+
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 export const answers = (phone: Page): Locator => phone.locator('button[aria-pressed]');
 

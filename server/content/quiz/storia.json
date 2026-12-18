@@ -1,23 +1,7 @@
 {
   "category": "Storia",
   "questions": [
-    {
-      "id": "storia-001",
-      "text": "In che anno gli italiani hanno scelto la Repubblica con un referendum?",
-      "options": ["1946", "1861", "1918", "1968"],
-      "correctIndex": 0,
-      "difficulty": 2,
-      "source": "manuale",
-      "reviewed": true
-    },
-    {
-      "id": "storia-002",
-      "text": "Quale imperatore romano inaugurò il Colosseo?",
-      "options": ["Tito", "Nerone", "Augusto", "Marco Aurelio"],
-      "correctIndex": 0,
-      "difficulty": 3,
-      "source": "manuale",
-      "reviewed": true
-    }
+    {"id": "storia-001", "text": "In che anno gli italiani hanno scelto la Repubblica con un referendum?", "options": ["1946", "1861", "1918", "1968"], "correctIndex": 0, "difficulty": 2, "source": "https://it.wikipedia.org/wiki/Referendum_istituzionale_del_1946", "reviewed": true},
+    {"id": "storia-002", "text": "Quale imperatore romano inaugurò il Colosseo?", "options": ["Tito", "Nerone", "Augusto", "Marco Aurelio"], "correctIndex": 0, "difficulty": 3, "source": "https://it.wikipedia.org/wiki/Colosseo", "reviewed": true, "curiosita": {"text": "All’inaugurazione, nell’80 d.C., i giochi durarono cento giorni.", "source": "https://it.wikipedia.org/wiki/Colosseo"}}
   ]
 }

@@ -9,9 +9,18 @@ export interface ContentFile {
 type Item = Record<string, any>;
 
 const COMMON_FIELDS = ['id', 'source', 'reviewed'];
-const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'difficulty', 'asOf'];
-const GENERATED = 'wikidata/';
+const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'difficulty', 'theme', 'fact', 'curiosita'];
 const CHAIN_FIELDS = [...COMMON_FIELDS, 'words', 'links', 'accept'];
+
+// Questions adapted from texts under this license live apart, with its notice.
+export const SHARE_ALIKE = 'cc-by-sa/';
+
+// Longer texts do not fit on a small phone.
+export const MAX_QUESTION = 100;
+export const MAX_OPTION = 30;
+export const MAX_CURIOSITY = 120;
+
+const SOURCE_HOSTS = ['it.wikipedia.org', 'en.wikipedia.org', 'www.wikidata.org', 'opentdb.com', 'github.com'];
 
 // Enough for the longest match, or for two of them where a repeat would spoil the game.
 const MIN_QUESTIONS = Math.max(...MATCH_LENGTHS.quiz);
@@ -31,9 +40,23 @@ const areTexts = (value: unknown, length: number): value is string[] =>
   Array.isArray(value) && value.length === length && value.every(isText);
 const hasRepeats = (texts: string[]) => new Set(texts).size < texts.length;
 
-function isDate(value: unknown) {
-  const isWritten = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
-  return isWritten && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+// Like normalizeGuess, but numbers count: 1946 and 1918 are different answers.
+const simplify = (text: string) => text.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export function isSource(value: unknown) {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && SOURCE_HOSTS.includes(url.hostname) && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+// The Italian Wikipedia article a link points to, if it does.
+export function articleOf(url: string) {
+  const { hostname, pathname } = new URL(url);
+  return hostname === 'it.wikipedia.org' && pathname.startsWith('/wiki/') ? decodeURIComponent(pathname.slice(6)).replaceAll('_', ' ') : null;
 }
 
 function checkCommon(item: Item, fields: string[]): string[] {
@@ -41,21 +64,31 @@ function checkCommon(item: Item, fields: string[]): string[] {
     .filter((key) => !fields.includes(key))
     .map((key) => `campo sconosciuto "${key}"`);
   if (!isText(item.id) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id)) errors.push('id mancante o con caratteri non ammessi');
-  if (!/^(manuale|wikidata:\S+)$/.test(item.source)) errors.push('source deve essere "manuale" o "wikidata:…"');
   if (typeof item.reviewed !== 'boolean') errors.push('reviewed deve essere true o false');
   return errors;
 }
 
 export function checkQuestion(item: Item): string[] {
-  const { text, options, correctIndex, difficulty, source, asOf } = item;
+  const { text, options, correctIndex, difficulty, source, theme, fact, curiosita } = item;
   const errors = checkCommon(item, QUESTION_FIELDS);
+  if (!isSource(source)) errors.push(`source deve essere un link https a ${SOURCE_HOSTS.join(', ')}`);
   if (!isText(text) || !text.endsWith('?')) errors.push('la domanda deve finire con "?", senza spazi ai lati');
+  else if (text.length > MAX_QUESTION) errors.push(`la domanda supera ${MAX_QUESTION} caratteri`);
   if (!areTexts(options, 4)) errors.push('servono quattro risposte non vuote, senza spazi ai lati');
-  else if (hasRepeats(options.map((o) => o.toLowerCase()))) errors.push('risposte ripetute');
+  else if (hasRepeats(options.map(simplify))) errors.push('risposte ripetute');
+  else if (options.some((o) => o.length > MAX_OPTION)) errors.push(`una risposta supera ${MAX_OPTION} caratteri`);
   if (![0, 1, 2, 3].includes(correctIndex)) errors.push('correctIndex deve essere da 0 a 3');
   if (![1, 2, 3].includes(difficulty)) errors.push('difficulty deve essere 1, 2 o 3');
-  if (asOf === undefined ? String(source).startsWith('wikidata:') : !isDate(asOf)) {
-    errors.push('asOf deve essere una data AAAA-MM-GG, obbligatoria per Wikidata');
+  if (theme !== undefined && (!isText(theme) || theme !== slug(theme))) errors.push('theme deve essere in minuscolo, senza spazi');
+  if (fact !== undefined && (!/^P\d+$/.test(fact) || !isSource(source) || !articleOf(source))) {
+    errors.push('fact deve essere una proprietà Wikidata (P36…) e source una voce di Wikipedia in italiano');
+  }
+  if (curiosita !== undefined) {
+    const { text: note, source: noteSource, ...others } = isObject(curiosita) ? curiosita : ({} as Item);
+    if (!isText(note) || !/[.!]$/.test(note) || note.length > MAX_CURIOSITY) {
+      errors.push(`la curiosità deve finire con un punto e stare in ${MAX_CURIOSITY} caratteri`);
+    }
+    if (!isSource(noteSource) || Object.keys(others).length > 0) errors.push('la curiosità vuole solo "text" e "source", un link https');
   }
   return errors;
 }
@@ -66,6 +99,7 @@ const stem = (word: string) => normalizeGuess(word).slice(0, Math.min(3, word.le
 export function checkChain(item: Item): string[] {
   const { words, links, accept } = item;
   const errors = checkCommon(item, CHAIN_FIELDS);
+  if (item.source !== 'manuale' && !isSource(item.source)) errors.push('source deve essere "manuale" o un link https');
   if (!areTexts(words, 3)) return [...errors, 'servono tre parole non vuote, senza spazi ai lati'];
   const [before, hidden, after] = words;
   const taken = words.map(normalizeGuess);
@@ -127,32 +161,64 @@ function publish<T>(items: unknown[], errors: string[], excluded: string[], min:
   return { items: reviewed.map(toRuntime), errors: [] };
 }
 
-export function buildQuiz(files: ContentFile[], excluded: string[] = []) {
+// What Wikidata says about the subject of a question, saved by `npm run bank:fetch`.
+export interface Fact {
+  subject: string;
+  // Names and other names of every value, the current ones first.
+  current: string[][];
+  outdated: string[][];
+}
+export type Facts = Record<string, Fact>;
+
+export const factKey = (source: string, property: string) => `${articleOf(source)}|${property}`;
+
+// The right answer must be the only current value, and no wrong one can be a current value. A past one can: Rio de Janeiro was the capital of Brazil.
+export function checkFact(item: Item, facts: Facts): string[] {
+  const fact = facts[factKey(item.source, item.fact)];
+  if (!fact) return [`manca il fatto ${item.fact} di "${articleOf(item.source)}": esegui npm run bank:fetch`];
+  if (fact.current.length !== 1) return [`Wikidata dà ${fact.current.length} valori attuali per ${item.fact}, la risposta non è certa`];
+  const names = (values: string[][]) => values.flat().map(simplify);
+  const options = (item.options as string[]).map(simplify);
+  const errors: string[] = [];
+  if (!names(fact.current).includes(options[item.correctIndex])) errors.push(`secondo Wikidata la risposta è "${fact.current[0][0]}"`);
+  const alsoTrue = (item.options as string[]).filter((_, i) => i !== item.correctIndex && names(fact.current).includes(options[i]));
+  if (alsoTrue.length > 0) errors.push(`per Wikidata anche "${alsoTrue[0]}" è giusta`);
+  return errors;
+}
+
+export function buildQuiz(files: ContentFile[], excluded: string[] = [], facts: Facts = {}) {
   const errors: string[] = [];
   const entries = files.flatMap(({ name, data }) => {
-    const { category, questions, template, ...others } = isObject(data) ? data : ({} as Item);
+    const { category, questions, ...others } = isObject(data) ? data : ({} as Item);
     if (!isText(category) || !Array.isArray(questions)) {
       errors.push(`${name}: servono "category" e "questions"`);
       return [];
     }
-    const isGenerated = name.startsWith(GENERATED);
-    const expected = isGenerated ? `${GENERATED}${template}.json` : `${slug(category)}.json`;
-    if (isGenerated && (!isText(template) || template !== slug(template))) errors.push(`${name}: serve "template", in minuscolo e senza spazi`);
-    else if (name !== expected) errors.push(`${name}: il file deve chiamarsi ${expected}`);
-    if (!isGenerated && template !== undefined) errors.push(`${name}: "template" vale solo per le domande generate`);
+    const folder = name.startsWith(SHARE_ALIKE) ? SHARE_ALIKE : '';
+    if (name !== `${folder}${slug(category)}.json`) errors.push(`${name}: il file deve chiamarsi ${folder}${slug(category)}.json`);
     if (Object.keys(others).length > 0) errors.push(`${name}: campo sconosciuto "${Object.keys(others)[0]}"`);
-    return questions.map((item: unknown) => {
-      const isWrongSource = isObject(item) && isGenerated !== String(item.source).startsWith('wikidata:');
-      if (isWrongSource) errors.push(`${name}, ${item.id}: le domande generate stanno in ${GENERATED}, le altre fuori`);
-      const subject = isObject(item) && isGenerated ? String(item.source).slice('wikidata:'.length) : undefined;
-      return { file: name, category, template: isGenerated ? template : undefined, subject, item };
-    });
+    return questions.map((item: unknown) => ({ file: name, category, item }));
   });
-  errors.push(...checkItems(entries, checkQuestion, { domanda: (q) => q.text.toLowerCase() }));
+  errors.push(...checkItems(entries, checkQuestion, { domanda: (q) => simplify(q.text) }));
+  if (errors.length === 0) {
+    for (const { file, item } of entries) {
+      const question = item as Item;
+      if (question.fact) errors.push(...checkFact(question, facts).map((error) => `${file}, ${question.id}: ${error}`));
+    }
+  }
 
-  const items = entries.map(({ category, template, subject, item }) => (isObject(item) ? { ...item, category, template, subject } : item));
-  return publish(items, errors, excluded, MIN_QUESTIONS, ({ id, category, difficulty, text, options, correctIndex, template, subject }) => ({
-    id, category, difficulty, text, options, correctIndex, ...(template && { template, subject }),
+  const items = entries.map(({ category, item }) => (isObject(item) ? { ...item, category } : item));
+  return publish(items, errors, excluded, MIN_QUESTIONS, ({ id, category, difficulty, text, options, correctIndex, theme, source, curiosita }) => ({
+    id,
+    category,
+    difficulty,
+    text,
+    options,
+    correctIndex,
+    ...(theme && { theme }),
+    // Two questions about the same article never come in the same match.
+    subject: articleOf(source) ?? source,
+    ...(curiosita && { curiosita: curiosita.text }),
   }));
 }
 

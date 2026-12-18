@@ -47,7 +47,7 @@ if (isDev) {
   // File names in assets contain a content hash, so browsers can keep them forever.
   app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use(express.static(dist));
-  app.get(['/host', '/play'], (_req, res) => res.sendFile(join(dist, 'index.html')));
+  app.get(['/host', '/play', '/crediti'], (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 
 httpServer.on('error', (error: NodeJS.ErrnoException) => {

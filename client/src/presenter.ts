@@ -39,7 +39,8 @@ function joinNames(group: Standing[]) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
 }
 
-function revealLine({ question, correctIndex, picks, results }: RevealStep) {
+function revealLine({ question, correctIndex, picks, results, curiosita }: RevealStep) {
+  if (curiosita) return `La risposta giusta è: ${question.options[correctIndex]}. ${curiosita}`;
   const right = picks[correctIndex];
   const quips = right === 0 ? NONE_RIGHT : right === results.length ? ALL_RIGHT : SOME_RIGHT;
   return `La risposta giusta è: ${question.options[correctIndex]}. ${pick(quips)}`;
