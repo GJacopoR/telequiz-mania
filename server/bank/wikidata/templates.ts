@@ -87,7 +87,10 @@ const landmarks: Template = {
     for (const { item } of legends) isSettlement.add(item);
     count(skipped, 'luogo leggendario o immaginario', legends.length);
 
-    const places = await mostRead(wikidata, all.filter(({ id }) => !isSettlement.has(id)), 420, skipped, 450);
+    // A title that needs brackets on Wikipedia, like "Pantheon (Parigi)", is ambiguous without them.
+    const ambiguous = all.filter(({ article, name }) => article !== name);
+    count(skipped, 'nome ambiguo', ambiguous.length);
+    const places = await mostRead(wikidata, all.filter((s) => !isSettlement.has(s.id) && !ambiguous.includes(s)), 420, skipped, 450);
     const certain = await certainValues(wikidata, places.map((s) => s.id).sort(), 'P17', skipped);
     const states = new Map((await findStates(wikidata)).map((s) => [s.id, s]));
     const perCountry = new Map<string, number>();
