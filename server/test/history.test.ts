@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import quiz from '../src/bank/quiz.json';
-import { drawFresh, pickVaried } from '../src/draw';
+import { drawFresh, pickVaried, templateCap } from '../src/draw';
 import { History } from '../src/history';
 import { Room } from '../src/room';
 import { chainAt, quizAt } from './helpers';
@@ -94,6 +94,30 @@ describe('drawing', () => {
       }
       expect([1, 2, 3].map((d) => picked.filter((q) => q.difficulty === d).length)).toEqual([4, 4, 2]);
     }
+  });
+
+  it('keeps each template within its cap, and each subject once', () => {
+    const generated = Array.from({ length: 60 }, (_, i) => ({
+      id: `${i}`, category: 'Geografia', difficulty: 1 + (i % 3), template: ['capitale', 'luogo', 'continente'][i % 3], subject: `Q${i % 20}`,
+    }));
+    for (const count of [5, 10, 15]) {
+      const picked = pickVaried(generated, count);
+      expect(picked).toHaveLength(count);
+      const cap = templateCap(count);
+      const perTemplate = ['capitale', 'luogo', 'continente'].map((t) => picked.filter((q) => q.template === t).length);
+      const room = count - 3 * cap;
+      if (room <= 0) expect(Math.max(...perTemplate)).toBeLessThanOrEqual(cap);
+      expect(new Set(picked.map((q) => q.subject)).size).toBe(count);
+    }
+    expect([templateCap(5), templateCap(10), templateCap(15)]).toEqual([1, 2, 2]);
+  });
+
+  it('never puts two questions of one template in a match of five, while others are left', () => {
+    const bank = [
+      ...Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, category: 'Geografia', difficulty: 1, template: 'capitale', subject: `Q${i}` })),
+      ...['Arte', 'Cinema', 'Musica', 'Sport'].map((category) => ({ id: category, category, difficulty: 2, template: undefined as string | undefined })),
+    ];
+    for (let i = 0; i < 20; i++) expect(drawFresh(bank, 5, [], pickVaried).filter((q) => q.template).length).toBe(1);
   });
 
   it('still fills a match from a single category', () => {

@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import express from 'express';
+import { Blacklist } from './blacklist';
 import { History } from './history';
 import { getLanAddresses } from './lan';
 import { SavedRoom } from './saved-room';
@@ -20,7 +21,9 @@ const getJoinUrl = (code: string) => {
 };
 const savedRoom = new SavedRoom(join(dataDir, 'tournament.json'));
 const history = new History(join(dataDir, 'history.json'));
-const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history);
+// Kept with the content, so that a report can be committed and shared.
+const blacklist = new Blacklist(process.env.BLACKLIST ?? join(import.meta.dirname, '../content/blacklist.json'));
+const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history, blacklist);
 
 if (isDev) {
   // Removes a service worker left on this origin by a previous production run.

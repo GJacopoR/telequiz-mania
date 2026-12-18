@@ -2,7 +2,7 @@ import type { Player, QuestionStep, QuizState, RevealStep } from '@telequiz/shar
 import { Button } from '../components/Button';
 import { Gigi } from '../components/Gigi';
 import { OPTIONS, OptionBadge } from '../components/options';
-import { ACTION, Countdown, Stage } from '../components/Stage';
+import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
 import { TeamChips } from '../components/TeamChips';
 import { TimerBar } from '../components/Timer';
@@ -58,13 +58,19 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
       actions={
         // Skip and next sit at opposite ends so a double click cannot skip the next question.
         reveal ? (
-          <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
-            {index === total - 1 ? 'Vai al podio' : 'Prossima domanda'}
-          </Button>
+          <>
+            <FlagButton index={index} />
+            <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
+              {index === total - 1 ? 'Vai al podio' : 'Prossima domanda'}
+            </Button>
+          </>
         ) : (
-          <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
-            Salta il tempo
-          </Button>
+          <>
+            <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
+              Salta il tempo
+            </Button>
+            <FlagButton index={index} />
+          </>
         )
       }
     >

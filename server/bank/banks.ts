@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildCatena, buildQuiz, type Bank, type ContentFile } from './rules';
 
@@ -7,7 +7,9 @@ const OUTPUT_DIR = join(import.meta.dirname, '../src/bank');
 
 function readContent(game: string): { files: ContentFile[]; errors: string[] } {
   const errors: string[] = [];
-  const names = readdirSync(join(CONTENT_DIR, game)).filter((name) => name.endsWith('.json')).sort();
+  const names = readdirSync(join(CONTENT_DIR, game), { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.json'))
+    .sort();
   const files = names.flatMap((name) => {
     try {
       return [{ name, data: JSON.parse(readFileSync(join(CONTENT_DIR, game, name), 'utf8')) }];
@@ -19,10 +21,15 @@ function readContent(game: string): { files: ContentFile[]; errors: string[] } {
   return { files, errors };
 }
 
-function build(game: string, buildBank: (files: ContentFile[]) => Bank<unknown>) {
+function build(game: 'quiz' | 'catena', buildBank: (files: ContentFile[], excluded: string[]) => Bank<unknown>) {
   const { files, errors } = readContent(game);
-  const bank = errors.length > 0 ? { items: [], errors } : buildBank(files);
+  const bank = errors.length > 0 ? { items: [], errors } : buildBank(files, readBlacklist()[game]);
   return { game, path: join(OUTPUT_DIR, `${game}.json`), ...bank };
 }
+
+const readBlacklist = (): Record<'quiz' | 'catena', string[]> => {
+  const path = join(CONTENT_DIR, 'blacklist.json');
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { quiz: [], catena: [] };
+};
 
 export const buildBanks = () => [build('quiz', buildQuiz), build('catena', buildCatena)];

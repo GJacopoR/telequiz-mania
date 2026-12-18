@@ -2,6 +2,7 @@ import { MAX_WRONG_GUESSES, TEAMS, wrongGuessPenalty, type CatenaOwn, type Caten
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/catena.json';
 import { drawFresh } from './draw';
+import type { Blacklist } from './blacklist';
 import type { History } from './history';
 import { normalizeGuess } from './normalize';
 
@@ -34,11 +35,16 @@ export class Catena extends BaseGame<{ points: number }> {
   constructor(
     count: number,
     private readonly history: History,
+    blacklist: Blacklist,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
   ) {
     super(getPlayers, onTimer);
-    this.chains = drawFresh(bank as Chain[], count, history.of('catena'));
+    this.chains = drawFresh(
+      (bank as Chain[]).filter(({ id }) => !blacklist.has('catena', id)),
+      count,
+      history.of('catena'),
+    );
     this.startWord();
   }
 
@@ -80,6 +86,11 @@ export class Catena extends BaseGame<{ points: number }> {
       return { ...base, step: 'reveal', words, links, results };
     }
     return { ...base, step: this.step };
+  }
+
+  // The chain on screen, or the last one shown.
+  itemAt(index: number) {
+    return index === this.index ? this.current.id : null;
   }
 
   ownMove(playerId: string): CatenaOwn | null {

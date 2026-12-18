@@ -24,6 +24,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 |---|---|
 | `PORT` | Change the port (default 3000) |
 | `LAN_IP` | Force the address in the QR code if the detected one is wrong |
+| `BLACKLIST` | Where the questions flagged as wrong are listed (default `server/content/blacklist.json`) |
 | `DATA_DIR` | Where the tournament in progress and the questions already played are saved (default `server/data`) |
 
 ## Tests
@@ -65,6 +66,19 @@ Every item also has:
 - `id`: unique, and never changed or reused, because it identifies what has been played.
 - `source`: `manuale`, or `wikidata:` and the source item. In that case `asOf`, the date of the data (YYYY-MM-DD), is required.
 - `reviewed`: only `true` items get into the game.
+
+### Questions from Wikidata
+
+`npm run bank:fetch -- capitale luogo libro film` builds questions from Wikidata (CC0), at home, never during a game. It is the only command that uses the network. Answers are kept in `server/data/wikidata`, so a second run only asks for what is new; delete that folder to start from fresh data.
+
+- Each template is a file in `server/content/quiz/wikidata`, written with `reviewed: false`. A template is approved after a sample of its questions has been checked; then its questions are set to `true`. A new fetch keeps approved questions unless their fact has changed.
+- Only facts with one current, undisputed answer are used. Wrong answers are of the same kind, about as well known, and never a value Wikidata also gives. A question that gives its answer away, or that does not fit on a phone, is dropped.
+- How well known a subject is comes from the readers of its Italian Wikipedia article over the last 60 days. It decides which subjects are kept, and how hard their questions are.
+- A match has at most one question per template in 5 questions, two in 10 or 15, and never two questions about the same subject.
+
+### Wrong questions
+
+"Segnala" on the host screen, during a question or a chain or at its solution, adds it to `server/content/blacklist.json`, and it is never drawn again. Pressing it again takes the report back. `npm run bank:build` leaves out what is in the list; commit both. Set `BLACKLIST` to keep the list elsewhere.
 
 A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
 

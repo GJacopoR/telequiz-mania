@@ -47,6 +47,8 @@ export interface RoomState {
   game: GameState | null;
   tournament: TournamentState | null;
   // Moves on from standings and podiums without the host.
+  // The question or chain on screen was reported as wrong by the host.
+  isFlagged: boolean;
   isAuto: boolean;
   autoNext: Timing | null;
 }
@@ -210,6 +212,7 @@ export interface ClientToServerEvents {
   'host:setFormat': (payload: { format: MatchFormat }, ack: Ack) => void;
   'host:setLineup': (payload: { lineup: LineupEntry[] }, ack: Ack) => void;
   'host:setAuto': (payload: { isAuto: boolean }, ack: Ack) => void;
+  'host:flag': (payload: { index: number; isWrong: boolean }, ack: Ack) => void;
   'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;

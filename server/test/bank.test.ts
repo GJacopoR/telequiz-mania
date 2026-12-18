@@ -94,6 +94,34 @@ describe('bank rules', () => {
     expect(Object.keys(items[0]).sort()).toEqual(['category', 'correctIndex', 'difficulty', 'id', 'options', 'text']);
   });
 
+  it('read generated questions from their own folder, with template and subject', () => {
+    const generated = { ...question, id: 'wd-capitale-q142', text: 'Capitale della Francia?', source: 'wikidata:Q142', asOf: '2026-12-17' };
+    const files = [...arte(many(15)), { name: 'wikidata/capitale.json', data: { category: 'Geografia', template: 'capitale', questions: [generated] } }];
+    const { items, errors } = buildQuiz(files);
+    expect(errors).toEqual([]);
+    expect(items.at(-1)).toMatchObject({ id: 'wd-capitale-q142', category: 'Geografia', template: 'capitale', subject: 'Q142' });
+    expect(items[0]).not.toHaveProperty('template');
+  });
+
+  it.each([
+    ['a generated file named after another template', { name: 'wikidata/luogo.json', template: 'capitale' }, /wikidata\/capitale\.json/],
+    ['a generated file without a template', { name: 'wikidata/capitale.json', template: undefined }, /"template"/],
+    ['a template in a handwritten file', { name: 'arte.json', template: 'capitale', source: 'manuale' }, /solo per le domande generate/],
+    ['a handwritten question among generated ones', { name: 'wikidata/capitale.json', template: 'capitale', source: 'manuale' }, /stanno in wikidata/],
+    ['a generated question among handwritten ones', { name: 'arte.json', template: undefined }, /stanno in wikidata/],
+  ])('refuse %s', (_name, file: { name: string; template?: string; source?: string }, message) => {
+    const { name, template, source = 'wikidata:Q1' } = file;
+    const item = { ...question, source, ...(source === 'manuale' ? {} : { asOf: '2026-12-17' }) };
+    const { errors } = buildQuiz([{ name, data: { category: name === 'arte.json' ? 'Arte' : 'Geografia', template, questions: [item] } }]);
+    expect(errors.join()).toMatch(message);
+  });
+
+  it('leave out what was flagged as wrong', () => {
+    const { items } = buildQuiz(arte(many(17)), ['arte-3', 'arte-9']);
+    expect(items.map((q) => q.id)).not.toContain('arte-3');
+    expect(items).toHaveLength(15);
+  });
+
   it('refuse a bank with too few reviewed items', () => {
     expect(buildQuiz(arte(many(20, (i) => ({ reviewed: i < 14 })))).errors).toEqual([expect.stringContaining('almeno 15')]);
     expect(buildQuiz([]).errors).toHaveLength(1);

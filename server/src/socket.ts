@@ -1,6 +1,7 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
 import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
+import type { Blacklist } from './blacklist';
 import type { History } from './history';
 import { Room } from './room';
 import type { SavedRoom } from './saved-room';
@@ -15,6 +16,7 @@ const PAYLOAD_EVENTS = new Set([
   'host:setFormat',
   'host:setLineup',
   'host:setAuto',
+  'host:flag',
   'host:setMatchLength',
   'host:removePlayer',
   'player:join',
@@ -40,6 +42,7 @@ export function attachSocketServer(
   getJoinUrl: (code: string) => string | null,
   savedRoom?: SavedRoom,
   history?: History,
+  blacklist?: Blacklist,
 ) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Detects a phone in standby within ~18s.
@@ -48,7 +51,7 @@ export function attachSocketServer(
     // Leaves Vite's HMR WebSocket on the same port alone.
     destroyUpgrade: false,
   });
-  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history);
+  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history, blacklist);
   // Every change ends here, so this is also where it gets saved.
   const broadcast = () => {
     room.refreshAuto();
@@ -96,6 +99,11 @@ export function attachSocketServer(
 
     socket.on('host:setAuto', (payload, ack) => {
       ack(result(room.setAuto(payload.isAuto)));
+      broadcast();
+    });
+
+    socket.on('host:flag', (payload, ack) => {
+      ack(result(room.flag(payload.index, payload.isWrong)));
       broadcast();
     });
 

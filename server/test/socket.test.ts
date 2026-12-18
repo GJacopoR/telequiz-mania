@@ -95,6 +95,7 @@ describe('host', () => {
     ['host:setMode', { mode: 'squadre' }],
     ['host:setFormat', { format: 'torneo' }],
     ['host:setAuto', { isAuto: true }],
+    ['host:flag', { index: 0, isWrong: true }],
     ['host:setLineup', { lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'quiz', length: 5 }] }],
     ['host:setMatchLength', { length: 5 }],
     ['host:startGame'],
@@ -416,7 +417,7 @@ describe('malformed messages', () => {
 
   it('refuses bad host payloads', async () => {
     const { client } = await connectHost();
-    for (const event of ['host:selectGame', 'host:setMode', 'host:setFormat', 'host:setLineup', 'host:setAuto', 'host:setMatchLength', 'host:removePlayer']) {
+    for (const event of ['host:selectGame', 'host:setMode', 'host:setFormat', 'host:setLineup', 'host:setAuto', 'host:flag', 'host:setMatchLength', 'host:removePlayer']) {
       expect(await raw(client, event, null)).toMatchObject({ ok: false });
       expect(await raw(client, event, {})).toMatchObject({ ok: false });
     }

@@ -14,7 +14,7 @@ export interface Options {
 // The room lives in memory, so every test runs its own server.
 class GameServer {
   private process?: ChildProcess;
-  private readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
+  readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
   readonly url: string;
 
   constructor(private readonly port: number) {
@@ -23,7 +23,7 @@ class GameServer {
 
   async start() {
     const child = spawn('node', ['server/dist/index.js'], {
-      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, LAN_IP: 'localhost' },
+      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, BLACKLIST: join(this.dataDir, 'blacklist.json'), LAN_IP: 'localhost' },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     this.process = child;

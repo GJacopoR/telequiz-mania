@@ -2,6 +2,7 @@ import type { OwnMove, Question, QuizState } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/quiz.json';
 import { drawFresh, pickVaried, shuffle } from './draw';
+import type { Blacklist } from './blacklist';
 import type { History } from './history';
 
 const QUESTION_MS = 20_000;
@@ -9,6 +10,8 @@ const QUESTION_MS = 20_000;
 interface BankQuestion extends Question {
   id: string;
   difficulty: number;
+  template?: string;
+  subject?: string;
   correctIndex: number;
 }
 
@@ -25,11 +28,17 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   constructor(
     count: number,
     private readonly history: History,
+    blacklist: Blacklist,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
   ) {
     super(getPlayers, onTimer);
-    this.questions = drawFresh(bank, count, history.of('quiz'), pickVaried).map(shuffleOptions);
+    this.questions = drawFresh(
+      (bank as BankQuestion[]).filter(({ id }) => !blacklist.has('quiz', id)),
+      count,
+      history.of('quiz'),
+      pickVaried,
+    ).map(shuffleOptions);
     this.startQuestion();
   }
 
@@ -57,6 +66,11 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
       return { ...base, step: 'reveal', question, correctIndex, picks, results };
     }
     return { ...base, step: this.step };
+  }
+
+  // The question on screen, or the last one shown.
+  itemAt(index: number) {
+    return index === this.index ? this.questions[index].id : null;
   }
 
   ownMove(playerId: string): OwnMove | null {

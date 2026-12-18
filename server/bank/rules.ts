@@ -10,6 +10,7 @@ type Item = Record<string, any>;
 
 const COMMON_FIELDS = ['id', 'source', 'reviewed'];
 const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'difficulty', 'asOf'];
+const GENERATED = 'wikidata/';
 const CHAIN_FIELDS = [...COMMON_FIELDS, 'words', 'links', 'accept'];
 
 // Enough for the longest match, or for two of them where a repeat would spoil the game.
@@ -119,33 +120,43 @@ export interface Bank<T> {
 }
 
 // Only reviewed items get in, without the fields that are there for the editors.
-function publish<T>(items: unknown[], errors: string[], min: number, toRuntime: (item: Item) => T): Bank<T> {
+function publish<T>(items: unknown[], errors: string[], excluded: string[], min: number, toRuntime: (item: Item) => T): Bank<T> {
   if (errors.length > 0) return { items: [], errors };
-  const reviewed = (items as Item[]).filter((item) => item.reviewed);
+  const reviewed = (items as Item[]).filter((item) => item.reviewed && !excluded.includes(item.id));
   if (reviewed.length < min) return { items: [], errors: [`servono almeno ${min} elementi revisionati, ce ne sono ${reviewed.length}`] };
   return { items: reviewed.map(toRuntime), errors: [] };
 }
 
-export function buildQuiz(files: ContentFile[]) {
+export function buildQuiz(files: ContentFile[], excluded: string[] = []) {
   const errors: string[] = [];
   const entries = files.flatMap(({ name, data }) => {
-    const { category, questions } = isObject(data) ? data : ({} as Item);
+    const { category, questions, template, ...others } = isObject(data) ? data : ({} as Item);
     if (!isText(category) || !Array.isArray(questions)) {
       errors.push(`${name}: servono "category" e "questions"`);
       return [];
     }
-    if (name !== `${slug(category)}.json`) errors.push(`${name}: per "${category}" il file deve chiamarsi ${slug(category)}.json`);
-    return questions.map((item: unknown) => ({ file: name, category, item }));
+    const isGenerated = name.startsWith(GENERATED);
+    const expected = isGenerated ? `${GENERATED}${template}.json` : `${slug(category)}.json`;
+    if (isGenerated && (!isText(template) || template !== slug(template))) errors.push(`${name}: serve "template", in minuscolo e senza spazi`);
+    else if (name !== expected) errors.push(`${name}: il file deve chiamarsi ${expected}`);
+    if (!isGenerated && template !== undefined) errors.push(`${name}: "template" vale solo per le domande generate`);
+    if (Object.keys(others).length > 0) errors.push(`${name}: campo sconosciuto "${Object.keys(others)[0]}"`);
+    return questions.map((item: unknown) => {
+      const isWrongSource = isObject(item) && isGenerated !== String(item.source).startsWith('wikidata:');
+      if (isWrongSource) errors.push(`${name}, ${item.id}: le domande generate stanno in ${GENERATED}, le altre fuori`);
+      const subject = isObject(item) && isGenerated ? String(item.source).slice('wikidata:'.length) : undefined;
+      return { file: name, category, template: isGenerated ? template : undefined, subject, item };
+    });
   });
   errors.push(...checkItems(entries, checkQuestion, { domanda: (q) => q.text.toLowerCase() }));
 
-  const items = entries.map(({ category, item }) => (isObject(item) ? { ...item, category } : item));
-  return publish(items, errors, MIN_QUESTIONS, ({ id, category, difficulty, text, options, correctIndex }) => ({
-    id, category, difficulty, text, options, correctIndex,
+  const items = entries.map(({ category, template, subject, item }) => (isObject(item) ? { ...item, category, template, subject } : item));
+  return publish(items, errors, excluded, MIN_QUESTIONS, ({ id, category, difficulty, text, options, correctIndex, template, subject }) => ({
+    id, category, difficulty, text, options, correctIndex, ...(template && { template, subject }),
   }));
 }
 
-export function buildCatena(files: ContentFile[]) {
+export function buildCatena(files: ContentFile[], excluded: string[] = []) {
   const errors: string[] = [];
   const entries = files.flatMap(({ name, data }) => {
     if (!Array.isArray(data)) errors.push(`${name}: serve un elenco di catene`);
@@ -157,7 +168,7 @@ export function buildCatena(files: ContentFile[]) {
       'coppia di parole': (c) => `${normalizeGuess(c.words[0])} ${normalizeGuess(c.words[2])}`,
     }),
   );
-  return publish(entries.map((e) => e.item), errors, MIN_CHAINS, ({ id, words, links, accept }) => ({ id, words, links, accept }));
+  return publish(entries.map((e) => e.item), errors, excluded, MIN_CHAINS, ({ id, words, links, accept }) => ({ id, words, links, accept }));
 }
 
 // One item per line, so that changes are easy to review.
