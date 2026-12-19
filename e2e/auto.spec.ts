@@ -1,6 +1,8 @@
 import { answer, button, expect, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
 
 test('automatic mode goes on without clicks until it is switched off', async ({ game }) => {
+  // Two reveals that may last 12 seconds each, with a curiosity, and ten seconds of waiting.
+  test.setTimeout(70_000);
   const host = await game.openHost();
   await expect(button(host, 'Automatico: OFF')).toBeVisible();
   await button(host, 'Automatico: OFF').click();

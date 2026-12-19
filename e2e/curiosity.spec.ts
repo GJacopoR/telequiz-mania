@@ -24,8 +24,10 @@ test('every curiosity follows its answer on the TV and on phones', async ({ game
       shown++;
       const text = (await curiosity.textContent())!.replace('Lo sapevi? ', '');
       await expect(anna.getByText(text)).toBeVisible();
+      // The longest curiosity and the longest options the content rules allow.
       await host.evaluate(() => {
         document.querySelector('[data-curiosity]')!.lastChild!.textContent = `${'Una curiosità lunga '.repeat(7)}.`.slice(0, 140);
+        for (const option of document.querySelectorAll('ol > li span.break-words')) option.textContent = 'Una risposta molto lunghissima';
       });
       await expectFits(host, 'reveal with a curiosity', HOST_SIZES);
       await expectFits(anna, 'feedback with a curiosity', [...PORTRAIT, ...ROTATED]);

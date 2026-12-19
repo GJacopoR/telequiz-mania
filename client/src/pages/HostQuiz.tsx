@@ -110,7 +110,11 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
                 } ${isCorrect ? 'outline outline-[0.4rem] outline-white' : ''}`}
               >
                 <OptionBadge index={i} className="text-4xl wide:text-6xl short:text-3xl" />
-                <span className="min-w-0 flex-1 break-words text-xl font-extrabold leading-tight sm:text-3xl wide:text-4xl short:text-2xl short:leading-none">
+                <span
+                  className={`min-w-0 flex-1 break-words text-xl font-extrabold leading-tight sm:text-3xl short:leading-none ${
+                    reveal?.curiosita ? 'wide:text-3xl short:text-lg' : 'wide:text-4xl short:text-2xl'
+                  }`}
+                >
                   {option}
                 </span>
                 {reveal && (
