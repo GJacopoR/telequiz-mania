@@ -7,7 +7,7 @@
       "options": ["2006", "1982", "1990", "1994"],
       "correctIndex": 0,
       "difficulty": 1,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Finale_del_campionato_mondiale_di_calcio_2006",
       "reviewed": true
     },
     {
@@ -16,7 +16,7 @@
       "options": ["6", "5", "7", "11"],
       "correctIndex": 0,
       "difficulty": 1,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Pallavolo",
       "reviewed": true
     }
   ]

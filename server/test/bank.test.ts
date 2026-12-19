@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBanks } from '../bank/banks';
-import { buildCatena, buildQuiz, checkChain, checkQuestion, toJson } from '../bank/rules';
+import { buildCatena, buildQuiz, checkChain, checkFact, checkQuestion, factKey, pageOf, sourceFile, toJson } from '../bank/rules';
 import catena from '../src/bank/catena.json';
 import quiz from '../src/bank/quiz.json';
 
 const question = {
   id: 'arte-001', text: 'Chi ha dipinto la Gioconda?', options: ['Leonardo', 'Raffaello', 'Tiziano', 'Giotto'],
-  correctIndex: 0, difficulty: 1, source: 'manuale', reviewed: true,
+  correctIndex: 0, difficulty: 1, source: 'https://it.wikipedia.org/wiki/Gioconda', reviewed: true,
 };
 const chain = {
   id: 'cuore', words: ['Amico', 'Cuore', 'Leone'],
@@ -33,13 +33,16 @@ describe('runtime banks', () => {
 describe('question rules', () => {
   it('accept a good question', () => {
     expect(checkQuestion(question)).toEqual([]);
-    expect(checkQuestion({ ...question, source: 'wikidata:Q12418', asOf: '2026-12-17' })).toEqual([]);
+    const full = { theme: 'quadri', fact: 'P170', curiosita: { text: 'È esposta al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' } };
+    expect(checkQuestion({ ...question, ...full })).toEqual([]);
   });
 
   it.each([
     ['no id', { id: undefined }, /id/],
     ['an id with spaces', { id: 'arte 1' }, /id/],
     ['an unknown source', { source: 'internet' }, /source/],
+    ['a source on another site', { source: 'https://example.com/gioconda' }, /source/],
+    ['a source without https', { source: 'http://it.wikipedia.org/wiki/Gioconda' }, /source/],
     ['no review flag', { reviewed: undefined }, /reviewed/],
     ['a misspelt field', { dificulty: 1 }, /sconosciuto "dificulty"/],
     ['no question mark', { text: 'Chi ha dipinto la Gioconda' }, /"\?"/],
@@ -49,12 +52,28 @@ describe('question rules', () => {
     ['repeated options', { options: ['Po', 'po', 'Adige', 'Arno'] }, /ripetute/],
     ['a wrong correctIndex', { correctIndex: 4 }, /correctIndex/],
     ['an unknown difficulty', { difficulty: 4 }, /difficulty/],
-    ['Wikidata without a date', { source: 'wikidata:Q1' }, /asOf/],
-    ['an impossible date', { asOf: '2026-02-30' }, /asOf/],
+    ['a question too long', { text: `${'Chi '.repeat(30)}?` }, /100 caratteri/],
+    ['an option too long', { options: ['Leonardo da Vinci, pittore del Rinascimento', 'B', 'C', 'D'] }, /30 caratteri/],
+    ['a theme with spaces', { theme: 'Grandi quadri' }, /theme/],
+    ['a fact that is not a property', { fact: 'autore' }, /fact/],
+    ['a fact without an Italian article', { fact: 'P170', source: 'https://en.wikipedia.org/wiki/Mona_Lisa' }, /fact/],
+    ['a curiosity without a full stop', { curiosita: { text: 'È al Louvre', source: 'https://it.wikipedia.org/wiki/Louvre' } }, /curiosità/],
+    ['a curiosity too long', { curiosita: { text: `${'È al Louvre '.repeat(12)}.`, source: 'https://it.wikipedia.org/wiki/Louvre' } }, /curiosità/],
+    ['a curiosity without a source', { curiosita: { text: 'È al Louvre.' } }, /curiosità/],
   ])('refuse a question with %s', (_name, change, message) => {
     const errors = checkQuestion({ ...question, ...change });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(message);
+  });
+});
+
+describe('sources', () => {
+  it('know the language and article of a Wikipedia page, and where its text is kept', () => {
+    const english = pageOf('https://en.wikipedia.org/wiki/Hippo_roller')!;
+    expect(english).toEqual({ language: 'en', article: 'Hippo roller' });
+    expect(sourceFile(english)).toBe('en-hippo-roller.json');
+    expect(sourceFile(pageOf('https://it.wikipedia.org/wiki/Torre_di_Pisa')!)).toBe('torre-di-pisa.json');
+    expect(pageOf('https://www.wikidata.org/wiki/Q90')).toBeNull();
   });
 });
 
@@ -91,7 +110,28 @@ describe('bank rules', () => {
     const { items, errors } = buildQuiz(arte(many(20, (i) => ({ reviewed: i < 15 }))));
     expect(errors).toEqual([]);
     expect(items).toHaveLength(15);
-    expect(Object.keys(items[0]).sort()).toEqual(['category', 'correctIndex', 'difficulty', 'id', 'options', 'text']);
+    expect(Object.keys(items[0]).sort()).toEqual(['category', 'correctIndex', 'difficulty', 'id', 'options', 'subject', 'text']);
+  });
+
+  it('publish the subject, theme and curiosity with each question, never the sources', () => {
+    const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
+    const { items } = buildQuiz(arte(many(15, (i) => (i === 0 ? { theme: 'quadri', curiosita } : {}))));
+    expect(items[0]).toEqual({ ...items[0], theme: 'quadri', subject: 'Gioconda', curiosita: 'È al Louvre.' });
+    expect(JSON.stringify(items)).not.toContain('wikipedia.org');
+    expect(items[1]).not.toHaveProperty('curiosita');
+  });
+
+  it('read adapted questions from their own folder, with the same rules', () => {
+    const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
+    const files = [...arte(many(15)), { name: 'cc-by-sa/curiosita.json', data: { category: 'Curiosità', questions: [{ ...question, id: 'cur-1', text: 'Altra?', curiosita }] } }];
+    expect(buildQuiz(files)).toMatchObject({ errors: [] });
+    expect(buildQuiz([...arte(many(15)), { ...files[1], name: 'cc-by-sa/arte.json' }]).errors.join()).toMatch(/cc-by-sa\/curiosita\.json/);
+  });
+
+  it('leave out what was flagged as wrong', () => {
+    const { items } = buildQuiz(arte(many(17)), ['arte-3', 'arte-9']);
+    expect(items.map((q) => q.id)).not.toContain('arte-3');
+    expect(items).toHaveLength(15);
   });
 
   it('refuse a bank with too few reviewed items', () => {
@@ -111,6 +151,65 @@ describe('bank rules', () => {
     expect(buildCatena([{ name: 'base.json', data: [chain, twin] }]).errors).toEqual([
       expect.stringContaining('parola nascosta'), expect.stringContaining('coppia di parole'),
     ]);
+  });
+
+  describe('Curiosità', () => {
+    const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
+    const curious = (count: number, change: (i: number) => object = () => ({})) =>
+      Array.from({ length: count }, (_, i) => ({ ...question, id: `cur-${i}`, text: `Curiosa ${i}?`, curiosita, ...change(i) }));
+    const build = (questions: object[]) => buildQuiz([...arte(many(15)), { name: 'curiosita.json', data: { category: 'Curiosità', questions } }]).errors;
+
+    it('allow a curiosity of up to 140 characters', () => {
+      const sized = (length: number) => ({ text: `${'a'.repeat(length - 1)}.`, source: curiosita.source });
+      expect(checkQuestion({ ...question, curiosita: sized(140) })).toEqual([]);
+      expect(checkQuestion({ ...question, curiosita: sized(141) })[0]).toMatch(/140 caratteri/);
+    });
+
+    it('accept questions with a curiosity, a fifth of them hard', () => {
+      expect(build(curious(10, (i) => ({ difficulty: i < 2 ? 3 : 1 })))).toEqual([]);
+    });
+
+    it('want a curiosity for every question', () => {
+      expect(build(curious(2, (i) => (i === 0 ? { curiosita: undefined } : {})))).toEqual([expect.stringContaining('cur-0: ogni domanda di Curiosità')]);
+    });
+
+    it('allow at most a fifth of hard questions', () => {
+      expect(build(curious(10, (i) => ({ difficulty: i < 3 ? 3 : 1 })))).toEqual([expect.stringContaining('3 domande difficili su 10')]);
+    });
+
+    it('keep out graphic death, violence and illness, in any category', () => {
+      expect(build(curious(2, (i) => (i === 0 ? { options: ['Un cadavere', 'B', 'C', 'D'] } : {})))).toEqual([expect.stringContaining('cur-0: la domanda non è adatta')]);
+      const note = { text: 'Morì di una malattia rara.', source: curiosita.source };
+      expect(buildQuiz(arte(many(15, (i) => (i === 0 ? { curiosita: note } : {})))).errors).toEqual([expect.stringContaining('arte-0: la curiosità non è adatta')]);
+    });
+  });
+
+  describe('Wikidata facts', () => {
+    const asked = { ...question, text: 'Qual è la capitale dell’Australia?', options: ['Canberra', 'Sydney', 'Melbourne', 'Perth'], source: 'https://it.wikipedia.org/wiki/Australia', fact: 'P36' };
+    const key = factKey(asked.source, 'P36');
+    const facts = (current: string[][], outdated: string[][] = []) => ({ [key]: { subject: 'Q408', current, outdated } });
+
+    it('accept the only current value, under any of its names', () => {
+      expect(key).toBe('Australia|P36');
+      expect(checkFact(asked, facts([['Canberra']]))).toEqual([]);
+      expect(checkFact({ ...asked, options: ['canberra', 'Sydney', 'Melbourne', 'Perth'] }, facts([['Canberra', 'Canberra City']]))).toEqual([]);
+    });
+
+    it('refuse a wrong answer, a wrong option that is also true, several values or a missing fact, but allow a past value', () => {
+      expect(checkFact(asked, facts([['Sydney']]))[0]).toMatch(/la risposta è "Sydney"/);
+      expect(checkFact(asked, facts([['Canberra']], [['Melbourne']]))).toEqual([]);
+      expect(checkFact(asked, facts([['Canberra'], ['Sydney']]))[0]).toMatch(/2 valori/);
+      expect(checkFact({ ...asked, correctIndex: 1 }, facts([['Sydney', 'Canberra']]))[0]).toMatch(/anche "Canberra"/);
+      expect(checkFact(asked, {})[0]).toMatch(/npm run bank:fetch/);
+    });
+
+    it('stop the build when a fact does not match', () => {
+      const files = arte([...many(15), { ...asked, id: 'arte-x' }]);
+      expect(buildQuiz(files, [], facts([['Sydney']])).errors).toEqual([
+        expect.stringContaining('arte-x: secondo Wikidata la risposta è "Sydney"'),
+        expect.stringContaining('arte-x: per Wikidata anche "Sydney" è giusta'),
+      ]);
+    });
   });
 
   it.each([

@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from 'react';
 import type { Player, TeamId } from '@telequiz/shared';
 import { playTick } from '../sound';
-import { useStore } from '../store';
+import { flagItem, useStore } from '../store';
+import { Button } from './Button';
 import { HostHeader } from './HostHeader';
 import { TeamChips } from './TeamChips';
 import { TimerBar, useSecondsLeft } from './Timer';
@@ -33,6 +34,31 @@ export function Stage({ title, actions, children }: StageProps) {
 }
 
 export const ACTION = 'short:px-2 short:text-xl';
+
+// Reports the question or chain on screen as wrong. Pressing again takes the report back.
+export function FlagButton({ index }: { index: number }) {
+  const online = useStore((s) => s.online);
+  const isFlagged = useStore((s) => s.room?.isFlagged ?? false);
+  const label = isFlagged ? 'Segnalata come errata' : 'Segnala un errore';
+
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-pressed={isFlagged}
+      aria-label={label}
+      title={label}
+      disabled={!online}
+      onClick={() => flagItem(index, !isFlagged)}
+      className={`flex min-w-[48px] items-center justify-center gap-2 ${isFlagged ? 'bg-red text-white' : ''}`}
+    >
+      <svg aria-hidden viewBox="0 0 24 24" className="h-[max(1.5rem,20px)] w-[max(1.5rem,20px)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
+        <path d="M5 21V4h11l-2 4 2 4H5" fill={isFlagged ? 'currentColor' : 'none'} />
+      </svg>
+      <span className="hidden wide:inline short:hidden">{isFlagged ? 'Segnalata' : 'Segnala'}</span>
+    </Button>
+  );
+}
 
 interface CountdownProps {
   label: string;

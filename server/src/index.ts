@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import express from 'express';
+import { Blacklist } from './blacklist';
 import { History } from './history';
 import { getLanAddresses } from './lan';
 import { SavedRoom } from './saved-room';
@@ -20,7 +21,9 @@ const getJoinUrl = (code: string) => {
 };
 const savedRoom = new SavedRoom(join(dataDir, 'tournament.json'));
 const history = new History(join(dataDir, 'history.json'));
-const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history);
+// Kept with the content, so that a report can be committed and shared.
+const blacklist = new Blacklist(process.env.BLACKLIST ?? join(import.meta.dirname, '../content/blacklist.json'));
+const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history, blacklist);
 
 if (isDev) {
   // Removes a service worker left on this origin by a previous production run.
@@ -44,7 +47,7 @@ if (isDev) {
   // File names in assets contain a content hash, so browsers can keep them forever.
   app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use(express.static(dist));
-  app.get(['/host', '/play'], (_req, res) => res.sendFile(join(dist, 'index.html')));
+  app.get(['/host', '/play', '/crediti'], (_req, res) => res.sendFile(join(dist, 'index.html')));
 }
 
 httpServer.on('error', (error: NodeJS.ErrnoException) => {

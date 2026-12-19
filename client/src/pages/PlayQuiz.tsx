@@ -61,7 +61,7 @@ export function QuizFeedback({ quiz, me }: { quiz: RevealStep; me: Standing }) {
   const solution = `${letter}: ${quiz.question.options[quiz.correctIndex]}`;
 
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima domanda." />;
-  if (result.points > 0) return <Panel color="bg-emerald text-white" title="Risposta esatta!" text={`+${result.points} pt`} note={note} big />;
-  if (result.choice !== null) return <Panel color="bg-red text-white" title="Risposta errata" text={`Era ${solution}`} note={note} />;
-  return <Panel color="bg-amber text-ink" title="Tempo scaduto" text={`Era ${solution}`} note={note} />;
+  if (result.points > 0) return <Panel color="bg-emerald text-white" title="Risposta esatta!" text={`+${result.points} pt`} note={note} detail={quiz.curiosita} big />;
+  if (result.choice !== null) return <Panel color="bg-red text-white" title="Risposta errata" text={`Era ${solution}`} note={note} detail={quiz.curiosita} />;
+  return <Panel color="bg-amber text-ink" title="Tempo scaduto" text={`Era ${solution}`} note={note} detail={quiz.curiosita} />;
 }

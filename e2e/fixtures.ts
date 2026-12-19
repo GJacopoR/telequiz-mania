@@ -14,7 +14,7 @@ export interface Options {
 // The room lives in memory, so every test runs its own server.
 class GameServer {
   private process?: ChildProcess;
-  private readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
+  readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
   readonly url: string;
 
   constructor(private readonly port: number) {
@@ -23,7 +23,7 @@ class GameServer {
 
   async start() {
     const child = spawn('node', ['server/dist/index.js'], {
-      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, LAN_IP: 'localhost' },
+      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, BLACKLIST: join(this.dataDir, 'blacklist.json'), LAN_IP: 'localhost' },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     this.process = child;
@@ -104,6 +104,9 @@ export async function readCode(host: Page) {
   const label = await roomCode(host).getAttribute('aria-label');
   return label!.replace('Codice stanza', '').replaceAll(' ', '');
 }
+
+// A reveal lasts 6 seconds, 12 with a curiosity.
+export const REVEAL_TIMEOUT = 15_000;
 
 export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 export const answers = (phone: Page): Locator => phone.locator('button[aria-pressed]');

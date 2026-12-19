@@ -2,8 +2,9 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CURIOSITY } from '@telequiz/shared';
 import quiz from '../src/bank/quiz.json';
-import { drawFresh, pickVaried } from '../src/draw';
+import { drawFresh, pickVaried, themeCap } from '../src/draw';
 import { History } from '../src/history';
 import { Room } from '../src/room';
 import { chainAt, quizAt } from './helpers';
@@ -96,6 +97,30 @@ describe('drawing', () => {
     }
   });
 
+  it('keeps each theme within its cap, and each subject once', () => {
+    const generated = Array.from({ length: 60 }, (_, i) => ({
+      id: `${i}`, category: 'Geografia', difficulty: 1 + (i % 3), theme: ['capitale', 'luogo', 'continente'][i % 3], subject: `Q${i % 20}`,
+    }));
+    for (const count of [5, 10, 15]) {
+      const picked = pickVaried(generated, count);
+      expect(picked).toHaveLength(count);
+      const cap = themeCap(count);
+      const perTheme = ['capitale', 'luogo', 'continente'].map((t) => picked.filter((q) => q.theme === t).length);
+      const room = count - 3 * cap;
+      if (room <= 0) expect(Math.max(...perTheme)).toBeLessThanOrEqual(cap);
+      expect(new Set(picked.map((q) => q.subject)).size).toBe(count);
+    }
+    expect([themeCap(5), themeCap(10), themeCap(15)]).toEqual([1, 2, 2]);
+  });
+
+  it('never puts two questions of one theme in a match of five, while others are left', () => {
+    const bank = [
+      ...Array.from({ length: 30 }, (_, i) => ({ id: `c${i}`, category: 'Geografia', difficulty: 1, theme: 'capitale', subject: `Q${i}` })),
+      ...['Arte', 'Cinema', 'Musica', 'Sport'].map((category) => ({ id: category, category, difficulty: 2, theme: undefined as string | undefined })),
+    ];
+    for (let i = 0; i < 20; i++) expect(drawFresh(bank, 5, [], pickVaried).filter((q) => q.theme).length).toBe(1);
+  });
+
   it('still fills a match from a single category', () => {
     const same = Array.from({ length: 8 }, (_, i) => ({ id: `${i}`, category: 'Arte', difficulty: 1 }));
     expect(pickVaried(same, 5)).toHaveLength(5);
@@ -111,9 +136,9 @@ describe('in a room', () => {
   };
   const idOf = (room: Room) => quiz.find((q) => q.text === quizAt(room.toState(), 'question').question.text)!.id;
 
-  it('never repeats a question until all have been played, across restarts', () => {
+  it('never repeats a question across restarts while new ones are left', () => {
     const asked: string[] = [];
-    for (let match = 0; match < 3; match++) {
+    for (let match = 0; match < 20; match++) {
       const room = openRoom();
       room.startGame();
       for (let i = 0; i < 5; i++) {
@@ -122,25 +147,23 @@ describe('in a room', () => {
         room.next();
       }
     }
-    expect(new Set(asked).size).toBe(15);
-
-    const room = openRoom();
-    room.startGame();
-    expect(asked.slice(0, 5)).toContain(idOf(room));
+    expect(new Set(asked).size).toBe(100);
   });
 
-  it('asks about five different subjects in a match of five', () => {
+  it('asks two Curiosità and three questions of different categories in a match of five', () => {
     for (let match = 0; match < 20; match++) {
       rmSync(path, { force: true });
       const room = openRoom();
       room.startGame();
-      const subjects = new Set<string>();
+      const categories: string[] = [];
       for (let i = 0; i < 5; i++) {
-        subjects.add(quizAt(room.toState(), 'question').question.category);
+        categories.push(quizAt(room.toState(), 'question').question.category);
         room.skipTimer();
         room.next();
       }
-      expect(subjects.size).toBe(5);
+      const others = categories.filter((category) => category !== CURIOSITY);
+      expect(others).toHaveLength(3);
+      expect(new Set(others).size).toBe(3);
     }
   });
 

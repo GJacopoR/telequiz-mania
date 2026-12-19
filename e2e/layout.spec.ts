@@ -1,66 +1,9 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, expect, joinTeam, startCatena, startMatch, test } from './fixtures';
-
-// Rotated phones lose height to the browser bars.
-const ROTATED = [[844, 330], [667, 310], [568, 250]];
-const HOST_SIZES = [...ROTATED, [1024, 700], [1280, 600], [1366, 650], [1920, 1080]];
-const PORTRAIT = [[320, 460], [360, 560], [375, 560], [390, 720]];
+import { expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
+import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startMatch, test } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
-
-const findProblems = (page: Page) =>
-  page.evaluate(() => {
-    const { scrollWidth, scrollHeight } = document.documentElement;
-    const problems: string[] = [];
-    if (scrollWidth > innerWidth) problems.push(`scrolls sideways by ${scrollWidth - innerWidth}px`);
-    if (innerWidth > innerHeight && scrollHeight > innerHeight) problems.push(`scrolls by ${scrollHeight - innerHeight}px`);
-    for (const el of document.querySelectorAll('button, header, h1, ol, input, [data-word], [role=img], [role=timer]')) {
-      const { left, right, top, bottom, width } = el.getBoundingClientRect();
-      const name = `${el.tagName} "${(el.getAttribute('aria-label') ?? el.textContent)!.slice(0, 30)}"`;
-      if (width === 0) continue;
-      if (left < -1 || right > innerWidth + 1) problems.push(`${name} is cut off sideways`);
-      if (innerWidth > innerHeight && (top < -1 || bottom > innerHeight + 1)) problems.push(`${name} is cut off`);
-    }
-    for (const el of document.querySelectorAll('button')) {
-      const { width, height } = el.getBoundingClientRect();
-      const name = `button "${el.textContent!.slice(0, 30)}"`;
-      if (Math.round(width) < 48 || Math.round(height) < 48) problems.push(`${name} is only ${width}x${height}`);
-    }
-    for (const el of document.querySelectorAll('button, li > div')) {
-      const overflows = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
-      if (overflows) problems.push(`"${el.textContent!.slice(0, 30)}" does not fit in its box`);
-    }
-    for (const el of document.querySelectorAll('p')) {
-      const isHidden = el.clientWidth <= 1;
-      if (!isHidden && el.scrollWidth > el.clientWidth + 1) problems.push(`text "${el.textContent!.slice(0, 30)}" is wider than its box`);
-    }
-    for (const tile of document.querySelectorAll('p[role=img] > span')) {
-      if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
-    }
-    const status = [...document.querySelectorAll('header [role=timer], header [data-team]')];
-    for (const el of status) {
-      const a = el.getBoundingClientRect();
-      for (const button of document.querySelectorAll('header button')) {
-        const b = button.getBoundingClientRect();
-        const isCovered = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-        if (isCovered) problems.push(`"${el.textContent}" is under "${button.getAttribute('aria-label') ?? button.textContent}"`);
-      }
-    }
-    const row = [...document.querySelectorAll('[data-word], p[role=img]')].filter((el) => el.getClientRects().length > 0);
-    row.slice(1).forEach((el, i) => {
-      const [a, b] = [row[i].getBoundingClientRect(), el.getBoundingClientRect()];
-      if (a.bottom > b.top + 1 && a.right > b.left + 1) problems.push(`"${row[i].textContent}" overlaps "${el.textContent}"`);
-    });
-    return problems;
-  });
-
-async function expectFits(page: Page, step: string, sizes: number[][]) {
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    await expect.poll(() => findProblems(page), { message: `${step} at ${width}x${height}` }).toEqual([]);
-  }
-}
 
 for (const presenter of [false, true]) {
   test(`host match screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
@@ -80,7 +23,7 @@ for (const presenter of [false, true]) {
     await button(host, 'Salta il tempo').click();
     await expect(button(host, 'Prossima domanda')).toBeVisible();
     await expectFits(host, 'reveal', HOST_SIZES);
-    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
     await expectFits(host, 'leaderboard', HOST_SIZES);
 
     for (let i = 2; i <= 5; i++) {
@@ -142,7 +85,7 @@ for (const presenter of [false, true]) {
     await button(host, 'Salta il tempo').click();
     await expect(button(host, 'Prossima domanda')).toBeVisible();
     await expectFits(host, 'reveal', HOST_SIZES);
-    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible();
+    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
     await expectFits(host, 'leaderboard', HOST_SIZES);
 
     for (let i = 2; i <= 5; i++) {

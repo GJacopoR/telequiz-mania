@@ -2,7 +2,7 @@ import type { Player, QuestionStep, QuizState, RevealStep } from '@telequiz/shar
 import { Button } from '../components/Button';
 import { Gigi } from '../components/Gigi';
 import { OPTIONS, OptionBadge } from '../components/options';
-import { ACTION, Countdown, Stage } from '../components/Stage';
+import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
 import { TeamChips } from '../components/TeamChips';
 import { TimerBar } from '../components/Timer';
@@ -58,13 +58,19 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
       actions={
         // Skip and next sit at opposite ends so a double click cannot skip the next question.
         reveal ? (
-          <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
-            {index === total - 1 ? 'Vai al podio' : 'Prossima domanda'}
-          </Button>
+          <>
+            <FlagButton index={index} />
+            <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
+              {index === total - 1 ? 'Vai al podio' : 'Prossima domanda'}
+            </Button>
+          </>
         ) : (
-          <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
-            Salta il tempo
-          </Button>
+          <>
+            <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
+              Salta il tempo
+            </Button>
+            <FlagButton index={index} />
+          </>
         )
       }
     >
@@ -73,7 +79,8 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
       ) : (
         <div className="h-4 shrink-0 short:h-3" />
       )}
-      <div className="flex shrink-0 items-center gap-4 pr-1">
+      {/* On very low screens the curiosity takes the place of the question. */}
+      <div className={`flex shrink-0 items-center gap-4 pr-1 ${reveal?.curiosita ? 'short:hidden' : ''}`}>
         {hasPresenter && <Gigi mood={mood} className="h-16 w-auto sm:h-24 wide:h-[9.5rem] short:h-[4.75rem]" />}
         <h1
           className={`pop relative flex-1 animate-rise rounded-3xl bg-cream px-4 py-2 text-center sm:px-5 sm:py-3 font-display leading-tight text-ink short:py-1.5 ${
@@ -83,6 +90,15 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
           {question.text}
         </h1>
       </div>
+      {reveal?.curiosita && (
+        <p
+          data-curiosity
+          className="pop shrink-0 animate-pop rounded-2xl bg-white px-4 py-1.5 text-center text-xl font-bold leading-tight text-ink sm:text-2xl wide:text-3xl short:py-0.5 short:text-lg short:leading-tight"
+        >
+          <span className="text-plum">Lo sapevi? </span>
+          {reveal.curiosita}
+        </p>
+      )}
       <ol className="grid min-h-0 flex-1 auto-rows-fr grid-cols-1 gap-3 pb-1 pr-1 sm:gap-4 wide:grid-cols-2 short:gap-2">
         {question.options.map((option, i) => {
           const isCorrect = reveal?.correctIndex === i;

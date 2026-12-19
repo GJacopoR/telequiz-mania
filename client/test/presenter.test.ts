@@ -12,7 +12,7 @@ const questionAt = (index: number): QuizState => ({
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0],
+  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
@@ -47,6 +47,13 @@ describe('reveal', () => {
     const [all, some, none] = [revealWith(3, 3), revealWith(1, 3), revealWith(0, 3)].map(variants);
     for (const line of [...all, ...some, ...none]) expect(line).toMatch(/^La risposta giusta è: Canberra\. ./);
     expect(new Set([...all, ...some, ...none]).size).toBe(all.length + some.length + none.length);
+  });
+});
+
+describe('curiosity', () => {
+  it('says only the answer and the curiosity, to fit the reveal', () => {
+    const quiz = { ...revealWith(1, 3), curiosita: 'Fu scelta come compromesso tra Sydney e Melbourne.' } as QuizState;
+    expect(presenterLine(quiz)).toBe('Canberra! Fu scelta come compromesso tra Sydney e Melbourne.');
   });
 });
 

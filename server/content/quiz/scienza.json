@@ -7,7 +7,7 @@
       "options": ["La magnitudo dei terremoti", "La velocità del vento", "La temperatura della lava", "L’altezza delle onde"],
       "correctIndex": 0,
       "difficulty": 1,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Scala_Richter",
       "reviewed": true
     },
     {
@@ -16,7 +16,7 @@
       "options": ["Au", "Ag", "Or", "O"],
       "correctIndex": 0,
       "difficulty": 2,
-      "source": "manuale",
+      "source": "https://it.wikipedia.org/wiki/Oro",
       "reviewed": true
     }
   ]

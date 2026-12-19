@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room } from '../src/room';
 
+// These tests count on the usual reveal, which a curiosity makes longer.
+vi.mock('../src/bank/quiz.json', async (load) => {
+  const { default: bank } = await load<{ default: { curiosita?: string }[] }>();
+  return { default: bank.map(({ curiosita: _, ...question }) => question) };
+});
+
 let room: Room;
 
 // As in the socket server, every change is followed by a refresh.

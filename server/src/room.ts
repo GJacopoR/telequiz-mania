@@ -20,6 +20,7 @@ import {
 } from '@telequiz/shared';
 import { Catena, type GuessResult } from './catena';
 import { shuffle } from './draw';
+import { Blacklist } from './blacklist';
 import { History } from './history';
 import { Quiz } from './quiz';
 import type { RoomSnapshot } from './saved-room';
@@ -73,6 +74,7 @@ export class Room {
     private readonly onTimer: () => void,
     saved: RoomSnapshot | null = null,
     private readonly history = new History(),
+    private readonly blacklist = new Blacklist(),
   ) {
     this.code = saved?.code ?? generateCode();
     if (!saved) return;
@@ -103,6 +105,7 @@ export class Room {
       players: this.publicPlayers(),
       game: this.game?.toState() ?? null,
       tournament: this.tournament?.toState(this.publicPlayers(), this.game !== null) ?? null,
+      isFlagged: this.isFlagged(),
       isAuto: this.isAuto,
       autoNext: this.autoNext && { endsAt: this.autoNext.endsAt, durationMs: this.autoNext.durationMs, serverNow: Date.now() },
     };
@@ -194,6 +197,14 @@ export class Room {
   setMatchLength(length: number): boolean {
     if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.isPlaying) return false;
     this.matchLength[this.selectedGame] = length;
+    return true;
+  }
+
+  // Reports, or stops reporting, the question or chain on screen as wrong. `index` makes sure it is still the same one.
+  flag(index: number, isWrong: boolean): boolean {
+    const item = this.flaggedItem(index);
+    if (!item || typeof isWrong !== 'boolean') return false;
+    this.blacklist.set(item.game, item.id, isWrong);
     return true;
   }
 
@@ -315,6 +326,16 @@ export class Room {
   }
 
   // The screen that only the host can leave. The final podium stays.
+  private isFlagged() {
+    const item = this.flaggedItem();
+    return item !== null && this.blacklist.has(item.game, item.id);
+  }
+
+  private flaggedItem(index = this.game?.toState().index ?? -1) {
+    const id = this.game?.itemAt(index);
+    return this.game && id ? { game: this.game instanceof Quiz ? ('quiz' as const) : ('catena' as const), id } : null;
+  }
+
   private waitingScreen() {
     if (this.game?.isOnLeaderboard()) return { screen: `leaderboard-${this.game.toState().index}`, durationMs: AUTO_LEADERBOARD_MS };
     if (!this.tournament) return null;
@@ -332,8 +353,8 @@ export class Room {
     };
     this.game =
       gameId === 'quiz'
-        ? new Quiz(length, this.history, getPlayers, onTimer)
-        : new Catena(length, this.history, getPlayers, onTimer);
+        ? new Quiz(length, this.history, this.blacklist, getPlayers, onTimer)
+        : new Catena(length, this.history, this.blacklist, getPlayers, onTimer);
   }
 
   // As soon as a game ends, so that a restart cannot lose it.

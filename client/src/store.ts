@@ -90,6 +90,7 @@ export const setMode = (mode: GameMode) => socket.emit('host:setMode', { mode },
 export const setFormat = (format: MatchFormat) => socket.emit('host:setFormat', { format }, ignoreAck);
 export const setLineup = (lineup: LineupEntry[]) => socket.emit('host:setLineup', { lineup }, ignoreAck);
 export const setAuto = (isAuto: boolean) => socket.emit('host:setAuto', { isAuto }, ignoreAck);
+export const flagItem = (index: number, isWrong: boolean) => socket.emit('host:flag', { index, isWrong }, ignoreAck);
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
 export const skipTimer = () => socket.emit('host:skipTimer', ignoreAck);

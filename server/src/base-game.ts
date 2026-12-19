@@ -36,6 +36,7 @@ export abstract class BaseGame<Move extends { points: number }> {
   abstract toState(): GameState;
   abstract ownMove(playerId: string): OwnMove | null;
   abstract next(): boolean;
+  abstract itemAt(index: number): string | null;
   protected abstract readonly revealMs: number;
   protected abstract afterReveal(): void;
 

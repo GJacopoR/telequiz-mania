@@ -3,7 +3,7 @@ import type { CatenaState, ChainLink, Player, WordRevealStep, WordStep } from '@
 import { Button } from '../components/Button';
 import { Gigi } from '../components/Gigi';
 import { LetterTiles } from '../components/LetterTiles';
-import { ACTION, Countdown, Stage } from '../components/Stage';
+import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
 import { TeamChips } from '../components/TeamChips';
 import { TimerBar } from '../components/Timer';
@@ -64,9 +64,12 @@ function ChainView({ game, players }: { game: WordStep | WordRevealStep; players
       }
       actions={
         reveal ? (
-          <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
-            Avanti
-          </Button>
+          <>
+            <FlagButton index={game.index} />
+            <Button className={`ml-auto short:ml-0 short:mt-auto ${ACTION}`} disabled={!online} onClick={nextStep}>
+              Avanti
+            </Button>
+          </>
         ) : (
           <>
             <Button variant="secondary" className={ACTION} disabled={!online} onClick={skipTimer}>
@@ -75,6 +78,7 @@ function ChainView({ game, players }: { game: WordStep | WordRevealStep; players
             <Button className={ACTION} disabled={!online || !hasHints} onClick={async () => setHasHints(await askHint())}>
               Aiuto
             </Button>
+            <FlagButton index={game.index} />
           </>
         )
       }
