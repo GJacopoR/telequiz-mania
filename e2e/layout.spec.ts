@@ -72,6 +72,8 @@ test('player match screens fit in both orientations', async ({ game }) => {
 
 for (const presenter of [false, true]) {
   test(`team host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+    // Many fit checks, and a reveal that lasts 12 seconds when it has a curiosity.
+    test.setTimeout(70_000);
     const host = await game.openHost();
     if (presenter) await button(host, 'Presentatore: OFF').click();
     await button(host, 'Squadre').click();
