@@ -25,12 +25,16 @@ const ICONS: Record<GameId, ReactNode> = {
       <path d="M5.5 28 8.5 18l3 10m-5-3h4M21 18v10m0-10h4a2.5 2.5 0 0 1 0 5h-4" fill="none" strokeWidth="2" />
     </>
   ),
-  // A thread with a knot, tying the clues together.
+  // Five clues, each tied by a thread to the one word they share.
   filo: (
     <>
-      <path d="M4 38c8-22 14-22 20-14s12 8 20-14" fill="none" strokeWidth="8" strokeLinecap="round" />
-      <path d="M4 38c8-22 14-22 20-14s12 8 20-14" fill="none" stroke="#e0243c" strokeWidth="3.5" strokeLinecap="round" />
-      <circle cx="24" cy="24" r="6" fill="#e0243c" />
+      <path d="M24 24V7M24 24l16.2-5.3M24 24l10 13.8M24 24l-10 13.8M24 24 7.8 18.7" fill="none" stroke="#1b0f3b" strokeWidth="4" />
+      <circle cx="24" cy="7" r="6" fill="#1f5be3" />
+      <circle cx="40.2" cy="18.7" r="6" fill="#ffb01f" />
+      <circle cx="34" cy="37.8" r="6" fill="#0a8048" />
+      <circle cx="14" cy="37.8" r="6" fill="#ff4f9a" />
+      <circle cx="7.8" cy="18.7" r="6" fill="#ff7a1a" />
+      <circle cx="24" cy="24" r="8" fill="#e0243c" />
     </>
   ),
   catena: (
