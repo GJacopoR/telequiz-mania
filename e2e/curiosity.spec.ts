@@ -5,7 +5,7 @@ import { answer, button, expect, startMatch, test } from './fixtures';
 import { expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
 
 test('every curiosity follows its answer on the TV and on phones', async ({ game }) => {
-  test.setTimeout(90_000);
+  test.slow();
   // Every question has been played except those with a curiosity, so they come first.
   const played = quiz.filter((q) => !('curiosita' in q)).map((q) => q.id);
   writeFileSync(join(game.server.dataDir, 'history.json'), JSON.stringify({ quiz: played, catena: [] }));
