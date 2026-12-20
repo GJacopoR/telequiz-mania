@@ -1,0 +1,497 @@
+[
+  {
+    "id": "latte",
+    "words": ["Dente", "Latte", "Cioccolato"],
+    "links": [
+      { "type": "frase", "text": "dente da latte" },
+      { "type": "frase", "text": "cioccolato al latte" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "luna",
+    "words": ["Miele", "Luna", "Park"],
+    "links": [
+      { "type": "frase", "text": "luna di miele" },
+      { "type": "parola composta", "text": "luna park" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "cuore",
+    "words": ["Amico", "Cuore", "Leone"],
+    "links": [
+      { "type": "frase", "text": "amico del cuore" },
+      { "type": "modo di dire", "text": "cuor di leone" }
+    ],
+    "accept": ["cuor", "cuori"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "burro",
+    "words": ["Pane", "Burro", "Cacao"],
+    "links": [
+      { "type": "frase", "text": "pane e burro" },
+      { "type": "frase", "text": "burro di cacao" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "penna",
+    "words": ["Carta", "Penna", "Sfera"],
+    "links": [
+      { "type": "frase", "text": "carta e penna" },
+      { "type": "frase", "text": "penna a sfera" }
+    ],
+    "accept": ["penne"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "pepe",
+    "words": ["Sale", "Pepe", "Verde"],
+    "links": [
+      { "type": "frase", "text": "sale e pepe" },
+      { "type": "frase", "text": "pepe verde" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "gatto",
+    "words": ["Persiano", "Gatto", "Stivali"],
+    "links": [
+      { "type": "frase", "text": "gatto persiano" },
+      { "type": "frase", "text": "il gatto con gli stivali" }
+    ],
+    "accept": ["gatti"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "stella",
+    "words": ["Polare", "Stella", "Cadente"],
+    "links": [
+      { "type": "frase", "text": "stella polare" },
+      { "type": "frase", "text": "stella cadente" }
+    ],
+    "accept": ["stelle"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "azzurro",
+    "words": ["Fiocco", "Azzurro", "Principe"],
+    "links": [
+      { "type": "frase", "text": "fiocco azzurro" },
+      { "type": "frase", "text": "principe azzurro" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "piccolo",
+    "words": ["Principe", "Piccolo", "Schermo"],
+    "links": [
+      { "type": "frase", "text": "il piccolo principe" },
+      { "type": "frase", "text": "piccolo schermo" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "cavallo",
+    "words": ["Ferro", "Cavallo", "Battaglia"],
+    "links": [
+      { "type": "frase", "text": "ferro di cavallo" },
+      { "type": "modo di dire", "text": "cavallo di battaglia" }
+    ],
+    "accept": ["cavalli"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "pace",
+    "words": ["Colomba", "Pace", "Guerra"],
+    "links": [
+      { "type": "frase", "text": "colomba della pace" },
+      { "type": "frase", "text": "guerra e pace" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "mano",
+    "words": ["Stretta", "Mano", "Bagaglio"],
+    "links": [
+      { "type": "frase", "text": "stretta di mano" },
+      { "type": "frase", "text": "bagaglio a mano" }
+    ],
+    "accept": ["mani"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "natale",
+    "words": ["Babbo", "Natale", "Albero"],
+    "links": [
+      { "type": "frase", "text": "Babbo Natale" },
+      { "type": "frase", "text": "albero di Natale" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "maestro",
+    "words": ["Albero", "Maestro", "Scuola"],
+    "links": [
+      { "type": "frase", "text": "albero maestro" },
+      { "type": "frase", "text": "maestro di scuola" }
+    ],
+    "accept": ["maestra"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "guida",
+    "words": ["Patente", "Guida", "Turistica"],
+    "links": [
+      { "type": "frase", "text": "patente di guida" },
+      { "type": "frase", "text": "guida turistica" }
+    ],
+    "accept": ["guide"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "guardia",
+    "words": ["Cane", "Guardia", "Corpo"],
+    "links": [
+      { "type": "frase", "text": "cane da guardia" },
+      { "type": "frase", "text": "guardia del corpo" }
+    ],
+    "accept": ["guardie"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "anima",
+    "words": ["Corpo", "Anima", "Gemella"],
+    "links": [
+      { "type": "modo di dire", "text": "darsi anima e corpo" },
+      { "type": "frase", "text": "anima gemella" }
+    ],
+    "accept": ["anime"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "verde",
+    "words": ["Semaforo", "Verde", "Invidia"],
+    "links": [
+      { "type": "frase", "text": "semaforo verde" },
+      { "type": "modo di dire", "text": "verde d’invidia" }
+    ],
+    "accept": ["verdi"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "lupo",
+    "words": ["Bocca", "Lupo", "Mannaro"],
+    "links": [
+      { "type": "modo di dire", "text": "in bocca al lupo" },
+      { "type": "frase", "text": "lupo mannaro" }
+    ],
+    "accept": ["lupi"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "forte",
+    "words": ["Cassa", "Forte", "Piano"],
+    "links": [
+      { "type": "parola composta", "text": "cassaforte" },
+      { "type": "parola composta", "text": "pianoforte" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "stazione",
+    "words": ["Servizio", "Stazione", "Spaziale"],
+    "links": [
+      { "type": "frase", "text": "stazione di servizio" },
+      { "type": "frase", "text": "stazione spaziale" }
+    ],
+    "accept": ["stazioni"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "giro",
+    "words": ["Capo", "Giro", "Tondo"],
+    "links": [
+      { "type": "parola composta", "text": "capogiro" },
+      { "type": "parola composta", "text": "girotondo" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "bollo",
+    "words": ["Franco", "Bollo", "Auto"],
+    "links": [
+      { "type": "parola composta", "text": "francobollo" },
+      { "type": "frase", "text": "bollo auto" }
+    ],
+    "accept": ["bolli"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "gente",
+    "words": ["Salva", "Gente", "Comune"],
+    "links": [
+      { "type": "parola composta", "text": "salvagente" },
+      { "type": "frase", "text": "gente comune" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "naso",
+    "words": ["Mosca", "Naso", "Pinocchio"],
+    "links": [
+      { "type": "modo di dire", "text": "far saltare la mosca al naso" },
+      { "type": "frase", "text": "il naso di Pinocchio" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "orso",
+    "words": ["Pelle", "Orso", "Polare"],
+    "links": [
+      { "type": "modo di dire", "text": "vendere la pelle dell’orso" },
+      { "type": "frase", "text": "orso polare" }
+    ],
+    "accept": ["orsi"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "orecchio",
+    "words": ["Pulce", "Orecchio", "Musicale"],
+    "links": [
+      { "type": "modo di dire", "text": "mettere la pulce nell’orecchio" },
+      { "type": "frase", "text": "orecchio musicale" }
+    ],
+    "accept": ["orecchie"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "vaso",
+    "words": ["Goccia", "Vaso", "Fiori"],
+    "links": [
+      { "type": "modo di dire", "text": "la goccia che fa traboccare il vaso" },
+      { "type": "frase", "text": "vaso di fiori" }
+    ],
+    "accept": ["vasi"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "spada",
+    "words": ["Pesce", "Spada", "Laser"],
+    "links": [
+      { "type": "parola composta", "text": "pesce spada" },
+      { "type": "frase", "text": "spada laser" }
+    ],
+    "accept": ["spade"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "fortuna",
+    "words": ["Porta", "Fortuna", "Ruota"],
+    "links": [
+      { "type": "parola composta", "text": "portafortuna" },
+      { "type": "frase", "text": "la ruota della fortuna" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "terra",
+    "words": ["Piedi", "Terra", "Promessa"],
+    "links": [
+      { "type": "modo di dire", "text": "avere i piedi per terra" },
+      { "type": "frase", "text": "terra promessa" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "rosso",
+    "words": ["Pesce", "Rosso", "Cappuccetto"],
+    "links": [
+      { "type": "frase", "text": "pesce rosso" },
+      { "type": "frase", "text": "Cappuccetto Rosso" }
+    ],
+    "accept": ["rossi"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "neve",
+    "words": ["Spazza", "Neve", "Pupazzo"],
+    "links": [
+      { "type": "parola composta", "text": "spazzaneve" },
+      { "type": "frase", "text": "pupazzo di neve" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "zucchero",
+    "words": ["Velo", "Zucchero", "Canna"],
+    "links": [
+      { "type": "frase", "text": "zucchero a velo" },
+      { "type": "frase", "text": "zucchero di canna" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "testa",
+    "words": ["Mal", "Testa", "Croce"],
+    "links": [
+      { "type": "frase", "text": "mal di testa" },
+      { "type": "frase", "text": "testa o croce" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "volo",
+    "words": ["Palla", "Volo", "Linea"],
+    "links": [
+      { "type": "parola composta", "text": "pallavolo" },
+      { "type": "frase", "text": "volo di linea" }
+    ],
+    "accept": ["voli"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "olio",
+    "words": ["Pane", "Olio", "Oliva"],
+    "links": [
+      { "type": "frase", "text": "pane e olio" },
+      { "type": "frase", "text": "olio d’oliva" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "acqua",
+    "words": ["Bicchiere", "Acqua", "Gola"],
+    "links": [
+      { "type": "modo di dire", "text": "affogare in un bicchiere d’acqua" },
+      { "type": "modo di dire", "text": "avere l’acqua alla gola" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "regalo",
+    "words": ["Carta", "Regalo", "Compleanno"],
+    "links": [
+      { "type": "frase", "text": "carta regalo" },
+      { "type": "frase", "text": "regalo di compleanno" }
+    ],
+    "accept": ["regali"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "fulmine",
+    "words": ["Colpo", "Fulmine", "Sereno"],
+    "links": [
+      { "type": "modo di dire", "text": "colpo di fulmine" },
+      { "type": "modo di dire", "text": "un fulmine a ciel sereno" }
+    ],
+    "accept": ["fulmini"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "filo",
+    "words": ["Ago", "Filo", "Spinato"],
+    "links": [
+      { "type": "frase", "text": "ago e filo" },
+      { "type": "frase", "text": "filo spinato" }
+    ],
+    "accept": ["fili"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "nera",
+    "words": ["Cintura", "Nera", "Pecora"],
+    "links": [
+      { "type": "frase", "text": "cintura nera" },
+      { "type": "modo di dire", "text": "la pecora nera della famiglia" }
+    ],
+    "accept": ["nero"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "polvere",
+    "words": ["Aspira", "Polvere", "Stelle"],
+    "links": [
+      { "type": "parola composta", "text": "aspirapolvere" },
+      { "type": "frase", "text": "polvere di stelle" }
+    ],
+    "accept": ["polveri"],
+    "source": "manuale",
+    "reviewed": true
+  },
+  {
+    "id": "citta",
+    "words": ["Centro", "Città", "Fantasma"],
+    "links": [
+      { "type": "frase", "text": "centro città" },
+      { "type": "frase", "text": "città fantasma" }
+    ],
+    "accept": [],
+    "source": "manuale",
+    "reviewed": true
+  }
+]

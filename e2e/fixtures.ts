@@ -1,0 +1,171 @@
+import { spawn, type ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import chains from '../server/src/bank/catena.json' with { type: 'json' };
+import bank from '../server/src/bank/quiz.json' with { type: 'json' };
+
+export interface Options {
+  phone: string;
+}
+
+// The room lives in memory, so every test runs its own server.
+class GameServer {
+  private process?: ChildProcess;
+  readonly dataDir = mkdtempSync(join(tmpdir(), 'telequiz-'));
+  readonly url: string;
+
+  constructor(private readonly port: number) {
+    this.url = `http://localhost:${port}`;
+  }
+
+  async start() {
+    const child = spawn('node', ['server/dist/index.js'], {
+      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, BLACKLIST: join(this.dataDir, 'blacklist.json'), LAN_IP: 'localhost' },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    this.process = child;
+    await Promise.race([
+      once(child.stdout!, 'data'),
+      once(child, 'exit').then(() => Promise.reject(new Error(`Server on port ${this.port} did not start`))),
+    ]);
+  }
+
+  async stop(signal: NodeJS.Signals = 'SIGTERM') {
+    if (!this.process) return;
+    const exited = once(this.process, 'exit');
+    this.process.kill(signal);
+    this.process = undefined;
+    await exited;
+  }
+
+  async dispose() {
+    await this.stop();
+    rmSync(this.dataDir, { recursive: true, force: true });
+  }
+}
+
+export class Game {
+  constructor(
+    private readonly browser: Browser,
+    private readonly phone: string,
+    readonly server: GameServer,
+    readonly errors: string[],
+  ) {}
+
+  private async open(path: string, options: Parameters<Browser['newContext']>[0]) {
+    const context = await this.browser.newContext({ serviceWorkers: 'block', ...options });
+    const page = await context.newPage();
+    page.on('pageerror', (error) => this.errors.push(error.message));
+    await page.goto(this.server.url + path);
+    return page;
+  }
+
+  async openHost(): Promise<Page> {
+    const host = await this.open('/host', { viewport: { width: 1366, height: 650 } });
+    await expect(roomCode(host)).toBeVisible();
+    return host;
+  }
+
+  async openPhone(path = '/play'): Promise<Page> {
+    const { defaultBrowserType: _, ...device } = devices[this.phone];
+    return this.open(path, device);
+  }
+
+  async join(host: Page, nickname: string): Promise<Page> {
+    const phone = await this.openPhone(`/play?room=${await readCode(host)}`);
+    await phone.getByLabel('Il tuo nome').fill(nickname);
+    await phone.getByRole('button', { name: 'Entra in gioco' }).click();
+    await expect(phone.getByText('Gioco scelto')).toBeVisible();
+    return phone;
+  }
+}
+
+export const test = base.extend<Options & { game: Game }>({
+  phone: ['iPhone 13', { option: true }],
+  game: async ({ browser, phone }, use, testInfo) => {
+    const server = new GameServer(4300 + testInfo.parallelIndex);
+    const errors: string[] = [];
+    await server.start();
+    await use(new Game(browser, phone, server, errors));
+    await Promise.all(browser.contexts().map((context) => context.close()));
+    await server.dispose();
+    expect(errors, 'uncaught page errors').toEqual([]);
+  },
+});
+
+export { expect };
+
+export const roomCode = (host: Page) => host.getByRole('img', { name: /^Codice stanza/ });
+
+export async function readCode(host: Page) {
+  const label = await roomCode(host).getAttribute('aria-label');
+  return label!.replace('Codice stanza', '').replaceAll(' ', '');
+}
+
+// A reveal lasts 6 seconds, 12 with a curiosity.
+export const REVEAL_TIMEOUT = 15_000;
+
+export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+export const answers = (phone: Page): Locator => phone.locator('button[aria-pressed]');
+
+export async function correctIndex(phone: Page) {
+  const text = await phone.getByRole('heading', { level: 1 }).textContent();
+  const question = bank.find((q) => q.text === text)!;
+  const options = await answers(phone).locator('span:last-child').allTextContents();
+  return options.indexOf(question.options[question.correctIndex]);
+}
+
+export async function startMatch(host: Page, questions = 5) {
+  await button(host, new RegExp(`^${questions}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
+}
+
+export async function joinTeam(phone: Page, team: string) {
+  await button(phone, new RegExp(team)).click();
+  await expect(button(phone, new RegExp(team))).toHaveAttribute('aria-pressed', 'true');
+}
+
+export async function answer(phone: Page, kind: 'right' | 'wrong') {
+  await expect(answers(phone)).toHaveCount(4);
+  const right = await correctIndex(phone);
+  await answers(phone).nth(kind === 'right' ? right : (right + 1) % 4).click();
+}
+
+export async function startCatena(host: Page, length = 5) {
+  await button(host, 'La Catena di Parole').click();
+  await button(host, new RegExp(`^${length}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
+}
+
+export async function hiddenWord(phone: Page) {
+  const before = await phone.locator('[data-word=before]').textContent();
+  const after = await phone.locator('[data-word=after]').textContent();
+  return chains.find((c) => c.words[0] === before && c.words[2] === after)!.words[1];
+}
+
+// Restarts until the hidden word is long enough.
+export async function startWithWordOf(host: Page, phone: Page, minLength: number) {
+  await startCatena(host);
+  while ((await hiddenWord(phone)).length < minLength) {
+    await button(host, /^Termina/).click();
+    await startCatena(host);
+    await expect(phone.getByLabel('La tua parola')).toBeVisible();
+  }
+  return hiddenWord(phone);
+}
+
+export async function guess(phone: Page, word: string) {
+  await phone.getByLabel('La tua parola').fill(word);
+  await button(phone, 'Invia').click();
+}
+
+// Checks the drawn tiles as well as their label: an empty one would give the length away.
+export async function expectLetters(page: Page, letters: string) {
+  const tiles = page.getByRole('img', { name: `Inizia per ${letters.toUpperCase()}`, exact: true });
+  await expect(tiles.locator('> *')).toHaveText([...letters.toUpperCase()]);
+}

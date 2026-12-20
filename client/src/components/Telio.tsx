@@ -1,14 +1,6 @@
-import type { QuizState } from '@telequiz/shared';
 import { usePresenter } from '../speech';
 
-type Mood = 'neutral' | 'happy' | 'surprised' | 'party';
-
-function moodFor(quiz: QuizState): Mood {
-  if (quiz.step === 'finished') return 'party';
-  if (quiz.step === 'leaderboard') return 'happy';
-  if (quiz.step === 'reveal') return quiz.picks[quiz.correctIndex] * 2 >= quiz.results.length ? 'happy' : 'surprised';
-  return 'neutral';
-}
+export type Mood = 'neutral' | 'happy' | 'surprised' | 'party';
 
 const BROWS: Record<Mood, string> = {
   neutral: 'M64 68q12-8 24-2M112 66q12-6 24 2',
@@ -19,14 +11,13 @@ const BROWS: Record<Mood, string> = {
 
 const OPEN_SMILE = 'M74 114q26 9 52 0q-3 28-26 28t-26-28z';
 
-export function Gigi({ quiz, className = '' }: { quiz: QuizState; className?: string }) {
+export function Telio({ mood, className = '' }: { mood: Mood; className?: string }) {
   const speaking = usePresenter((s) => s.speaking);
-  const mood = moodFor(quiz);
 
   return (
     <svg
       role="img"
-      aria-label="Gigi, il presentatore"
+      aria-label="Telio, il presentatore"
       viewBox="0 0 200 220"
       stroke="#1b0f3b"
       strokeWidth="6"

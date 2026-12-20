@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
-import { GAMES, QUESTION_COUNTS, type RoomState } from '@telequiz/shared';
+import { useEffect, type ReactNode } from 'react';
+import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, type GameMode, type MatchFormat, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
+import { LineupEditor } from '../components/LineupEditor';
 import { Logo } from '../components/Logo';
 import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
@@ -10,14 +11,16 @@ import { RoomCode } from '../components/RoomCode';
 import { useConnection } from '../socket';
 import { unlockSound } from '../sound';
 import { primeSpeech } from '../speech';
-import { hostJoin, removePlayer, selectGame, setQuestionCount, startGame, useStore } from '../store';
-import { HostQuiz } from './HostQuiz';
+import { hostJoin, removePlayer, selectGame, setFormat, setMatchLength, setMode, startGame, useStore } from '../store';
+import { HostGame } from './HostGame';
+import { HostTournament } from './HostTournament';
 
 export default function Host() {
   useConnection(hostJoin);
   const room = useStore((s) => s.room);
   const online = useStore((s) => s.online);
-  const quiz = room?.quiz;
+  const game = room?.game;
+  const tournament = room?.tournament ?? null;
 
   useEffect(() => {
     document.documentElement.classList.add('tv');
@@ -33,16 +36,27 @@ export default function Host() {
   }, []);
 
   // Only the question can be taller than a portrait phone; the other steps scroll their lists instead.
-  const fit = !quiz ? '' : quiz.step === 'question' || quiz.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
+  const fit = room?.phase !== 'playing' ? '' : game?.step === 'question' || game?.step === 'reveal' ? 'screen-fit' : 'screen-fit-all';
 
   return (
     <main className={`screen flex flex-col gap-3 sm:gap-4 short:gap-2 ${fit}`}>
-      {room && quiz ? (
-        <HostQuiz quiz={quiz} players={room.players} />
+      {room && game ? (
+        <HostGame game={game} players={room.players} tournament={tournament} />
+      ) : room && tournament ? (
+        <HostTournament room={room} tournament={tournament} />
       ) : (
         <>
           <HostHeader>
             <Logo className="text-5xl" />
+            {room && (
+              <div role="group" aria-label="Formato" className="flex items-center gap-2">
+                {FORMATS.map(({ id, label }) => (
+                  <Choice key={id} isChosen={id === room.format} onClick={() => setFormat(id)}>
+                    {label}
+                  </Choice>
+                ))}
+              </div>
+            )}
           </HostHeader>
           {room && <Lobby room={room} online={online} />}
         </>
@@ -51,47 +65,67 @@ export default function Host() {
   );
 }
 
+const FORMATS: { id: MatchFormat; label: string }[] = [
+  { id: 'partita', label: 'Partita' },
+  { id: 'torneo', label: 'Torneo' },
+];
+
+const MODES: { id: GameMode; label: string }[] = [
+  { id: 'solo', label: 'Solo' },
+  { id: 'squadre', label: 'Squadre' },
+];
+
 function Lobby({ room, online }: { room: RoomState; online: boolean }) {
-  const { players, selectedGame, questionCount, code } = room;
+  const { players, mode, format, lineup, selectedGame, matchLength, code } = room;
+  const isTournament = format === 'torneo';
+  const isReady = canStart(mode, players);
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
       <JoinPanel code={code} />
       <div className="flex min-h-0 min-w-0 flex-col gap-4 pr-1">
-        <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-2">
-          {GAMES.map((game) => (
-            <GameCard
-              key={game.id}
-              game={game}
-              selected={game.id === selectedGame}
-              onSelect={() => selectGame(game.id)}
-            />
-          ))}
-        </section>
+        {isTournament ? (
+          <LineupEditor lineup={lineup} />
+        ) : (
+          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
+            {GAMES.map((game) => (
+              <GameCard
+                key={game.id}
+                game={game}
+                selected={game.id === selectedGame}
+                onSelect={() => selectGame(game.id)}
+              />
+            ))}
+          </section>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="Numero di domande" className="flex items-center gap-2">
-            <span className="mr-1 text-2xl font-bold">Domande</span>
-            {QUESTION_COUNTS.map((count) => (
-              <button
-                key={count}
-                type="button"
-                aria-pressed={count === questionCount}
-                onClick={() => setQuestionCount(count)}
-                className={`h-[max(3.5rem,48px)] w-[max(4rem,48px)] pop pop-press rounded-2xl font-display text-3xl text-ink ${
-                  count === questionCount ? 'bg-gold' : 'bg-cream'
-                }`}
-              >
-                {count}
-              </button>
+          <div role="group" aria-label="Modalità" className="flex items-center gap-2">
+            {MODES.map(({ id, label }) => (
+              <Choice key={id} isChosen={id === mode} onClick={() => setMode(id)}>
+                {label}
+              </Choice>
             ))}
           </div>
-          <Button size="lg" disabled={!online || players.length === 0} onClick={startGame}>
-            Inizia partita
+          {!isTournament && (
+            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
+              <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
+              {MATCH_LENGTHS[selectedGame].map((count) => (
+                <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>
+                  {count}
+                </Choice>
+              ))}
+            </div>
+          )}
+          <Button size="lg" disabled={!online || !isReady} onClick={startGame}>
+            {isTournament ? 'Inizia torneo' : 'Inizia partita'}
           </Button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
           <h2 className="pop-text font-display text-3xl">
             Giocatori <span className="text-gold">{players.length}</span>
+            {players.length > 0 && !isReady && (
+              <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
+            )}
           </h2>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <PlayerList players={players} onRemove={removePlayer} />
@@ -99,6 +133,21 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         </section>
       </div>
     </div>
+  );
+}
+
+function Choice({ isChosen, onClick, children }: { isChosen: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isChosen}
+      onClick={onClick}
+      className={`h-[max(3.5rem,48px)] min-w-[max(4rem,48px)] pop pop-press rounded-2xl px-3 font-display text-3xl text-ink ${
+        isChosen ? 'bg-gold' : 'bg-cream'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

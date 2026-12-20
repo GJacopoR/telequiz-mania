@@ -50,6 +50,9 @@ export function Landing() {
           </a>
         ))}
       </nav>
+      <a href="/crediti" className="text-lg font-bold text-white underline">
+        Crediti e fonti delle domande
+      </a>
     </main>
   );
 }

@@ -1,0 +1,16 @@
+Telequiz Mania game content
+Copyright (c) 2026 GJacopoR
+
+The questions, chains and other game content in this folder, and the banks
+built from them in server/src/bank, are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
+
+Summary: https://creativecommons.org/licenses/by-sa/4.0/
+Legal code: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+You may share and adapt this content for any purpose, provided you give
+appropriate credit, link to the license, indicate if changes were made, and
+distribute your contributions under the same license.
+
+The source code of Telequiz Mania is licensed separately, under the MIT
+License: see the LICENSE file at the root of the repository.

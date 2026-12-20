@@ -1,4 +1,5 @@
-import type { Player } from '@telequiz/shared';
+import { TEAMS, type Player } from '@telequiz/shared';
+import { TEAM_COLORS } from '../teams';
 import { StatusDot } from './StatusDot';
 
 interface Props {
@@ -11,6 +12,28 @@ export function PlayerList({ players, onRemove }: Props) {
     return <p className="text-2xl font-bold text-white">Serve almeno un giocatore. Inquadra il codice QR con il telefono per entrare.</p>;
   }
 
+  if (players.some((p) => p.teamId)) {
+    return (
+      <div className="grid gap-4 pr-2 sm:grid-cols-2">
+        {TEAMS.map(({ id, name }) => {
+          const members = players.filter((p) => p.teamId === id);
+          return (
+            <section key={id} aria-label={name} className="min-w-0">
+              <h3 className={`mb-3 rounded-2xl border-[3px] border-ink px-4 font-display text-2xl leading-snug ${TEAM_COLORS[id]}`}>
+                {name} <span className="float-right">{members.length}</span>
+              </h3>
+              <Chips players={members} onRemove={onRemove} />
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return <Chips players={players} onRemove={onRemove} />;
+}
+
+function Chips({ players, onRemove }: Props) {
   return (
     <ul className="flex flex-wrap gap-3 pb-2 pr-2">
       {players.map(({ id, nickname, connected }) => (

@@ -1,15 +1,49 @@
 import type { Server as HttpServer } from 'node:http';
 import { Server } from 'socket.io';
-import type { ClientToServerEvents, Result, ServerToClientEvents } from '@telequiz/shared';
+import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientEvents } from '@telequiz/shared';
+import type { Blacklist } from './blacklist';
+import type { History } from './history';
 import { Room } from './room';
+import type { SavedRoom } from './saved-room';
 
 interface SocketData {
   isHost?: boolean;
 }
 
+const PAYLOAD_EVENTS = new Set([
+  'host:selectGame',
+  'host:setMode',
+  'host:setFormat',
+  'host:setLineup',
+  'host:setAuto',
+  'host:flag',
+  'host:setMatchLength',
+  'host:removePlayer',
+  'player:join',
+  'player:resume',
+  'player:chooseTeam',
+  'player:answer',
+  'player:guess',
+]);
+
+// Any device on the Wi-Fi can send anything, and an exception in a handler would stop the server.
+function isWellFormed(event: unknown, args: unknown[]) {
+  if (typeof event !== 'string') return false;
+  if (!PAYLOAD_EVENTS.has(event)) return args.length === 1;
+  return args.length === 2 && typeof args[0] === 'object' && args[0] !== null;
+}
+
+const asText = (value: unknown) => (typeof value === 'string' ? value : '');
+
 const result = (ok: boolean): Result => (ok ? { ok } : { ok, error: 'NOT_ALLOWED' });
 
-export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: string) => string | null) {
+export function attachSocketServer(
+  httpServer: HttpServer,
+  getJoinUrl: (code: string) => string | null,
+  savedRoom?: SavedRoom,
+  history?: History,
+  blacklist?: Blacklist,
+) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Detects a phone in standby within ~18s.
     pingInterval: 10_000,
@@ -17,13 +51,22 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     // Leaves Vite's HMR WebSocket on the same port alone.
     destroyUpgrade: false,
   });
-  const room: Room = new Room(() => broadcast());
-  const broadcast = () => io.to(room.code).emit('room:state', room.toState());
+  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history, blacklist);
+  // Every change ends here, so this is also where it gets saved.
+  const broadcast = () => {
+    room.refreshAuto();
+    savedRoom?.save(room.toSnapshot());
+    io.to(room.code).emit('room:state', room.toState());
+  };
+  const sendOwn = (moves: ReturnType<Room['ownMoves']>) => {
+    for (const { socketId, own } of moves) io.to(socketId).emit('player:own', own);
+  };
 
   io.on('connection', (socket) => {
     socket.use(([event, ...args], next) => {
       const ack = args.at(-1);
       if (typeof ack !== 'function') return;
+      if (!isWellFormed(event, args)) return ack(result(false));
       if (event.startsWith('host:') && event !== 'host:join' && !socket.data.isHost) return ack(result(false));
       next();
     });
@@ -39,8 +82,33 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       broadcast();
     });
 
-    socket.on('host:setQuestionCount', (payload, ack) => {
-      ack(result(room.setQuestionCount(payload.count)));
+    socket.on('host:setMode', (payload, ack) => {
+      ack(result(room.setMode(payload.mode)));
+      broadcast();
+    });
+
+    socket.on('host:setFormat', (payload, ack) => {
+      ack(result(room.setFormat(payload.format)));
+      broadcast();
+    });
+
+    socket.on('host:setLineup', (payload, ack) => {
+      ack(result(room.setLineup(payload.lineup)));
+      broadcast();
+    });
+
+    socket.on('host:setAuto', (payload, ack) => {
+      ack(result(room.setAuto(payload.isAuto)));
+      broadcast();
+    });
+
+    socket.on('host:flag', (payload, ack) => {
+      ack(result(room.flag(payload.index, payload.isWrong)));
+      broadcast();
+    });
+
+    socket.on('host:setMatchLength', (payload, ack) => {
+      ack(result(room.setMatchLength(payload.length)));
       broadcast();
     });
 
@@ -51,6 +119,12 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
 
     socket.on('host:skipTimer', (ack) => {
       ack(result(room.skipTimer()));
+      broadcast();
+    });
+
+    socket.on('host:hint', (ack) => {
+      ack(result(room.hint()));
+      sendOwn(room.ownMoves());
       broadcast();
     });
 
@@ -81,11 +155,11 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     });
 
     socket.on('player:join', (payload, ack) => {
-      const joined = room.join(String(payload.code), String(payload.nickname), socket.id);
+      const joined = room.join(asText(payload.code), asText(payload.nickname), socket.id);
       if (!joined.ok) return ack(joined);
       const { token, id } = joined.player;
       socket.join(room.code);
-      ack({ ok: true, playerToken: token, playerId: id, choice: room.choiceOf(id), room: room.toState() });
+      ack({ ok: true, playerToken: token, playerId: id, own: room.ownMove(id), room: room.toState() });
       broadcast();
     });
 
@@ -95,13 +169,28 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
       const { player, previousSocketId } = resumed;
       if (previousSocketId && previousSocketId !== socket.id) io.in(previousSocketId).disconnectSockets(true);
       socket.join(room.code);
-      ack({ ok: true, playerId: player.id, choice: room.choiceOf(player.id), room: room.toState() });
+      ack({ ok: true, playerId: player.id, own: room.ownMove(player.id), room: room.toState() });
+      broadcast();
+    });
+
+    socket.on('player:chooseTeam', (payload, ack) => {
+      ack(result(room.chooseTeam(socket.id, payload.teamId)));
       broadcast();
     });
 
     socket.on('player:answer', (payload, ack) => {
       const choice = room.answer(socket.id, payload.index, payload.choice);
       ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
+      broadcast();
+    });
+
+    socket.on('player:guess', (payload, ack) => {
+      const text = asText(payload.text).slice(0, GUESS_MAX);
+      const guess = room.guess(socket.id, payload.index, text);
+      if (typeof guess === 'string') return ack({ ok: false, error: guess });
+      ack({ ok: true, ...guess });
+      if (guess.outcome === 'repeated') return;
+      sendOwn(room.teamMoves(socket.id));
       broadcast();
     });
 
@@ -117,5 +206,5 @@ export function attachSocketServer(httpServer: HttpServer, getJoinUrl: (code: st
     });
   });
 
-  return room;
+  return { io, room };
 }

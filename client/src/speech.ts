@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import { enableSound, useSound } from './sound';
 
@@ -26,7 +27,7 @@ let needsPrimer = navigator.vendor.startsWith('Apple');
 let hasWaitedForVoices = false;
 
 function debug(...args: unknown[]) {
-  if (import.meta.env.DEV) console.debug('[Gigi]', ...args);
+  if (import.meta.env.DEV) console.debug('[Telio]', ...args);
 }
 
 // macOS ships these character voices in Italian too, and they sound robotic.
@@ -120,6 +121,14 @@ export function speak(text: string, delayMs: number) {
   timer = setTimeout(attempt, Math.max(delayMs, SETTLE_MS));
 }
 
+// Speaks once per cue. Lines are picked at random, so they are only built when needed.
+export function useSpeech(cue: string, getLine: () => string, delayMs: number) {
+  useEffect(() => {
+    speak(getLine(), delayMs);
+    return stopSpeaking;
+  }, [cue]);
+}
+
 export function primeSpeech() {
   if (!needsPrimer || !synth || !usePresenter.getState().enabled) return;
   needsPrimer = false;
@@ -136,7 +145,7 @@ export function togglePresenter() {
   if (enabled) {
     primeSpeech();
     enableSound();
-    speak('Ciao, sono Gigi!', CHIME_MS);
+    speak('Ciao, sono Telio!', CHIME_MS);
   }
 }
 

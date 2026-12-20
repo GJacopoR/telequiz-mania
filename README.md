@@ -24,21 +24,118 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 |---|---|
 | `PORT` | Change the port (default 3000) |
 | `LAN_IP` | Force the address in the QR code if the detected one is wrong |
+| `BLACKLIST` | Where the questions flagged as wrong are listed (default `server/content/blacklist.json`) |
+| `DATA_DIR` | Where the tournament in progress and the questions already played are saved (default `server/data`) |
+
+## Tests
+
+Tests need Node 22.12 or later. Download the browsers once, with `npx playwright install chromium webkit`.
+
+```bash
+npm test
+npm run test:e2e:quick
+npm run test:e2e
+```
+
+- `npm test`: game rules, teams, tournament, question bank, Telio's speech and a live Socket.IO server. Takes a few seconds: run it after every change, including edits to the questions.
+- `npm run test:e2e:quick`: builds the app and plays real matches in Chrome only, without the layout checks. Run it after changing the game or the server.
+- `npm run test:e2e`: the full browser suite. Layout and phone checks run in Chrome and in WebKit, Safari's engine; tests of pure game logic run in Chrome only. Run it after changing what the TV or the phones show, and before opening a pull request.
+
+Every pull request into `dev` runs `npm test` and the full browser suite on GitHub, split in two parallel halves.
+
+Check by hand before game night:
+
+- [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
+- [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
+- [ ] Rotate a phone during a question: everything stays on screen
+- [ ] Turn on audio and Telio on the TV: the chime and the voice are clear
+- [ ] Stop the server during a tournament and start it again: the standings and the players come back
+- [ ] Add the app to the home screen on an iPhone and an Android phone
 
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room), quiz engine in `quiz.ts`
-- `client`: React pages `/`, `/host`, `/play`
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
+- `client`: React pages `/`, `/host`, `/play`, `/crediti`
 
-## Questions
+## Questions and chains
 
-Questions live in `server/src/questions.json`. Each needs four different options and the `correctIndex` of the right one. Their order and the order of the options are shuffled in every match.
+Edit the files in `server/content`, then run `npm run bank:build`. It checks everything offline and writes the banks the game uses, in `server/src/bank`. Commit both. If something is wrong, it lists the errors and writes nothing.
+
+- `quiz/<category>.json`: each question needs four different `options`, the `correctIndex` of the right one and a `difficulty` from 1 to 3.
+- `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter. No link may be just the hidden word and an adjective, as in "colonna sonora" or "pianta grassa": the adjective gives the word away. Prefer compound words, idioms and fixed phrases. `bank:build` cannot tell an adjective from a noun, so the review checks this.
+
+Every item also has:
+
+- `id`: unique, and never changed or reused, because it identifies what has been played.
+- `source`: `manuale`, or `wikidata:` and the source item. In that case `asOf`, the date of the data (YYYY-MM-DD), is required.
+- `reviewed`: only `true` items get into the game.
+
+### Questions from Wikidata
+
+`npm run bank:fetch -- capitale luogo libro film` builds questions from Wikidata (CC0), at home, never during a game. It is the only command that uses the network. Answers are kept in `server/data/wikidata`, so a second run only asks for what is new; delete that folder to start from fresh data.
+
+- Each template is a file in `server/content/quiz/wikidata`, written with `reviewed: false`. A template is approved after a sample of its questions has been checked; then its questions are set to `true`. A new fetch keeps approved questions unless their fact has changed.
+- Only facts with one current, undisputed answer are used. Wrong answers are of the same kind, about as well known, and never a value Wikidata also gives. A question that gives its answer away, or that does not fit on a phone, is dropped.
+- How well known a subject is comes from the readers of its Italian Wikipedia article over the last 60 days. It decides which subjects are kept, and how hard their questions are.
+- A match has at most one question per template in 5 questions, two in 10 or 15, and never two questions about the same subject.
+
+### Wrong questions
+
+"Segnala" on the host screen, during a question or a chain or at its solution, adds it to `server/content/blacklist.json`, and it is never drawn again. Pressing it again takes the report back. `npm run bank:build` leaves out what is in the list; commit both. Set `BLACKLIST` to keep the list elsewhere.
+
+A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
+
+## Automatic mode
+
+"Automatico" on the host screen moves from one screen to the next without clicks, until the final podium. It can be switched at any time, and the buttons still work to go faster. Leaderboards stay for 9 seconds, a game's podium in a tournament for 12 and the tournament standings for 14, so Telio can finish reading. It waits while no player is connected.
+
+## Standings
+
+They do not change until the next round, whoever comes or goes. A player who leaves during a match keeps the place, and gets the points back by joining again with the same name.
+
+## Teams
+
+"Squadre" in the lobby splits the players into two fixed teams, Squadra Fucsia and Squadra Turchese. Players can switch on their phones until the match starts, and late ones join the smaller team. Each team needs at least one connected player to start.
+
+- **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
+- **MVP:** the player with the most personal points, shown on the podium.
+- **La Catena di Parole:** teams race for each word. See below.
+
+## Tournament
+
+"Torneo" in the lobby plays a lineup of 2 to 5 games, alone or in teams. Tap a game or its length to change it. Every game counts the same, because only the final places give points:
+
+| Mode | Points per game |
+|---|---|
+| Solo | 10, 7, 5, 3, 2, then 1 each |
+| Squadre | win 3, draw 1, loss 0 |
+
+- A score of 0 gives no points, and tied places get the same.
+- If the totals are tied, whoever came closer to the winner's score across the games is ahead.
+- In teams, players also collect the solo points, only for the MVP.
+- **Restart:** the tournament is saved in `server/data/tournament.json`, with the room code, players and teams. After a restart phones come back by themselves, and the interrupted game begins again. The file is deleted when the tournament ends with "Torna alla lobby" or "Termina torneo", and ignored after 12 hours.
+
+## La Catena di Parole
+
+Players have 30 seconds to find the word that links the two on screen. The rules are constants at the top of `server/src/catena.ts` and in `shared/src/index.ts`.
+
+- **Score:** `max(200, 1000 + 500 × time left − min(800, 100 × wrong guesses))`, or 0 if not solved.
+- **Wrong guesses:** each new one shows one more letter, only on that player's phone, up to 75% of the word. Repeated guesses are free. After 12, the player waits for the solution.
+- **Aiuto:** gives everyone one more letter for free, within the same limit.
+- **Teams:** wrong guesses, the limit of 12 and the letters they reveal are shared by the team, and only its phones show them, with the words already tried. The first right guess scores for that team only and ends the word. The solution stays up for 4 seconds instead of 6.
+- **Length:** never shown or sent before the reveal.
 
 ## Presenter
 
-"Presentatore" on the host screen turns on Gigi, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Gigi]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
+"Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
 
 ## Installing as an app
 
 Browsers only allow service workers on HTTPS or `localhost`. Over LAN HTTP, "Add to Home Screen" opens full screen on iPhone and iPad, while Android usually creates a plain browser shortcut.
+
+## Licenses
+
+- **Code:** MIT, see `LICENSE`.
+- **Game content** (`server/content`, and the banks built from it in `server/src/bank`): CC BY-SA 4.0, see `server/content/LICENSE`.
+- **Fonts, libraries and other credits:** see `CREDITS.md`.

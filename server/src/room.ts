@@ -1,16 +1,30 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
   GAMES,
-  QUESTION_COUNTS,
+  MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
+  TEAMS,
+  canStart,
   isValidNickname,
   normalizeNickname,
   type GameId,
-  type QuestionCount,
+  type GameMode,
+  type LineupEntry,
+  type MatchFormat,
+  type OwnMove,
+  type PlayableGameId,
+  type Player,
   type Result,
   type RoomState,
+  type TeamId,
 } from '@telequiz/shared';
+import { Catena, type GuessResult } from './catena';
+import { shuffle } from './draw';
+import { Blacklist } from './blacklist';
+import { History } from './history';
 import { Quiz } from './quiz';
+import type { RoomSnapshot } from './saved-room';
+import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
   id: string;
@@ -18,10 +32,18 @@ interface RoomPlayer {
   token: string;
   socketId: string | null;
   droppedAt: number;
+  teamId: TeamId | null;
+  // Left during a match: keeps the place in the standings, and gets it back by joining with the same name.
+  hasLeft: boolean;
 }
 
 // A page reload must not count as leaving the current question.
 const DROP_GRACE_MS = 3_000;
+
+// Long enough for Telio to read each screen aloud.
+const AUTO_LEADERBOARD_MS = 9_000;
+const AUTO_PODIUM_MS = 12_000;
+const AUTO_STANDINGS_MS = 14_000;
 
 // No vowels, so a code can never spell a word.
 const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXYZ';
@@ -32,22 +54,60 @@ const generateCode = () =>
 const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it');
 
 export class Room {
-  readonly code = generateCode();
-  private selectedGame: GameId = 'quiz';
-  private questionCount: QuestionCount = 10;
+  readonly code: string;
+  private mode: GameMode = 'solo';
+  private format: MatchFormat = 'partita';
+  private selectedGame: PlayableGameId = 'quiz';
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
+  private lineup: LineupEntry[] = [
+    { gameId: 'quiz', length: 5 },
+    { gameId: 'catena', length: 5 },
+    { gameId: 'quiz', length: 5 },
+  ];
   private players: RoomPlayer[] = [];
-  private quiz: Quiz | null = null;
+  private game: Quiz | Catena | null = null;
+  private tournament: Tournament | null = null;
+  private isAuto = false;
+  private autoNext: { screen: string; endsAt: number; durationMs: number; timer: NodeJS.Timeout } | null = null;
 
-  constructor(private readonly onTimer: () => void) {}
+  constructor(
+    private readonly onTimer: () => void,
+    saved: RoomSnapshot | null = null,
+    private readonly history = new History(),
+    private readonly blacklist = new Blacklist(),
+  ) {
+    this.code = saved?.code ?? generateCode();
+    if (!saved) return;
+    this.mode = saved.mode;
+    this.format = 'torneo';
+    this.lineup = saved.tournament.lineup;
+    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
+    this.tournament = new Tournament(this.lineup, saved.tournament);
+    this.isAuto = saved.isAuto;
+  }
+
+  // Null outside a tournament. The game in progress is not saved: after a restart it begins again.
+  toSnapshot(): RoomSnapshot | null {
+    if (!this.tournament) return null;
+    const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
+    return { code: this.code, mode: this.mode, isAuto: this.isAuto, players, tournament: this.tournament.toRecord() };
+  }
 
   toState(): RoomState {
     return {
       code: this.code,
-      phase: this.quiz ? 'playing' : 'lobby',
+      phase: this.isPlaying ? 'playing' : 'lobby',
+      mode: this.mode,
+      format: this.format,
       selectedGame: this.selectedGame,
-      questionCount: this.questionCount,
-      players: this.players.map(({ id, nickname, socketId }) => ({ id, nickname, connected: socketId !== null })),
-      quiz: this.quiz?.toState() ?? null,
+      matchLength: this.matchLength,
+      lineup: this.lineup,
+      players: this.publicPlayers(),
+      game: this.game?.toState() ?? null,
+      tournament: this.tournament?.toState(this.publicPlayers(), this.game !== null) ?? null,
+      isFlagged: this.isFlagged(),
+      isAuto: this.isAuto,
+      autoNext: this.autoNext && { endsAt: this.autoNext.endsAt, durationMs: this.autoNext.durationMs, serverNow: Date.now() },
     };
   }
 
@@ -63,11 +123,12 @@ export class Room {
 
     if (existing) {
       // The new token locks out the device that held this nickname before.
-      Object.assign(existing, { nickname, socketId, token: randomUUID() });
+      Object.assign(existing, { nickname, socketId, token: randomUUID(), hasLeft: false });
       return { ok: true, player: existing };
     }
 
-    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0 };
+    const teamId = this.mode === 'squadre' ? this.smallerTeam() : null;
+    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0, teamId, hasLeft: false };
     this.players.push(player);
     return { ok: true, player };
   }
@@ -86,7 +147,7 @@ export class Room {
     player.socketId = null;
     player.droppedAt = Date.now();
     setTimeout(() => {
-      this.quiz?.revealIfComplete();
+      this.game?.revealIfComplete();
       this.onTimer();
     }, DROP_GRACE_MS + 50);
     return true;
@@ -97,57 +158,231 @@ export class Room {
     if (player) this.remove(player.id);
   }
 
+  // Returns the player as they were.
   remove(playerId: string): RoomPlayer | undefined {
     const player = this.players.find((p) => p.id === playerId);
-    this.players = this.players.filter((p) => p !== player);
-    this.quiz?.revealIfComplete();
-    return player;
+    if (!player) return undefined;
+    const before = { ...player };
+    if (this.isPlaying) Object.assign(player, { hasLeft: true, socketId: null, droppedAt: 0, token: randomUUID() });
+    else this.players = this.players.filter((p) => p !== player);
+    this.game?.revealIfComplete();
+    return before;
   }
 
   selectGame(gameId: GameId): boolean {
     const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
-    if (!isAvailable || this.quiz) return false;
-    this.selectedGame = gameId;
+    if (!isAvailable || this.isPlaying) return false;
+    this.selectedGame = gameId as PlayableGameId;
     return true;
   }
 
-  setQuestionCount(count: QuestionCount): boolean {
-    if (!QUESTION_COUNTS.includes(count) || this.quiz) return false;
-    this.questionCount = count;
+  // Splits the players evenly at random, or clears their teams.
+  setMode(mode: GameMode): boolean {
+    if ((mode !== 'solo' && mode !== 'squadre') || this.isPlaying) return false;
+    if (mode === this.mode) return true;
+    this.mode = mode;
+    const online = shuffle(this.players.filter((p) => p.socketId));
+    const offline = this.players.filter((p) => !p.socketId);
+    [...online, ...offline].forEach((p, i) => (p.teamId = mode === 'squadre' ? TEAMS[i % TEAMS.length].id : null));
+    return true;
+  }
+
+  chooseTeam(socketId: string, teamId: TeamId): boolean {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || this.mode !== 'squadre' || this.isPlaying || !TEAMS.some((t) => t.id === teamId)) return false;
+    player.teamId = teamId;
+    return true;
+  }
+
+  setMatchLength(length: number): boolean {
+    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.isPlaying) return false;
+    this.matchLength[this.selectedGame] = length;
+    return true;
+  }
+
+  // Reports, or stops reporting, the question or chain on screen as wrong. `index` makes sure it is still the same one.
+  flag(index: number, isWrong: boolean): boolean {
+    const item = this.flaggedItem(index);
+    if (!item || typeof isWrong !== 'boolean') return false;
+    this.blacklist.set(item.game, item.id, isWrong);
+    return true;
+  }
+
+  setAuto(isAuto: boolean): boolean {
+    if (typeof isAuto !== 'boolean') return false;
+    this.isAuto = isAuto;
+    return true;
+  }
+
+  // Call after every change. Starts, keeps or stops the countdown to the next screen.
+  refreshAuto() {
+    const waiting = this.isAuto && this.players.some((p) => p.socketId) ? this.waitingScreen() : null;
+    if (waiting?.screen === this.autoNext?.screen) return;
+    clearTimeout(this.autoNext?.timer);
+    this.autoNext = waiting && {
+      ...waiting,
+      endsAt: Date.now() + waiting.durationMs,
+      timer: setTimeout(() => {
+        this.next();
+        this.onTimer();
+      }, waiting.durationMs),
+    };
+  }
+
+  setFormat(format: MatchFormat): boolean {
+    if ((format !== 'partita' && format !== 'torneo') || this.isPlaying) return false;
+    this.format = format;
+    return true;
+  }
+
+  setLineup(lineup: unknown): boolean {
+    if (!isLineup(lineup) || this.isPlaying) return false;
+    this.lineup = lineup.map(({ gameId, length }) => ({ gameId, length }));
     return true;
   }
 
   startGame(): boolean {
-    if (this.quiz || this.players.length === 0) return false;
-    this.quiz = new Quiz(this.questionCount, () => this.quizPlayers(), this.onTimer);
+    if (this.isPlaying || !this.canStart()) return false;
+    if (this.format === 'torneo') {
+      this.tournament = new Tournament(this.lineup);
+      this.play(this.lineup[0]);
+    } else {
+      this.play({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] });
+    }
     return true;
   }
 
   playAgain(): boolean {
-    if (!this.quiz?.isFinished()) return false;
-    this.quiz = null;
+    const isOver = this.tournament ? !this.game && this.tournament.isFinished() : this.game?.isFinished();
+    if (!isOver) return false;
+    this.backToLobby();
     return this.startGame();
   }
 
   backToLobby() {
-    this.quiz?.dispose();
-    this.quiz = null;
+    this.game?.dispose();
+    this.game = null;
+    this.tournament = null;
+    this.players = this.players.filter((p) => !p.hasLeft);
   }
 
-  skipTimer = () => this.quiz?.skipTimer() ?? false;
-  next = () => this.quiz?.next() ?? false;
-  choiceOf = (playerId: string) => this.quiz?.choiceOf(playerId) ?? null;
+  next(): boolean {
+    if (this.game && !this.game.isFinished()) {
+      const hasMoved = this.game.next();
+      this.recordGame();
+      return hasMoved;
+    }
+    if (!this.tournament) return false;
+    if (this.game) {
+      this.game = null;
+      return true;
+    }
+    const { nextGame } = this.tournament;
+    if (!nextGame || !this.canStart()) return false;
+    this.play(nextGame);
+    return true;
+  }
+
+  skipTimer = () => this.game?.skipTimer() ?? false;
+  ownMove = (playerId: string): OwnMove | null => this.game?.ownMove(playerId) ?? null;
 
   answer(socketId: string, index: number, choice: number): number | null {
     const player = this.players.find((p) => p.socketId === socketId);
-    return (player && this.quiz?.answer(player.id, index, choice)) ?? null;
+    if (!player || !(this.game instanceof Quiz)) return null;
+    return this.game.answer(player.id, index, choice);
   }
 
-  private quizPlayers() {
+  guess(socketId: string, index: number, text: string): GuessResult {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || !(this.game instanceof Catena)) return 'NOT_ALLOWED';
+    return this.game.guess(player.id, index, text);
+  }
+
+  // Private moves of the connected players.
+  ownMoves(): { socketId: string; own: OwnMove }[] {
+    return this.players.flatMap(({ id, socketId }) => {
+      const own = this.ownMove(id);
+      return socketId && own ? [{ socketId, own }] : [];
+    });
+  }
+
+  // The same, for the team of a player. Empty in solo mode.
+  teamMoves(socketId: string) {
+    const teamId = this.players.find((p) => p.socketId === socketId)?.teamId;
+    const members = new Set(this.players.filter((p) => teamId && p.teamId === teamId).map((p) => p.socketId));
+    return this.ownMoves().filter((m) => members.has(m.socketId));
+  }
+
+  hint(): boolean {
+    return this.game instanceof Catena && this.game.hint();
+  }
+
+  private get isPlaying() {
+    return this.game !== null || this.tournament !== null;
+  }
+
+  private canStart() {
+    return canStart(this.mode, this.publicPlayers());
+  }
+
+  // The screen that only the host can leave. The final podium stays.
+  private isFlagged() {
+    const item = this.flaggedItem();
+    return item !== null && this.blacklist.has(item.game, item.id);
+  }
+
+  private flaggedItem(index = this.game?.toState().index ?? -1) {
+    const id = this.game?.itemAt(index);
+    return this.game && id ? { game: this.game instanceof Quiz ? ('quiz' as const) : ('catena' as const), id } : null;
+  }
+
+  private waitingScreen() {
+    if (this.game?.isOnLeaderboard()) return { screen: `leaderboard-${this.game.toState().index}`, durationMs: AUTO_LEADERBOARD_MS };
+    if (!this.tournament) return null;
+    const { played } = this.tournament.toRecord();
+    if (this.game?.isFinished()) return { screen: `podium-${played}`, durationMs: AUTO_PODIUM_MS };
+    if (this.game || this.tournament.isFinished() || !this.canStart()) return null;
+    return { screen: `standings-${played}`, durationMs: AUTO_STANDINGS_MS };
+  }
+
+  private play({ gameId, length }: LineupEntry) {
+    const getPlayers = () => this.gamePlayers();
+    const onTimer = () => {
+      this.recordGame();
+      this.onTimer();
+    };
+    this.game =
+      gameId === 'quiz'
+        ? new Quiz(length, this.history, this.blacklist, getPlayers, onTimer)
+        : new Catena(length, this.history, this.blacklist, getPlayers, onTimer);
+  }
+
+  // As soon as a game ends, so that a restart cannot lose it.
+  private recordGame() {
+    if (!this.tournament || !this.game?.isFinished()) return;
+    this.tournament.record(this.game.toState());
+  }
+
+  private publicPlayers(): Player[] {
+    return this.players.map(({ id, nickname, socketId, teamId }) => ({ id, nickname, connected: socketId !== null, teamId }));
+  }
+
+  // By players online, then by all players.
+  private smallerTeam(): TeamId {
+    const sizes = TEAMS.map(({ id }) => {
+      const members = this.players.filter((p) => p.teamId === id && !p.hasLeft);
+      return { id, online: members.filter((p) => p.socketId).length, total: members.length };
+    });
+    return sizes.sort((a, b) => a.online - b.online || a.total - b.total)[0].id;
+  }
+
+  private gamePlayers() {
     const now = Date.now();
-    return this.players.map(({ id, nickname, socketId, droppedAt }) => ({
+    return this.players.map(({ id, nickname, socketId, droppedAt, teamId, hasLeft }) => ({
       id,
       nickname,
+      teamId,
+      hasLeft,
       present: socketId !== null || now - droppedAt < DROP_GRACE_MS,
     }));
   }
