@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { CatenaState, ChainLink, Player, WordRevealStep, WordStep } from '@telequiz/shared';
 import { Button } from '../components/Button';
-import { Gigi } from '../components/Gigi';
+import { Telio } from '../components/Telio';
 import { LetterTiles } from '../components/LetterTiles';
 import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
@@ -89,7 +89,7 @@ function ChainView({ game, players }: { game: WordStep | WordRevealStep; players
         <div className="h-4 shrink-0 short:h-3" />
       )}
       <div className="flex min-h-0 flex-1 gap-4 wide:gap-8 short:gap-3">
-        {hasPresenter && <Gigi mood={mood} className="h-20 w-auto self-end sm:h-32 wide:h-[19rem] short:h-[6.5rem]" />}
+        {hasPresenter && <Telio mood={mood} className="h-20 w-auto self-end sm:h-32 wide:h-[19rem] short:h-[6.5rem]" />}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1 pb-1 pr-1">
           <WordCard word={before} />
           <Connector link={reveal?.links[0]} />

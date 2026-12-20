@@ -43,7 +43,7 @@ function useCatenaSounds(game: GameState) {
   useEffect(() => {
     if (letters <= 1) return;
     playHint();
-    // Never cuts off the two words Gigi may still be reading.
+    // Never cuts off the two words Telio may still be reading.
     if (!usePresenter.getState().speaking) speak(hintLine(), 350);
   }, [letters]);
 

@@ -11,13 +11,13 @@ const BROWS: Record<Mood, string> = {
 
 const OPEN_SMILE = 'M74 114q26 9 52 0q-3 28-26 28t-26-28z';
 
-export function Gigi({ mood, className = '' }: { mood: Mood; className?: string }) {
+export function Telio({ mood, className = '' }: { mood: Mood; className?: string }) {
   const speaking = usePresenter((s) => s.speaking);
 
   return (
     <svg
       role="img"
-      aria-label="Gigi, il presentatore"
+      aria-label="Telio, il presentatore"
       viewBox="0 0 200 220"
       stroke="#1b0f3b"
       strokeWidth="6"

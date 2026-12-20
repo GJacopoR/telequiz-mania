@@ -36,7 +36,7 @@ npm test
 npm run test:e2e
 ```
 
-- `npm test`: game rules, teams, tournament, question bank, Gigi's speech and a live Socket.IO server. Takes seconds, so run it after editing the questions.
+- `npm test`: game rules, teams, tournament, question bank, Telio's speech and a live Socket.IO server. Takes seconds, so run it after editing the questions.
 - `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
 
 Check by hand before game night:
@@ -44,7 +44,7 @@ Check by hand before game night:
 - [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
 - [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
 - [ ] Rotate a phone during a question: everything stays on screen
-- [ ] Turn on audio and Gigi on the TV: the chime and the voice are clear
+- [ ] Turn on audio and Telio on the TV: the chime and the voice are clear
 - [ ] Stop the server during a tournament and start it again: the standings and the players come back
 - [ ] Add the app to the home screen on an iPhone and an Android phone
 
@@ -84,7 +84,7 @@ A match mixes categories and difficulties. What appeared on screen is remembered
 
 ## Automatic mode
 
-"Automatico" on the host screen moves from one screen to the next without clicks, until the final podium. It can be switched at any time, and the buttons still work to go faster. Leaderboards stay for 9 seconds, a game's podium in a tournament for 12 and the tournament standings for 14, so Gigi can finish reading. It waits while no player is connected.
+"Automatico" on the host screen moves from one screen to the next without clicks, until the final podium. It can be switched at any time, and the buttons still work to go faster. Leaderboards stay for 9 seconds, a game's podium in a tournament for 12 and the tournament standings for 14, so Telio can finish reading. It waits while no player is connected.
 
 ## Standings
 
@@ -124,7 +124,7 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 
 ## Presenter
 
-"Presentatore" on the host screen turns on Gigi, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Gigi]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
+"Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
 
 ## Installing as an app
 

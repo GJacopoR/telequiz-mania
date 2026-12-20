@@ -80,7 +80,7 @@ test('sound and presenter choices survive a reload', async ({ game }) => {
 
   await game.join(host, 'Anna');
   await startMatch(host);
-  await expect(host.getByRole('img', { name: 'Gigi, il presentatore' })).toBeVisible();
+  await expect(host.getByRole('img', { name: 'Telio, il presentatore' })).toBeVisible();
 
   const sound = button(host, /^(Audio|Attiva audio)/);
   await expect(sound).toHaveAccessibleName('Audio: ON');

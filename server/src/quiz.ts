@@ -7,7 +7,7 @@ import type { History } from './history';
 
 const QUESTION_MS = 20_000;
 const REVEAL_MS = 6_000;
-// Long enough for Gigi to read a curiosity after the answer.
+// Long enough for Telio to read a curiosity after the answer.
 const CURIOSITY_REVEAL_MS = 12_000;
 const MAX_CURIOSITIES_IN_A_ROW = 2;
 

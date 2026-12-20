@@ -40,7 +40,7 @@ interface RoomPlayer {
 // A page reload must not count as leaving the current question.
 const DROP_GRACE_MS = 3_000;
 
-// Long enough for Gigi to read each screen aloud.
+// Long enough for Telio to read each screen aloud.
 const AUTO_LEADERBOARD_MS = 9_000;
 const AUTO_PODIUM_MS = 12_000;
 const AUTO_STANDINGS_MS = 14_000;

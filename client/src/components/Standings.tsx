@@ -3,7 +3,7 @@ import { usePresenter } from '../speech';
 import { backToLobby, nextStep, playAgain, useStore } from '../store';
 import { TEAM_COLORS, bestOf, teamOf } from '../teams';
 import { Button } from './Button';
-import { Gigi } from './Gigi';
+import { Telio } from './Telio';
 import { ACTION, Stage } from './Stage';
 
 interface LeaderboardProps {
@@ -37,7 +37,7 @@ export function Leaderboard({ board, title = 'Classifica', progress, nextLabel, 
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-4 wide:flex-row">
-        {hasPresenter && <Gigi mood="happy" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[10rem]" />}
+        {hasPresenter && <Telio mood="happy" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[10rem]" />}
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
           {board.teams ? (
             <TeamCards teams={board.teams} standings={board.standings} />
@@ -171,7 +171,7 @@ export function Podium({ board: { standings, teams }, title = 'Podio finale', re
       }
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 wide:flex-row short:gap-3">
-        {hasPresenter && <Gigi mood="party" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[11rem]" />}
+        {hasPresenter && <Telio mood="party" className="h-24 w-auto self-center wide:h-[20rem] wide:self-end short:h-[11rem]" />}
         <ol className="mx-auto flex min-h-[10rem] w-full max-w-[55rem] flex-1 items-stretch gap-3 wide:min-h-0">
           {(teams ? TEAM_PODIUM : PODIUM).map(({ place, delay }) => {
             const standing = places[place];

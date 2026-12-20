@@ -27,7 +27,7 @@ let needsPrimer = navigator.vendor.startsWith('Apple');
 let hasWaitedForVoices = false;
 
 function debug(...args: unknown[]) {
-  if (import.meta.env.DEV) console.debug('[Gigi]', ...args);
+  if (import.meta.env.DEV) console.debug('[Telio]', ...args);
 }
 
 // macOS ships these character voices in Italian too, and they sound robotic.
@@ -145,7 +145,7 @@ export function togglePresenter() {
   if (enabled) {
     primeSpeech();
     enableSound();
-    speak('Ciao, sono Gigi!', CHIME_MS);
+    speak('Ciao, sono Telio!', CHIME_MS);
   }
 }
 
