@@ -3,8 +3,10 @@ import { expect } from './fixtures';
 
 // Rotated phones lose height to the browser bars.
 export const ROTATED = [[844, 330], [667, 310], [568, 250]];
-export const HOST_SIZES = [...ROTATED, [1024, 700], [1280, 600], [1366, 650], [1920, 1080]];
-export const PORTRAIT = [[320, 460], [360, 560], [375, 560], [390, 720]];
+// The smaller of two near-identical sizes is the stricter one, so 1366x650 and 375x560 are left out.
+export const DESKTOP = [[1024, 700], [1280, 600], [1920, 1080]];
+export const HOST_SIZES = [...ROTATED, ...DESKTOP];
+export const PORTRAIT = [[320, 460], [360, 560], [390, 720]];
 
 const findProblems = (page: Page) =>
   page.evaluate(() => {

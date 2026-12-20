@@ -33,11 +33,15 @@ Tests need Node 22.12 or later. Download the browsers once, with `npx playwright
 
 ```bash
 npm test
+npm run test:e2e:quick
 npm run test:e2e
 ```
 
-- `npm test`: game rules, teams, tournament, question bank, Telio's speech and a live Socket.IO server. Takes seconds, so run it after editing the questions.
-- `npm run test:e2e`: builds the app, then plays real matches in Chrome and in WebKit, Safari's engine. Also checks layouts and the PWA.
+- `npm test`: game rules, teams, tournament, question bank, Telio's speech and a live Socket.IO server. Takes a few seconds: run it after every change, including edits to the questions.
+- `npm run test:e2e:quick`: builds the app and plays real matches in Chrome only, without the layout checks. Run it after changing the game or the server.
+- `npm run test:e2e`: the full browser suite. Layout and phone checks run in Chrome and in WebKit, Safari's engine; tests of pure game logic run in Chrome only. Run it after changing what the TV or the phones show, and before opening a pull request.
+
+Every pull request into `dev` runs `npm test` and the full browser suite on GitHub, split in two parallel halves.
 
 Check by hand before game night:
 
