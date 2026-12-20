@@ -63,7 +63,7 @@ Check by hand before game night:
 Edit the files in `server/content`, then run `npm run bank:build`. It checks everything offline and writes the banks the game uses, in `server/src/bank`. Commit both. If something is wrong, it lists the errors and writes nothing.
 
 - `quiz/<category>.json`: each question needs four different `options`, the `correctIndex` of the right one and a `difficulty` from 1 to 3.
-- `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter.
+- `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter. No link may be just the hidden word and an adjective, as in "colonna sonora" or "pianta grassa": the adjective gives the word away. Prefer compound words, idioms and fixed phrases. `bank:build` cannot tell an adjective from a noun, so the review checks this.
 
 Every item also has:
 
