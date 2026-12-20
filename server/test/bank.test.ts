@@ -153,6 +153,18 @@ describe('bank rules', () => {
     ]);
   });
 
+  it('refuse a hidden word sent in plain sight: inside another chain id, a game or a match format', () => {
+    const volo = { ...chain, id: 'volo', words: ['Tiro', 'Volo', 'Libero'], links: [{ type: 'frase', text: 'tiro al volo' }, { type: 'frase', text: 'volo libero' }], accept: [] };
+    const cavolo = { ...chain, id: 'cavolo', words: ['Testa', 'Cavolo', 'Fiore'], links: [{ type: 'modo di dire', text: 'testa di cavolo' }, { type: 'parola composta', text: 'cavolfiore' }], accept: [] };
+    const catena = { ...chain, id: 'catena', words: ['Reazione', 'Catena', 'Montaggio'], links: [{ type: 'frase', text: 'reazione a catena' }, { type: 'frase', text: 'catena di montaggio' }], accept: [] };
+    const partita = { ...chain, id: 'partita', words: ['Iva', 'Partita', 'Calcio'], links: [{ type: 'frase', text: 'partita iva' }, { type: 'frase', text: 'partita di calcio' }], accept: [] };
+    expect(buildCatena([{ name: 'base.json', data: [chain, volo, cavolo, catena, partita] }]).errors).toEqual([
+      'base.json, volo: "volo" è contenuto in "cavolo": il test anti-cheat lo vedrebbe',
+      'base.json, catena: "catena" è contenuto in "catena": il test anti-cheat lo vedrebbe',
+      'base.json, partita: "partita" è contenuto in "partita": il test anti-cheat lo vedrebbe',
+    ]);
+  });
+
   describe('Curiosità', () => {
     const curiosita = { text: 'È al Louvre.', source: 'https://it.wikipedia.org/wiki/Louvre' };
     const curious = (count: number, change: (i: number) => object = () => ({})) =>

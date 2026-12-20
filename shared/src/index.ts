@@ -3,7 +3,8 @@ export type PlayableGameId = 'quiz' | 'catena';
 export type Phase = 'lobby' | 'playing';
 export type GameMode = 'solo' | 'squadre';
 export type TeamId = 'a' | 'b';
-export type MatchFormat = 'partita' | 'torneo';
+export const MATCH_FORMATS = ['partita', 'torneo'] as const;
+export type MatchFormat = (typeof MATCH_FORMATS)[number];
 
 export interface Game {
   id: GameId;
