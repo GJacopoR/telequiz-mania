@@ -1,4 +1,4 @@
-import { CURIOSITY, LINK_TYPES, MATCH_LENGTHS } from '@telequiz/shared';
+import { CURIOSITY, GAMES, LINK_TYPES, MATCH_FORMATS, MATCH_LENGTHS } from '@telequiz/shared';
 import { normalizeGuess } from '../src/normalize';
 
 export interface ContentFile {
@@ -140,6 +140,18 @@ export function checkChain(item: Item): string[] {
   return errors;
 }
 
+// The state sent to players always carries these words and the ids of the chains already solved: a hidden word inside one of them is in plain sight.
+const SENT_WORDS = [...GAMES.filter((g) => g.available).map((g) => g.id), ...MATCH_FORMATS];
+
+function findSentWords(chains: { file: string; item: Item }[]): string[] {
+  return chains.flatMap(({ file, item }) => {
+    const hidden = normalizeGuess(item.words[1]);
+    const others = [...chains.filter((c) => c.item !== item).map((c) => c.item.id as string), ...SENT_WORDS];
+    const host = others.find((text) => normalizeGuess(text).includes(hidden));
+    return host === undefined ? [] : [`${file}, ${item.id}: "${hidden}" è contenuto in "${host}": il test anti-cheat lo vedrebbe`];
+  });
+}
+
 // Lists the values found more than once, with where they are.
 function findRepeats(entries: { place: string; value: string }[], label: string): string[] {
   const seen = new Map<string, string>();
@@ -266,6 +278,7 @@ export function buildCatena(files: ContentFile[], excluded: string[] = []) {
       'coppia di parole': (c) => `${normalizeGuess(c.words[0])} ${normalizeGuess(c.words[2])}`,
     }),
   );
+  if (errors.length === 0) errors.push(...findSentWords(entries as { file: string; item: Item }[]));
   return publish(entries.map((e) => e.item), errors, excluded, MIN_CHAINS, ({ id, words, links, accept }) => ({ id, words, links, accept }));
 }
 
