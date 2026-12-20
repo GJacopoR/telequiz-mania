@@ -97,7 +97,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('turning Gigi on and off', () => {
+describe('turning Telio on and off', () => {
   it('is off by default and stays silent', async () => {
     const { usePresenter, speak } = await load();
     expect(usePresenter.getState().enabled).toBe(false);
@@ -111,7 +111,7 @@ describe('turning Gigi on and off', () => {
     const { togglePresenter, usePresenter, useSound } = await load();
     togglePresenter();
     vi.advanceTimersByTime(1000);
-    expect(synth.spoken).toEqual(['Alice: Ciao, sono Gigi!']);
+    expect(synth.spoken).toEqual(['Alice: Ciao, sono Telio!']);
     expect(useSound.getState().muted).toBe(false);
     expect(usePresenter.getState().speaking).toBe(true);
     expect((await load()).usePresenter.getState().enabled).toBe(true);

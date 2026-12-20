@@ -1,6 +1,6 @@
 import type { Player, QuestionStep, QuizState, RevealStep } from '@telequiz/shared';
 import { Button } from '../components/Button';
-import { Gigi } from '../components/Gigi';
+import { Telio } from '../components/Telio';
 import { OPTIONS, OptionBadge } from '../components/options';
 import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
@@ -81,7 +81,7 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
       )}
       {/* On very low screens the curiosity takes the place of the question. */}
       <div className={`flex shrink-0 items-center gap-4 pr-1 ${reveal?.curiosita ? 'short:hidden' : ''}`}>
-        {hasPresenter && <Gigi mood={mood} className="h-16 w-auto sm:h-24 wide:h-[9.5rem] short:h-[4.75rem]" />}
+        {hasPresenter && <Telio mood={mood} className="h-16 w-auto sm:h-24 wide:h-[9.5rem] short:h-[4.75rem]" />}
         <h1
           className={`pop relative flex-1 animate-rise rounded-3xl bg-cream px-4 py-2 text-center sm:px-5 sm:py-3 font-display leading-tight text-ink short:py-1.5 ${
             isLong ? 'text-xl sm:text-3xl wide:text-4xl short:text-2xl' : 'text-2xl sm:text-4xl wide:text-5xl short:text-3xl'

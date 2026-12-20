@@ -16,7 +16,7 @@ The same list, in Italian, is in the app at `/crediti`.
 
 ## Images and sounds
 
-The icons, Gigi and the game icons are drawn for this project. The sounds are synthesized in the browser: there are no audio files.
+The icons, Telio and the game icons are drawn for this project. The sounds are synthesized in the browser: there are no audio files.
 
 ## Libraries
 
