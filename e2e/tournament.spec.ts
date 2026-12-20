@@ -57,7 +57,7 @@ test('the host builds the lineup', async ({ game }) => {
 });
 
 test('a solo tournament survives a killed server, then ends on the podium', async ({ game }) => {
-  test.setTimeout(90_000);
+  test.slow();
   const host = await setUp(game);
   await button(host, 'Togli il gioco 3').click();
   const anna = await game.join(host, 'Anna');
