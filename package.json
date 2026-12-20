@@ -19,7 +19,8 @@
     "start": "npm start -w server",
     "typecheck": "npm run typecheck --workspaces && tsc -p .",
     "test": "vitest run",
-    "test:e2e": "npm run build && playwright test"
+    "test:e2e": "npm run build && playwright test",
+    "test:e2e:quick": "npm run build && playwright test --project=chrome-android --grep-invert @layout"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",

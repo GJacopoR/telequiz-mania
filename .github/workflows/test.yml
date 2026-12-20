@@ -30,9 +30,13 @@ jobs:
       - run: npm test
 
   browser:
-    name: Browser tests
+    name: Browser tests (${{ matrix.shard }}/2)
     # The layout tests measure text with the system font, and WebKit on macOS is closest to Safari on iPhone.
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -41,10 +45,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium webkit
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7

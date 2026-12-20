@@ -15,6 +15,11 @@ export default defineConfig<Options>({
   use: { trace: 'retain-on-failure' },
   projects: [
     { name: 'chrome-android', use: { browserName: 'chromium', phone: 'Pixel 7' } },
-    { name: 'safari-iphone', use: { browserName: 'webkit', phone: 'iPhone 13' } },
+    {
+      name: 'safari-iphone',
+      use: { browserName: 'webkit', phone: 'iPhone 13' },
+      // These check game logic, not the page: Chrome alone is enough.
+      testIgnore: ['auto.spec.ts', 'match.spec.ts', 'teams.spec.ts', 'tournament.spec.ts'],
+    },
   ],
 });

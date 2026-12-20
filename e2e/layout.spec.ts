@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
+import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
 import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startMatch, test } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
 
 for (const presenter of [false, true]) {
-  test(`host match screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+  test(`host match screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
     if (presenter) await button(host, 'Presentatore: OFF').click();
     const phone = await game.join(host, 'Zia Giuseppina');
@@ -36,7 +36,7 @@ for (const presenter of [false, true]) {
   });
 }
 
-test('player match screens fit in both orientations', async ({ game }) => {
+test('player match screens fit in both orientations', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   const phone = await game.join(host, 'Zia Giuseppina');
   await startMatch(host);
@@ -71,7 +71,7 @@ test('player match screens fit in both orientations', async ({ game }) => {
 });
 
 for (const presenter of [false, true]) {
-  test(`team host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+  test(`team host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     // Many fit checks, and a reveal that lasts 12 seconds when it has a curiosity.
     test.slow();
     const host = await game.openHost();
@@ -80,7 +80,7 @@ for (const presenter of [false, true]) {
     const phone = await game.join(host, 'Zia Giuseppina');
     await joinTeam(phone, 'Squadra Fucsia');
     for (const name of ['Nonno Ettore', 'Marco', 'Chiara']) await game.join(host, name);
-    await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
+    await expectFits(host, 'lobby', DESKTOP);
     await startMatch(host);
     await expectFits(host, 'question', [[390, 720], ...HOST_SIZES]);
     await answer(phone, 'right');
@@ -103,7 +103,7 @@ for (const presenter of [false, true]) {
   });
 }
 
-test('team player screens fit in both orientations', async ({ game }) => {
+test('team player screens fit in both orientations', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
@@ -132,10 +132,8 @@ test('team player screens fit in both orientations', async ({ game }) => {
   await expectFits(phone, 'final', [...PORTRAIT, ...ROTATED]);
 });
 
-const DESKTOP = [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]];
-
 for (const mode of ['Solo', 'Squadre']) {
-  test(`tournament screens fit, ${mode}`, async ({ game }) => {
+  test(`tournament screens fit, ${mode}`, { tag: '@layout' }, async ({ game }) => {
     test.slow();
     const host = await game.openHost();
     await button(host, 'Presentatore: OFF').click();
@@ -189,11 +187,11 @@ const stretchWord = (page: Page, letters: number) =>
   }, letters);
 
 for (const presenter of [false, true]) {
-  test(`catena host screens fit, presenter ${presenter ? 'on' : 'off'}`, async ({ game }) => {
+  test(`catena host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
     if (presenter) await button(host, 'Presentatore: OFF').click();
     await game.join(host, 'Zia Giuseppina');
-    await expectFits(host, 'lobby', [[1024, 700], [1280, 600], [1366, 650], [1920, 1080]]);
+    await expectFits(host, 'lobby', DESKTOP);
     await host.setViewportSize({ width: 1366, height: 650 });
     await startCatena(host);
     await expectFits(host, 'word with one letter', HOST_SIZES);
@@ -214,7 +212,7 @@ for (const presenter of [false, true]) {
   });
 }
 
-test('catena team screens fit', async ({ game }) => {
+test('catena team screens fit', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
@@ -239,7 +237,7 @@ test('catena team screens fit', async ({ game }) => {
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
 
-test('catena player screens fit, even above an open keyboard', async ({ game }) => {
+test('catena player screens fit, even above an open keyboard', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   const phone = await game.join(host, 'Zia Giuseppina');
   await startCatena(host);
