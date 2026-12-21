@@ -451,13 +451,13 @@
     "reviewed": true
   },
   {
-    "id": "filo",
-    "words": ["Ago", "Filo", "Spinato"],
+    "id": "lucchetto",
+    "words": ["Amore", "Lucchetto", "Bici"],
     "links": [
-      { "type": "frase", "text": "ago e filo" },
-      { "type": "frase", "text": "filo spinato" }
+      { "type": "frase", "text": "i lucchetti dell’amore" },
+      { "type": "frase", "text": "il lucchetto della bici" }
     ],
-    "accept": ["fili"],
+    "accept": ["lucchetti"],
     "source": "manuale",
     "reviewed": true
   },

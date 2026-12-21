@@ -11,6 +11,8 @@ type Item = Record<string, any>;
 const COMMON_FIELDS = ['id', 'source', 'reviewed'];
 const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'difficulty', 'theme', 'fact', 'curiosita'];
 const CHAIN_FIELDS = [...COMMON_FIELDS, 'words', 'links', 'accept'];
+const THREAD_FIELDS = [...COMMON_FIELDS, 'word', 'clues', 'accept', 'topic', 'difficulty'];
+const CLUE_FIELDS = ['word', 'type', 'text', 'field'];
 
 // Questions adapted from texts under this license live apart, with its notice.
 export const SHARE_ALIKE = 'cc-by-sa/';
@@ -31,6 +33,13 @@ const SOURCE_HOSTS = ['it.wikipedia.org', 'en.wikipedia.org', 'www.wikidata.org'
 // Enough for the longest match, or for two of them where a repeat would spoil the game.
 const MIN_QUESTIONS = Math.max(...MATCH_LENGTHS.quiz);
 const MIN_CHAINS = 2 * Math.max(...MATCH_LENGTHS.catena);
+// Il Filo Comune is not playable yet: twice its longest planned match.
+const MIN_THREADS = 16;
+
+// The mix asked for Il Filo Comune: few threads about cooking, few hard ones.
+const COOKING = 'cucina';
+const MAX_COOKING_THREADS = 0.3;
+const MAX_HARD_THREADS = 0.2;
 
 export const slug = (text: string) =>
   text
@@ -140,16 +149,81 @@ export function checkChain(item: Item): string[] {
   return errors;
 }
 
-// The state sent to players always carries these words and the ids of the chains already solved: a hidden word inside one of them is in plain sight.
-const SENT_WORDS = [...GAMES.filter((g) => g.available).map((g) => g.id), ...MATCH_FORMATS];
+// The state sent to players always carries these words and the ids of the items already solved: a hidden word inside one of them is in plain sight.
+// Every game counts, playable or not, so that a new game cannot give a word away.
+const SENT_WORDS = [...GAMES.map((g) => g.id), ...MATCH_FORMATS, 'solo', 'squadre', 'lobby', 'playing'];
 
-function findSentWords(chains: { file: string; item: Item }[]): string[] {
-  return chains.flatMap(({ file, item }) => {
-    const hidden = normalizeGuess(item.words[1]);
-    const others = [...chains.filter((c) => c.item !== item).map((c) => c.item.id as string), ...SENT_WORDS];
+function findSentWords(entries: { file: string; item: Item }[], hiddenOf: (item: Item) => string): string[] {
+  return entries.flatMap(({ file, item }) => {
+    const hidden = normalizeGuess(hiddenOf(item));
+    const others = [...entries.filter((e) => e.item !== item).map((e) => e.item.id as string), ...SENT_WORDS];
     const host = others.find((text) => normalizeGuess(text).includes(hidden));
     return host === undefined ? [] : [`${file}, ${item.id}: "${hidden}" è contenuto in "${host}": il test anti-cheat lo vedrebbe`];
   });
+}
+
+// How a link joins the clue to the hidden word, read from its text.
+const PREPOSITIONS = new Set(
+  'di da a in con su per tra fra del dello della dei degli delle dell al allo alla ai agli alle all dal dallo dalla dai dagli dalle dall nel nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull d col coi il lo la i gli le l un una uno sotto dopo'.split(' '),
+);
+
+export function shapeOf(word: string, clue: string, text: string) {
+  const tokens = text.split(/[^\p{L}]+/u).map(normalizeGuess).filter(Boolean);
+  const [hidden, given] = [stem(word), stem(clue.split(' ')[0])];
+  const h = tokens.findIndex((t) => t.includes(hidden));
+  const c = tokens.findIndex((t) => t.startsWith(given) || (given.length > 2 && t.includes(given)));
+  if (h < 0 || c < 0) return 'altro';
+  if (h === c) return 'parola composta';
+  const between = tokens.slice(Math.min(h, c) + 1, Math.max(h, c));
+  if (between.length === 0) return 'accostamento';
+  if (between.every((t) => ['e', 'o', 'ed'].includes(t))) return 'coppia';
+  if (between.every((t) => PREPOSITIONS.has(t))) return h < c ? 'parola + preposizione' : 'preposizione + parola';
+  return 'altro';
+}
+
+export function checkThread(item: Item): string[] {
+  const { word, clues, accept, topic, difficulty } = item;
+  const errors = checkCommon(item, THREAD_FIELDS);
+  if (item.source !== 'manuale' && !isSource(item.source)) errors.push('source deve essere "manuale" o un link https');
+  if (!isText(word) || !/^\p{L}{4,10}$/u.test(word)) return [...errors, 'la parola nascosta deve avere da 4 a 10 lettere'];
+  if (!isText(topic)) errors.push('manca topic');
+  if (![1, 2, 3].includes(difficulty)) errors.push('difficulty deve essere 1, 2 o 3');
+  const isClue = (c: unknown) => isObject(c) && Object.keys(c).length === CLUE_FIELDS.length && CLUE_FIELDS.every((key) => isText(c[key]));
+  if (!Array.isArray(clues) || clues.length !== 5 || !clues.every(isClue)) return [...errors, 'servono cinque indizi, ognuno con word, type, text e field'];
+
+  const taken = [word, ...clues.map((c) => c.word)].map(normalizeGuess);
+  if (hasRepeats(taken)) errors.push('indizio ripetuto');
+  // Each clue comes from another field, so the thread is not one topic in five words.
+  if (hasRepeats(clues.map((c) => c.field.toLowerCase()))) errors.push('due indizi nello stesso campo');
+  for (const { word: given, type, text } of clues) {
+    if (!LINK_TYPES.includes(type)) errors.push(`tipo sconosciuto per "${given}"`);
+    if (normalizeGuess(given).includes(stem(word))) errors.push(`"${given}" contiene la parola nascosta`);
+    for (const part of [word, given]) if (!normalizeGuess(text).includes(stem(part))) errors.push(`"${text}" non contiene "${part}"`);
+  }
+  // The same kind of link again and again makes the thread too easy.
+  const shapes = new Map<string, number>();
+  for (const shape of clues.map((c) => shapeOf(word, c.word, c.text))) shapes.set(shape, (shapes.get(shape) ?? 0) + 1);
+  for (const [shape, count] of shapes) {
+    if (shape !== 'altro' && count > (shape === 'parola composta' ? 1 : 2)) errors.push(`${count} legami di tipo "${shape}"`);
+  }
+
+  if (!Array.isArray(accept) || !accept.every(isText)) return [...errors, 'accept deve essere un elenco di parole'];
+  const variants = accept.map(normalizeGuess);
+  if (hasRepeats(variants)) errors.push('risposta accettata ripetuta');
+  if (variants.some((v) => taken.includes(v))) errors.push('accept ripete la parola o un indizio');
+  if (variants.some((v) => v[0] !== normalizeGuess(word)[0])) errors.push('accept deve iniziare con la stessa lettera');
+  return errors;
+}
+
+function checkMix(threads: Item[]): string[] {
+  const reviewed = threads.filter((t) => t.reviewed);
+  const over = (count: number, share: number) => count > share * reviewed.length;
+  const cooking = reviewed.filter((t) => t.topic === COOKING).length;
+  const hard = reviewed.filter((t) => t.difficulty === 3).length;
+  return [
+    ...(over(cooking, MAX_COOKING_THREADS) ? [`${cooking} fili su ${reviewed.length} di cucina: al massimo il ${MAX_COOKING_THREADS * 100}%`] : []),
+    ...(over(hard, MAX_HARD_THREADS) ? [`${hard} fili difficili su ${reviewed.length}: al massimo il ${MAX_HARD_THREADS * 100}%`] : []),
+  ];
 }
 
 // Lists the values found more than once, with where they are.
@@ -177,6 +251,8 @@ function checkItems(items: { file: string; item: unknown }[], check: (item: Item
 export interface Bank<T> {
   items: T[];
   errors: string[];
+  // Shown, but they do not stop the build.
+  warnings?: string[];
 }
 
 // Only reviewed items get in, without the fields that are there for the editors.
@@ -278,8 +354,32 @@ export function buildCatena(files: ContentFile[], excluded: string[] = []) {
       'coppia di parole': (c) => `${normalizeGuess(c.words[0])} ${normalizeGuess(c.words[2])}`,
     }),
   );
-  if (errors.length === 0) errors.push(...findSentWords(entries as { file: string; item: Item }[]));
+  if (errors.length === 0) errors.push(...findSentWords(entries as { file: string; item: Item }[], (c) => c.words[1]));
   return publish(entries.map((e) => e.item), errors, excluded, MIN_CHAINS, ({ id, words, links, accept }) => ({ id, words, links, accept }));
+}
+
+export function buildFilo(files: ContentFile[], excluded: string[] = [], chainWords: string[] = []) {
+  const errors: string[] = [];
+  const entries = files.flatMap(({ name, data }) => {
+    if (!Array.isArray(data)) errors.push(`${name}: serve un elenco di fili`);
+    return Array.isArray(data) ? data.map((item: unknown) => ({ file: name, item })) : [];
+  });
+  errors.push(...checkItems(entries, checkThread, { 'parola nascosta': (t) => normalizeGuess(t.word) }));
+  const threads = entries as { file: string; item: Item }[];
+  if (errors.length === 0) errors.push(...findSentWords(threads, (t) => t.word), ...checkMix(threads.map((t) => t.item)));
+  const bank = publish(threads.map((t) => t.item), errors, excluded, MIN_THREADS, ({ id, word, clues, accept, difficulty }) => ({
+    id,
+    word,
+    clues: clues.map(({ word: given, type, text }: Item) => ({ word: given, type, text })),
+    accept,
+    difficulty,
+  }));
+  // The same word in both games could come up twice in a tournament.
+  const inChains = new Set(chainWords.map(normalizeGuess));
+  const warnings = threads
+    .filter(({ item }) => isObject(item) && isText(item.word) && inChains.has(normalizeGuess(item.word)))
+    .map(({ file, item }) => `${file}, ${item.id}: "${item.word}" è anche una parola nascosta della Catena`);
+  return { ...bank, warnings };
 }
 
 // One item per line, so that changes are easy to review.
