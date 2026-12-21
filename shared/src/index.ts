@@ -1,5 +1,7 @@
 export type GameId = 'quiz' | 'catena' | 'dimmi' | 'lettere' | 'filo';
-export type PlayableGameId = 'quiz' | 'catena';
+export type PlayableGameId = 'quiz' | 'catena' | 'filo';
+// What the server can start. Temporary: Il Filo Comune has no screens yet, so GAMES still shows it as not available.
+export const PLAYABLE_GAMES: readonly PlayableGameId[] = ['quiz', 'catena', 'filo'];
 export type Phase = 'lobby' | 'playing';
 export type GameMode = 'solo' | 'squadre';
 export type TeamId = 'a' | 'b';
@@ -58,9 +60,10 @@ export interface RoomState {
 export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
   quiz: [5, 10, 15],
   catena: [5, 10, 15],
+  filo: [3, 5, 8],
 };
 
-export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole' };
+export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole', filo: 'parole' };
 
 export interface LineupEntry {
   gameId: PlayableGameId;
@@ -188,7 +191,59 @@ export interface CatenaStandingsStep extends CatenaBase {
 
 export type CatenaState = WordStep | WordRevealStep | CatenaStandingsStep;
 
-export type GameState = QuizState | CatenaState;
+// Il Filo Comune: a new clue every FILO_CLUE_SECONDS, then FILO_LAST_CLUE_SECONDS after the fifth.
+export const FILO_CLUES = 5;
+export const FILO_CLUE_SECONDS = 10;
+export const FILO_LAST_CLUE_SECONDS = 15;
+// The reveal shows five whole phrases.
+export const FILO_REVEAL_SECONDS = 10;
+// Points by how many clues were on screen when the word was guessed.
+export const FILO_CLUE_POINTS = [1000, 850, 700, 550, 400];
+export const FILO_MIN_POINTS = 200;
+// The clue that brings the length of the word, and the one that brings its first letter.
+export const FILO_LENGTH_AT_CLUE = 3;
+export const FILO_LETTER_AT_CLUE = 5;
+
+export interface ThreadClue {
+  word: string;
+  type: (typeof LINK_TYPES)[number];
+  text: string;
+}
+
+interface FiloBase extends Scoreboard {
+  kind: 'filo';
+  index: number;
+  total: number;
+}
+
+// The timing counts down to the next clue, or to the end of the word after the last one.
+export interface ClueStep extends FiloBase, Timing {
+  step: 'clue';
+  // Only the clues already shown.
+  clues: string[];
+  length: number | null;
+  letter: string | null;
+  solvedIds: string[];
+  wrongGuesses: number;
+  // Null in solo mode.
+  teamWrong: Record<TeamId, number> | null;
+}
+
+export interface ThreadRevealStep extends FiloBase {
+  step: 'reveal';
+  word: string;
+  clues: ThreadClue[];
+  // `shown`: the clues on screen when the player solved it, 0 if they did not.
+  results: { playerId: string; points: number; wrong: number; shown: number }[];
+}
+
+export interface FiloStandingsStep extends FiloBase {
+  step: 'leaderboard' | 'finished';
+}
+
+export type FiloState = ClueStep | ThreadRevealStep | FiloStandingsStep;
+
+export type GameState = QuizState | CatenaState | FiloState;
 
 // What a player, or their team, already did in the open round. Sent only to them.
 export interface CatenaOwn {
@@ -200,7 +255,16 @@ export interface CatenaOwn {
   // The answer, once guessed.
   word: string | null;
 }
-export type OwnMove = { kind: 'quiz'; choice: number } | CatenaOwn;
+// What a player, or their team, already did on the word on screen. Sent only to them.
+export interface FiloOwn {
+  kind: 'filo';
+  wrong: number;
+  tried: string[];
+  isBlocked: boolean;
+  // The answer, once guessed.
+  word: string | null;
+}
+export type OwnMove = { kind: 'quiz'; choice: number } | CatenaOwn | FiloOwn;
 
 export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'TOO_FAST' | 'NOT_ALLOWED';
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
@@ -208,7 +272,7 @@ export type HostJoinResult = Result<{ room: RoomState; joinUrl: string | null }>
 export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerResumeResult = Result<{ playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerAnswerResult = Result<{ choice: number }>;
-export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn }>;
+export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn | FiloOwn }>;
 type Ack<R = Result> = (result: R) => void;
 
 export interface ClientToServerEvents {

@@ -13,12 +13,15 @@ export function HostGame({ game, players, tournament }: { game: GameState; playe
   useCatenaSounds(game);
   useSpeech(cue, () => presenterLine(game, tournament), SPEECH_DELAY[game.step]);
 
+  // Il Filo Comune has no screens yet.
+  if (game.kind === 'filo') return null;
   return game.kind === 'quiz' ? <HostQuiz quiz={game} players={players} /> : <HostCatena game={game} players={players} />;
 }
 
 const STEP_SOUNDS = {
   question: playQuestion,
   word: playQuestion,
+  clue: null,
   reveal: playReveal,
   leaderboard: null,
   finished: playFanfare,
@@ -53,4 +56,4 @@ function useCatenaSounds(game: GameState) {
 }
 
 // Lets each sound effect finish before the presenter talks.
-const SPEECH_DELAY = { question: 650, word: 650, reveal: 750, leaderboard: 250, finished: 2300 };
+const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };

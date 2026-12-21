@@ -131,6 +131,8 @@ function catenaLine(game: CatenaState): string {
 export const hintLine = () => pick(HINT);
 
 export function presenterLine(game: GameState, tournament: TournamentState | null = null) {
+  // Il Filo Comune has no lines yet.
+  if (game.kind === 'filo') return '';
   const line = game.kind === 'quiz' ? quizLine(game) : catenaLine(game);
   const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word');
   return tournament && isOpening ? `Gioco ${tournament.played + 1} di ${tournament.lineup.length}. ${line}` : line;

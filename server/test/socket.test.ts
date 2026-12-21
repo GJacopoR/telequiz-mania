@@ -17,7 +17,7 @@ import catena from '../src/bank/catena.json';
 import quiz from '../src/bank/quiz.json';
 import { SavedRoom } from '../src/saved-room';
 import { attachSocketServer } from '../src/socket';
-import { correctChoice, hiddenWord, leaksWord, wrongChoice } from './helpers';
+import { correctChoice, hiddenWord, leaksWord, threadAt, wrongChoice } from './helpers';
 
 type Client = Socket<ServerToClientEvents, ClientToServerEvents> & { state?: RoomState };
 
@@ -267,6 +267,28 @@ describe('catena', () => {
     await host.emitWithAck('host:hint');
     await vi.waitFor(() => expect(own).toMatchObject({ anna: { wrong: 0 }, bruno: { wrong: 0 } }));
     expect(own.anna).toMatchObject({ prefix: hiddenWord(anna.client.state!).slice(0, 2).toUpperCase() });
+  });
+});
+
+describe('il filo comune', () => {
+  it('takes guesses and the host help, and sends each player only their own move', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    const bruno = await connectPlayer('Bruno');
+    const own: Record<string, unknown> = {};
+    anna.client.on('player:own', (move) => (own.anna = move));
+    bruno.client.on('player:own', (move) => (own.bruno = move));
+    await host.emitWithAck('host:selectGame', { gameId: 'filo' });
+    await host.emitWithAck('host:startGame');
+    await waitForStep(anna.client, 'clue');
+    const word = threadAt(anna.client.state!).word;
+
+    expect(await raw(anna.client, 'player:guess', { index: 0, text: 'zzzprova' })).toMatchObject({ ok: true, outcome: 'wrong', own: { kind: 'filo', wrong: 1 } });
+    await host.emitWithAck('host:hint');
+    await vi.waitFor(() => expect(bruno.client.state?.game).toMatchObject({ clues: { length: 2 } }));
+    expect(JSON.stringify(own.bruno ?? {})).not.toContain('zzzprova');
+    expect(await raw(bruno.client, 'player:guess', { index: 0, text: word })).toMatchObject({ ok: true, outcome: 'right', own: { word } });
+    expect(leaksWord(JSON.stringify(anna.client.state), word)).toBe(false);
   });
 });
 

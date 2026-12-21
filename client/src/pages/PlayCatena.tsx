@@ -76,7 +76,7 @@ function GuessForm({ game, own, isOpen }: { game: WordStep; own: CatenaOwn | nul
     const reply = await playerGuess(game.index, guess);
     isSending.current = false;
     if (typeof reply === 'string') return setMessage(reply);
-    if (reply.outcome === 'right') return;
+    if (reply.outcome === 'right' || reply.own.kind !== 'catena') return;
     const lettersBefore = Math.max(own?.prefix.length ?? 0, game.prefix.length);
     setMessage(reply.outcome === 'repeated' ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.` : describeMiss(guess, reply.own, lettersBefore));
     setText('');
