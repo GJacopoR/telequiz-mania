@@ -40,6 +40,7 @@
   {"id":"acqua","words":["Bicchiere","Acqua","Gola"],"links":[{"type":"modo di dire","text":"affogare in un bicchiere d’acqua"},{"type":"modo di dire","text":"avere l’acqua alla gola"}],"accept":[]},
   {"id":"regalo","words":["Carta","Regalo","Compleanno"],"links":[{"type":"frase","text":"carta regalo"},{"type":"frase","text":"regalo di compleanno"}],"accept":["regali"]},
   {"id":"fulmine","words":["Colpo","Fulmine","Sereno"],"links":[{"type":"modo di dire","text":"colpo di fulmine"},{"type":"modo di dire","text":"un fulmine a ciel sereno"}],"accept":["fulmini"]},
+  {"id":"lucchetto","words":["Amore","Lucchetto","Bici"],"links":[{"type":"frase","text":"i lucchetti dell’amore"},{"type":"frase","text":"il lucchetto della bici"}],"accept":["lucchetti"]},
   {"id":"nera","words":["Cintura","Nera","Pecora"],"links":[{"type":"frase","text":"cintura nera"},{"type":"modo di dire","text":"la pecora nera della famiglia"}],"accept":["nero"]},
   {"id":"polvere","words":["Aspira","Polvere","Stelle"],"links":[{"type":"parola composta","text":"aspirapolvere"},{"type":"frase","text":"polvere di stelle"}],"accept":["polveri"]},
   {"id":"citta","words":["Centro","Città","Fantasma"],"links":[{"type":"frase","text":"centro città"},{"type":"frase","text":"città fantasma"}],"accept":[]},

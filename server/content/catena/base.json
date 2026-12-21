@@ -459,7 +459,7 @@
     ],
     "accept": ["lucchetti"],
     "source": "manuale",
-    "reviewed": false
+    "reviewed": true
   },
   {
     "id": "nera",
