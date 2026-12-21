@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { GAMES, MATCH_UNITS, NICKNAME_MAX, ROOM_CODE_LENGTH, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_UNITS, NICKNAME_MAX, ROOM_CODE_LENGTH, type Intro, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameIcon } from '../components/GameIcon';
 import { Logo } from '../components/Logo';
@@ -9,6 +9,7 @@ import { useConnection } from '../socket';
 import { playerJoin, playerLeave, playerResume, useStore } from '../store';
 import { PlayGame } from './PlayGame';
 import { PlayTournament } from './PlayTournament';
+import '../update';
 
 export default function Play() {
   useConnection(playerResume);
@@ -30,6 +31,7 @@ export default function Play() {
 }
 
 function Session({ room }: { room: RoomState | null }) {
+  if (room?.intro) return <IntroWait intro={room.intro} />;
   if (room?.game) return <PlayGame game={room.game} />;
   if (room?.tournament) return <PlayTournament tournament={room.tournament} />;
   if (room) return <WaitingRoom room={room} />;
@@ -37,6 +39,23 @@ function Session({ room }: { room: RoomState | null }) {
     <p role="status" className="m-auto text-center font-display text-3xl">
       Rientro in studio…
     </p>
+  );
+}
+
+function IntroWait({ intro }: { intro: Intro }) {
+  const { title } = GAMES.find((g) => g.id === intro.gameId)!;
+  const icons = intro.lineup ?? [intro.gameId];
+
+  return (
+    <section role="status" className="pop m-auto flex w-full max-w-md animate-pop flex-col items-center gap-3 rounded-3xl bg-cream p-6 text-center text-ink short:max-w-2xl short:p-4">
+      <div className="flex justify-center gap-2">
+        {icons.map((gameId, i) => (
+          <GameIcon key={i} gameId={gameId} className={icons.length > 3 ? 'h-12 w-12' : 'h-16 w-16 short:h-12 short:w-12'} />
+        ))}
+      </div>
+      <h1 className="font-display text-3xl leading-tight">{intro.kind === 'rules' ? `Telio spiega ${title}` : 'Telio presenta la sfida'}</h1>
+      <p className="text-xl font-bold leading-snug text-plum">Guarda la TV: si comincia tra poco.</p>
+    </section>
   );
 }
 

@@ -20,6 +20,7 @@ import {
   type TeamStanding,
 } from '@telequiz/shared';
 import { ACK_TIMEOUT, socket } from './socket';
+import { isPresenterOn } from './speech';
 
 const TOKEN_KEY = 'telequiz:playerToken';
 const NICKNAME_KEY = 'telequiz:nickname';
@@ -82,7 +83,9 @@ const ignoreAck = () => {};
 
 export async function hostJoin() {
   const res: HostJoinResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('host:join');
-  if (res.ok) receiveRoom(res.room, { joinUrl: res.joinUrl });
+  if (!res.ok) return;
+  receiveRoom(res.room, { joinUrl: res.joinUrl });
+  setPresenter(isPresenterOn());
 }
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
@@ -103,6 +106,9 @@ export const nextStep = () => socket.emit('host:next', ignoreAck);
 export const playAgain = () => socket.emit('host:playAgain', ignoreAck);
 export const backToLobby = () => socket.emit('host:backToLobby', ignoreAck);
 export const removePlayer = (playerId: string) => socket.emit('host:removePlayer', { playerId }, ignoreAck);
+export const extendAuto = () => socket.emit('host:extendAuto', ignoreAck);
+export const setPresenter = (isOn: boolean) => socket.emit('host:setPresenter', { isOn }, ignoreAck);
+export const endIntro = (id: number, isSkipped: boolean) => socket.emit('host:endIntro', { id, isSkipped }, ignoreAck);
 
 export async function playerResume() {
   const { playerToken } = getState();

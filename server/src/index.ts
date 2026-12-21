@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import express from 'express';
@@ -23,7 +24,10 @@ const savedRoom = new SavedRoom(join(dataDir, 'tournament.json'));
 const history = new History(join(dataDir, 'history.json'));
 // Kept with the content, so that a report can be committed and shared.
 const blacklist = new Blacklist(process.env.BLACKLIST ?? join(import.meta.dirname, '../content/blacklist.json'));
-const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history, blacklist);
+const dist = join(clientDir, 'dist');
+// Clients built from other code reload when they reach the lobby. BUILD_ID stands in for it in the browser tests.
+const build = isDev ? null : (process.env.BUILD_ID ?? JSON.parse(readFileSync(join(dist, 'version.json'), 'utf8')).build);
+const { room } = attachSocketServer(httpServer, getJoinUrl, savedRoom, history, blacklist, build);
 
 if (isDev) {
   // Removes a service worker left on this origin by a previous production run.
@@ -43,7 +47,6 @@ if (isDev) {
   });
   app.use(vite.middlewares);
 } else {
-  const dist = join(clientDir, 'dist');
   // File names in assets contain a content hash, so browsers can keep them forever.
   app.use('/assets', express.static(join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
   app.use(express.static(dist));

@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import type { GameState, Player, TournamentState } from '@telequiz/shared';
-import { clueLine, hintLine, presenterLine } from '../presenter';
+import { SPEECH_DELAY, clueLine, hintLine, presenterLine } from '../presenter';
 import { playChain, playFanfare, playHint, playQuestion, playReveal, playWrong } from '../sound';
 import { speak, usePresenter, useSpeech } from '../speech';
+import { useStore } from '../store';
 import { HostCatena } from './HostCatena';
 import { HostFilo, hintTime } from './HostFilo';
 import { HostQuiz } from './HostQuiz';
@@ -13,7 +14,7 @@ export function HostGame({ game, players, tournament }: { game: GameState; playe
   useStepSounds(game, cue);
   useCatenaSounds(game);
   useFiloSounds(game);
-  useSpeech(cue, () => presenterLine(game, tournament), SPEECH_DELAY[game.step]);
+  useSpeech(cue, () => presenterLine(game, tournament, useStore.getState().room?.isAuto), SPEECH_DELAY[game.step]);
 
   if (game.kind === 'quiz') return <HostQuiz quiz={game} players={players} />;
   return game.kind === 'catena' ? <HostCatena game={game} players={players} /> : <HostFilo game={game} players={players} />;
@@ -57,7 +58,6 @@ function useCatenaSounds(game: GameState) {
 }
 
 // Lets each sound effect finish before the presenter talks.
-const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };
 
 // Every clue after the first: a sound, and Telio reads it.
 function useFiloSounds(game: GameState) {

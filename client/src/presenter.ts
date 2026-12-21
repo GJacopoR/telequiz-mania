@@ -1,11 +1,20 @@
 import {
+  AUTO_LEADERBOARD_MS,
+  AUTO_PODIUM_MS,
+  AUTO_STANDINGS_MS,
   FILO_LENGTH_AT_CLUE,
   FILO_LETTER_AT_CLUE,
   GAMES,
+  JOKE_EXTRA_MS,
+  QUIZ_REVEAL_MS,
+  TEAMS,
   type CatenaState,
   type ClueStep,
   type FiloState,
+  type GameMode,
   type GameState,
+  type Intro,
+  type PlayableGameId,
   type QuizState,
   type RevealStep,
   type Scoreboard,
@@ -29,9 +38,80 @@ const FIRST = ['Si comincia! Ecco la prima domanda.', 'Benvenuti in studio! Prim
 const NEXT = ['Ecco la prossima domanda!', 'Si continua!', 'Andiamo avanti!', 'Pronti? Si riparte!', 'Occhio a questa!'];
 const LAST = ['Attenzione, ultima domanda della partita!', 'Ci siamo, è l’ultima domanda!'];
 
-const ALL_RIGHT = ['Nessun errore, complimenti!', 'En plein! Che spettacolo!'];
-const SOME_RIGHT = ['Complimenti a chi l’ha presa!', 'Questa era insidiosa!', 'Non era facile!'];
-const NONE_RIGHT = ['Ahi ahi, stavolta nessuno!', 'Era davvero difficile!', 'Ci rifacciamo alla prossima!'];
+// Jokes: each one at most once per match, and only if the whole line fits before the next screen.
+const ALL_RIGHT = ['Nessun errore, complimenti!', 'En plein! Che spettacolo!', 'Tutti giusti! Che cervelloni!', 'Risposta perfetta per tutti!'];
+const SOME_RIGHT = [
+  'Complimenti a chi l’ha presa!',
+  'Questa era insidiosa!',
+  'Non era facile!',
+  'Bel colpo per chi l’ha indovinata!',
+  'Domanda furbetta, eh?',
+];
+const NONE_RIGHT = [
+  'Ahi ahi, stavolta nessuno!',
+  'Era davvero difficile!',
+  'Ci rifacciamo alla prossima!',
+  'Difficile anche per me, e ho le risposte!',
+  'Domanda tosta: la teniamo per i campioni!',
+];
+const CLOSE_RACE = [
+  'Che testa a testa! Qui non si annoia nessuno.',
+  'Distacchi minimi: è tutto ancora aperto!',
+  'Pochi punti: la prossima cambia tutto!',
+];
+const RUNAWAY = [
+  'Bella fuga, ma la partita è ancora lunga!',
+  'Chi insegue non molli: c’è ancora tempo!',
+  'Occhio, lassù: dietro si stanno scaldando!',
+];
+const TEAM_RACE = ['Che sfida tra Fucsia e Turchese!', 'Squadre, fate gruppo: si vince insieme!'];
+const ABOUT_TELIO = [
+  'Io intanto mi sistemo la cravatta.',
+  'Che emozione, mi tremano le sopracciglia!',
+  'Faccio il tifo per tutti, giuro!',
+  'Un sorso d’acqua e si riparte!',
+  'Se giocassi anch’io, sarei ultimo!',
+];
+const PODIUM = [
+  'Che partita! Sono senza parole… quasi.',
+  'Applausi anche a chi tifava dal divano!',
+  'Grazie, siete un pubblico fantastico!',
+  'Il vero premio è aver giocato insieme!',
+];
+const BETWEEN_GAMES = ['Il torneo si scalda!', 'Gioco nuovo, tutto può cambiare!', 'Chi è indietro può ancora rimontare!'];
+export const JOKES = [ALL_RIGHT, SOME_RIGHT, NONE_RIGHT, CLOSE_RACE, RUNAWAY, TEAM_RACE, ABOUT_TELIO, PODIUM, BETWEEN_GAMES].flat();
+// At most this many points between the first two make a close race.
+const CLOSE_RACE_POINTS = 500;
+
+// Each step is read after its sound.
+export const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };
+export const STANDINGS_DELAY = 900;
+// Telio's voice reads about this many characters a second.
+const CHARS_PER_SECOND = 14;
+const MARGIN_MS = 1_000;
+
+export const fitsScreen = (line: string, delayMs: number, screenMs: number) =>
+  delayMs + (line.length / CHARS_PER_SECOND) * 1000 <= screenMs - MARGIN_MS;
+
+const usedJokes = new Set<string>();
+// The jokes between the games of a tournament, which spans several matches.
+const usedTournamentJokes = new Set<string>();
+
+let extendScreen = () => {};
+// Called when a joke makes an automatic screen longer.
+export const onExtendScreen = (extend: () => void) => (extendScreen = extend);
+
+// In automatic mode a screen without game timers gets JOKE_EXTRA_MS more, but only when Telio adds a joke.
+function withJoke(used: Set<string>, jokes: string[], [delayMs, screenMs]: [number, number], before: string, after = '', isAuto = false) {
+  const join = (joke: string) => [before, joke, after].filter(Boolean).join(' ');
+  const budget = screenMs + (isAuto ? JOKE_EXTRA_MS : 0);
+  const fitting = jokes.filter((joke) => !used.has(joke) && fitsScreen(join(joke), delayMs, budget));
+  if (fitting.length === 0) return join('');
+  const joke = fitting[Math.floor(Math.random() * fitting.length)];
+  used.add(joke);
+  if (isAuto) extendScreen();
+  return join(joke);
+}
 
 const ORDINALS = ['', 'In testa', 'Al secondo posto', 'Al terzo posto'];
 
@@ -47,8 +127,17 @@ function revealLine({ question, correctIndex, picks, results, curiosita }: Revea
   if (curiosita) return `${question.options[correctIndex]}! ${curiosita}`;
   const right = picks[correctIndex];
   const quips = right === 0 ? NONE_RIGHT : right === results.length ? ALL_RIGHT : SOME_RIGHT;
-  return `La risposta giusta è: ${question.options[correctIndex]}. ${pick(quips)}`;
+  return withJoke(usedJokes, quips, [SPEECH_DELAY.reveal, QUIZ_REVEAL_MS], `La risposta giusta è: ${question.options[correctIndex]}.`);
 }
+
+function raceJokes({ standings, teams }: Scoreboard) {
+  if (teams) return [...TEAM_RACE, ...ABOUT_TELIO];
+  const [first, second] = standings.filter((s) => s.score > 0).map((s) => s.score);
+  if (second === undefined) return ABOUT_TELIO;
+  return [...(first - second <= CLOSE_RACE_POINTS ? CLOSE_RACE : RUNAWAY), ...ABOUT_TELIO];
+}
+
+
 
 function teamLeaderboardLine([first, second]: TeamStanding[]) {
   if (first.score === 0) return 'Squadre ancora a zero: si può solo salire!';
@@ -171,10 +260,50 @@ export function clueLine(game: ClueStep, isHint = false) {
 
 export const hintLine = () => pick(HINT);
 
-export function presenterLine(game: GameState, tournament: TournamentState | null = null) {
-  const line = game.kind === 'quiz' ? quizLine(game) : game.kind === 'catena' ? catenaLine(game) : filoLine(game);
+let hasJustExplained = false;
+// Telio has just said the game's number with its rules.
+export const markRulesSpoken = () => (hasJustExplained = true);
+
+export function presenterLine(game: GameState, tournament: TournamentState | null = null, isAuto = false) {
+  if (game.step === 'leaderboard') {
+    return withJoke(usedJokes, raceJokes(game), [SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS], leaderboardLine(game), '', isAuto);
+  }
+  if (game.step === 'finished') return withJoke(usedJokes, PODIUM, [SPEECH_DELAY.finished, AUTO_PODIUM_MS], winnerLine(game), '', isAuto);
   const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word' || game.step === 'clue');
-  return tournament && isOpening ? `Gioco ${tournament.played + 1} di ${tournament.lineup.length}. ${line}` : line;
+  if (isOpening) usedJokes.clear();
+  const line = game.kind === 'quiz' ? quizLine(game) : game.kind === 'catena' ? catenaLine(game) : filoLine(game);
+  const hasNumber = tournament && isOpening && !hasJustExplained;
+  if (isOpening) hasJustExplained = false;
+  return hasNumber ? `Gioco ${tournament.played + 1} di ${tournament.lineup.length}. ${line}` : line;
+}
+
+const OPENING = 'Ciao a tutti, benvenuti a Telequiz Mania! Sono Telio, il vostro presentatore.';
+const HOW_TO_PLAY: Record<PlayableGameId, string> = {
+  quiz: 'Oggi si gioca al Quiz a risposta multipla: quattro risposte per ogni domanda, si sceglie sul telefono. Giusto e veloce vale di più.',
+  catena:
+    'Oggi si gioca alla Catena di Parole: trovate la parola che unisce le due sullo schermo. Ogni errore costa punti, ma regala una lettera.',
+  filo: 'Oggi si gioca al Filo Comune: cinque indizi, uno alla volta, e una sola parola che li lega tutti. Meno indizi vi servono, più punti fate.',
+};
+const RULES: Record<PlayableGameId, string> = {
+  quiz: 'Quattro risposte per ogni domanda: giusto e veloce vale di più. Via!',
+  catena: 'Trovate la parola che unisce le due sullo schermo: ogni errore costa punti, ma regala una lettera. Via!',
+  filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate. Via!',
+};
+const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune' };
+const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune' };
+const COUNTS = ['', 'un', 'due', 'tre', 'quattro', 'cinque'];
+
+// The tournament opening leaves the rules to each game.
+function lineupLine(lineup: PlayableGameId[]) {
+  const names = lineup.map((id, i) => `${lineup.indexOf(id) < i ? 'ancora ' : ''}${SHORT_NAMES[id]}`);
+  const list = `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
+  return `Oggi c’è il torneo, in ${COUNTS[lineup.length]} giochi: ${list}. In ogni gioco, più in alto arrivate, più punti in classifica.`;
+}
+
+export function introLine({ kind, gameId, lineup, number }: Intro, mode: GameMode) {
+  if (kind === 'rules') return `${number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`} ${RULES[gameId]}`;
+  const teams = mode === 'squadre' ? ` A squadre: ${TEAMS[0].shortName} contro ${TEAMS[1].shortName}!` : '';
+  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : HOW_TO_PLAY[gameId]} Pronti? Via!`;
 }
 
 function tournamentLeaders({ standings, teams }: Scoreboard) {
@@ -199,10 +328,14 @@ function tournamentWinner({ standings, teams }: Scoreboard) {
   return `Il torneo è finito! ${result}${mvp} Un grande applauso!`;
 }
 
-export function tournamentLine(tournament: TournamentState) {
+export function tournamentLine(tournament: TournamentState, isAuto = false) {
   const { lineup, played } = tournament;
   if (played === lineup.length) return tournamentWinner(tournament);
   const { title } = GAMES.find((g) => g.id === lineup[played].gameId)!;
-  if (played === 0) return `Benvenuti al torneo! Si parte con ${title}.`;
-  return `Classifica del torneo. ${tournamentLeaders(tournament)} Prossimo gioco: ${title}.`;
+  if (played === 0) {
+    usedTournamentJokes.clear();
+    return `Benvenuti al torneo! Si parte con ${title}.`;
+  }
+  const before = `Classifica del torneo. ${tournamentLeaders(tournament)}`;
+  return withJoke(usedTournamentJokes, BETWEEN_GAMES, [STANDINGS_DELAY, AUTO_STANDINGS_MS], before, `Prossimo gioco: ${title}.`, isAuto);
 }
