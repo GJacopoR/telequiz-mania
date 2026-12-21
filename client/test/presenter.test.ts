@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { CatenaState, QuizState, Standing, TeamStanding, TournamentState } from '@telequiz/shared';
-import { presenterLine, tournamentLine } from '../src/presenter';
+import type { CatenaState, ClueStep, FiloState, QuizState, Standing, TeamStanding, TournamentState } from '@telequiz/shared';
+import { clueLine, presenterLine, tournamentLine } from '../src/presenter';
 
 const standings = (...players: [nickname: string, score: number, rank: number][]): Standing[] =>
   players.map(([nickname, score, rank]) => ({ playerId: nickname, nickname, score, rank }));
@@ -19,7 +19,7 @@ const revealWith = (right: number, players: number): QuizState => ({
 const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
-const variants = (quiz: QuizState | CatenaState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
+const variants = (quiz: QuizState | CatenaState | FiloState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
 
 describe('questions', () => {
   it('always reads the question', () => {
@@ -196,5 +196,44 @@ describe('catena', () => {
     const list = standings(['Anna', 3000, 1], ['Bruno', 10, 2]);
     expect(presenterLine({ ...base, step: 'finished', index: 9, standings: list })).toContain('Vince Anna con 3000 punti');
     expect(presenterLine({ ...base, step: 'leaderboard', index: 4, standings: list })).toContain('In testa Anna');
+  });
+});
+
+describe('filo', () => {
+  const base = { kind: 'filo' as const, total: 10, standings: [], teams: null };
+  const CLUES = ['Pesce', 'Quarto', 'Sbarco', 'Miele', 'Park'];
+  const clueAt = (index: number, shown = 1): ClueStep => ({
+    ...base, step: 'clue', index, clues: CLUES.slice(0, shown), length: shown >= 3 ? 4 : null, letter: shown >= 5 ? 'L' : null,
+    solvedIds: [], wrongGuesses: 0, teamWrong: null, endsAt: 0, durationMs: 10_000, serverNow: 0,
+  });
+  const revealWithSolved = (solved: number): FiloState => ({
+    ...base, step: 'reveal', index: 0, word: 'Luna',
+    clues: CLUES.map((word) => ({ word, type: 'frase', text: `${word.toLowerCase()} luna` })),
+    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0, shown: i < solved ? 1 : 0 })),
+  });
+
+  it('opens each word with its first clue, and names only the first and the last thread', () => {
+    for (const line of variants(clueAt(4))) expect(line).toMatch(/ Il primo indizio è: Pesce\.$/);
+    expect(variants(clueAt(0)).every((l) => /primo filo/i.test(l))).toBe(true);
+    expect(variants(clueAt(4)).some((l) => /(primo|ultimo) filo/i.test(l))).toBe(false);
+    expect(variants(clueAt(9)).every((l) => /ultimo filo/i.test(l))).toBe(true);
+  });
+
+  it('reads each new clue, the length with the third and the first letter with the fifth', () => {
+    expect(clueLine(clueAt(0, 2))).toBe('Quarto.');
+    expect(clueLine(clueAt(0, 3))).toBe('Sbarco. Sono 4 lettere.');
+    expect(clueLine(clueAt(0, 5))).toBe('Park. Inizia per L.');
+    expect(clueLine(clueAt(0, 4), true)).toMatch(/^.+ Miele\.$/);
+  });
+
+  it('says the word and how many guessed it, leaving the five phrases on screen', () => {
+    expect(presenterLine(revealWithSolved(1))).toBe('Era Luna! Indovinata da 1.');
+    expect(presenterLine(revealWithSolved(0))).toBe('Nessuno! Era Luna.');
+    expect(presenterLine(revealWithSolved(3))).toBe('Perfetto! Era Luna! Indovinata da 3.');
+  });
+
+  it('names the team that scored', () => {
+    const teams: TeamStanding[] = [{ teamId: 'a', score: 1000, rank: 1, gained: 1000 }, { teamId: 'b', score: 0, rank: 2, gained: 0 }];
+    expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Luna! Punto alla Squadra Fucsia!');
   });
 });

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import type { GameState, Player, TournamentState } from '@telequiz/shared';
-import { hintLine, presenterLine } from '../presenter';
+import { clueLine, hintLine, presenterLine } from '../presenter';
 import { playChain, playFanfare, playHint, playQuestion, playReveal, playWrong } from '../sound';
 import { speak, usePresenter, useSpeech } from '../speech';
 import { HostCatena } from './HostCatena';
+import { HostFilo, hintTime } from './HostFilo';
 import { HostQuiz } from './HostQuiz';
 
 export function HostGame({ game, players, tournament }: { game: GameState; players: Player[]; tournament: TournamentState | null }) {
@@ -11,17 +12,17 @@ export function HostGame({ game, players, tournament }: { game: GameState; playe
   const cue = `${game.step}-${game.index}`;
   useStepSounds(game, cue);
   useCatenaSounds(game);
+  useFiloSounds(game);
   useSpeech(cue, () => presenterLine(game, tournament), SPEECH_DELAY[game.step]);
 
-  // Il Filo Comune has no screens yet.
-  if (game.kind === 'filo') return null;
-  return game.kind === 'quiz' ? <HostQuiz quiz={game} players={players} /> : <HostCatena game={game} players={players} />;
+  if (game.kind === 'quiz') return <HostQuiz quiz={game} players={players} />;
+  return game.kind === 'catena' ? <HostCatena game={game} players={players} /> : <HostFilo game={game} players={players} />;
 }
 
 const STEP_SOUNDS = {
   question: playQuestion,
   word: playQuestion,
-  clue: null,
+  clue: playQuestion,
   reveal: playReveal,
   leaderboard: null,
   finished: playFanfare,
@@ -57,3 +58,20 @@ function useCatenaSounds(game: GameState) {
 
 // Lets each sound effect finish before the presenter talks.
 const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };
+
+// Every clue after the first: a sound, and Telio reads it.
+function useFiloSounds(game: GameState) {
+  const clue = game.kind === 'filo' && game.step === 'clue' ? game : null;
+  const shown = clue?.clues.length ?? 0;
+  const wrongGuesses = clue?.wrongGuesses ?? 0;
+
+  useEffect(() => {
+    if (!clue || shown <= 1) return;
+    playHint();
+    speak(clueLine(clue, Date.now() - hintTime.current < 2_000), 350);
+  }, [shown]);
+
+  useEffect(() => {
+    if (wrongGuesses > 0) playWrong();
+  }, [wrongGuesses]);
+}

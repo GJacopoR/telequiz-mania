@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import chains from '../server/src/bank/catena.json' with { type: 'json' };
+import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import bank from '../server/src/bank/quiz.json' with { type: 'json' };
 
 export interface Options {
@@ -168,4 +169,17 @@ export async function guess(phone: Page, word: string) {
 export async function expectLetters(page: Page, letters: string) {
   const tiles = page.getByRole('img', { name: `Inizia per ${letters.toUpperCase()}`, exact: true });
   await expect(tiles.locator('> *')).toHaveText([...letters.toUpperCase()]);
+}
+
+export async function startFilo(host: Page, length = 5) {
+  await button(host, 'Il Filo Comune').click();
+  await button(host, new RegExp(`^${length}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
+}
+
+// No two threads open with the same clue.
+export async function threadOf(page: Page) {
+  const first = (await page.locator('[data-clue]').first().textContent())!.trim();
+  return threads.find((t) => first.startsWith(t.clues[0].word))!;
 }

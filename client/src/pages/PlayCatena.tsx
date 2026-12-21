@@ -1,19 +1,15 @@
-import { useRef, useState, type FormEvent } from 'react';
 import {
-  GUESS_MAX,
-  MAX_WRONG_GUESSES,
   wrongGuessPenalty,
-  type CatenaOwn,
   type Standing,
   type TeamStanding,
   type WordRevealStep,
   type WordStep,
 } from '@telequiz/shared';
-import { Button } from '../components/Button';
+import { GuessForm } from '../components/GuessForm';
 import { LetterTiles } from '../components/LetterTiles';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
 import { TimerBar, useSecondsLeft } from '../components/Timer';
-import { playerGuess, useMyTeam, useStore } from '../store';
+import { useMyTeam, useStore } from '../store';
 import { teamOf } from '../teams';
 
 export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
@@ -44,82 +40,15 @@ export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
           Indovinato! In attesa degli altri…
         </p>
       ) : (
-        <GuessForm game={game} own={own} isOpen={seconds > 0} />
+        <GuessForm
+          index={game.index}
+          own={own}
+          isOpen={seconds > 0}
+          prompt="Che parola le unisce?"
+          extraEffect={(next) => next.kind === 'catena' && next.prefix.length > prefix.length && 'una lettera in più'}
+        />
       )}
     </div>
-  );
-}
-
-function describeMiss(text: string, own: CatenaOwn, lettersBefore: number) {
-  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(own.wrong - 1);
-  const effects = [lost > 0 && `−${lost} punti`, own.prefix.length > lettersBefore && 'una lettera in più'].filter(Boolean);
-  const left = MAX_WRONG_GUESSES - own.wrong;
-  const warning = left > 3 ? '' : left === 1 ? ' Ultimo tentativo!' : ` Restano ${left} tentativi.`;
-  return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
-}
-
-function GuessForm({ game, own, isOpen }: { game: WordStep; own: CatenaOwn | null; isOpen: boolean }) {
-  const online = useStore((s) => s.online);
-  const [text, setText] = useState('');
-  const [message, setMessage] = useState('Che parola le unisce?');
-  const isSending = useRef(false);
-  const isTeamGame = useMyTeam() !== null;
-  const tried = own?.tried ?? [];
-  const wrong = own?.wrong ?? 0;
-  const isBlocked = own?.isBlocked ?? false;
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const guess = text.trim();
-    if (isSending.current || !guess) return;
-    isSending.current = true;
-    const reply = await playerGuess(game.index, guess);
-    isSending.current = false;
-    if (typeof reply === 'string') return setMessage(reply);
-    if (reply.outcome === 'right' || reply.own.kind !== 'catena') return;
-    const lettersBefore = Math.max(own?.prefix.length ?? 0, game.prefix.length);
-    setMessage(reply.outcome === 'repeated' ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.` : describeMiss(guess, reply.own, lettersBefore));
-    setText('');
-  }
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-2 short:gap-1">
-      <div className="flex gap-2">
-        <input
-          aria-label="La tua parola"
-          name="guess"
-          className="h-14 min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 font-display text-2xl text-ink disabled:bg-lilac short:h-12"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          disabled={isBlocked}
-          maxLength={GUESS_MAX}
-          autoCapitalize="none"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="send"
-        />
-        {/* Keeps the focus in the input, so the keyboard stays open after each guess. */}
-        <Button type="submit" size="sm" disabled={!online || !isOpen || isBlocked} onMouseDown={(e) => e.preventDefault()}>
-          Invia
-        </Button>
-      </div>
-      <div className="flex items-start justify-between gap-3 text-lg font-bold leading-tight short:text-base short:leading-tight">
-        <p role="status" className="min-w-0 flex-1 break-words">
-          {isBlocked ? 'Tentativi finiti! Aspetta la soluzione.' : isOpen ? message : 'Tempo scaduto'}
-        </p>
-        {wrong > 0 && (
-          <p className="shrink-0 rounded-xl border-[3px] border-ink bg-cream px-2 text-ink">
-            {`Errori ${wrong}/${MAX_WRONG_GUESSES} · −${wrongGuessPenalty(wrong)}`}
-          </p>
-        )}
-      </div>
-      {isTeamGame && tried.length > 0 && (
-        <p className="line-clamp-3 break-words text-lg leading-tight short:line-clamp-1 short:text-base short:leading-tight">
-          <span className="font-bold">Già provate:</span> {[...tried].reverse().join(', ')}
-        </p>
-      )}
-    </form>
   );
 }
 

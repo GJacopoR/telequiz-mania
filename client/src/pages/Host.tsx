@@ -87,7 +87,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         {isTournament ? (
           <LineupEditor lineup={lineup} />
         ) : (
-          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
+          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-12">
             {GAMES.map((game) => (
               <GameCard
                 key={game.id}

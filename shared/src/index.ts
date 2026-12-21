@@ -1,7 +1,5 @@
 export type GameId = 'quiz' | 'catena' | 'dimmi' | 'lettere' | 'filo';
 export type PlayableGameId = 'quiz' | 'catena' | 'filo';
-// What the server can start. Temporary: Il Filo Comune has no screens yet, so GAMES still shows it as not available.
-export const PLAYABLE_GAMES: readonly PlayableGameId[] = ['quiz', 'catena', 'filo'];
 export type Phase = 'lobby' | 'playing';
 export type GameMode = 'solo' | 'squadre';
 export type TeamId = 'a' | 'b';
@@ -17,9 +15,9 @@ export interface Game {
 export const GAMES: Game[] = [
   { id: 'quiz', title: 'Quiz a risposta multipla', available: true },
   { id: 'catena', title: 'La Catena di Parole', available: true },
+  { id: 'filo', title: 'Il Filo Comune', available: true },
   { id: 'dimmi', title: 'Dimmi la parola', available: false },
   { id: 'lettere', title: 'Lettera dopo lettera', available: false },
-  { id: 'filo', title: 'Il Filo Comune', available: false },
 ];
 
 export const TEAMS: { id: TeamId; name: string; shortName: string }[] = [

@@ -1,8 +1,8 @@
 import {
+  GAMES,
   LINEUP_MAX,
   LINEUP_MIN,
   MATCH_LENGTHS,
-  PLAYABLE_GAMES,
   TEAMS,
   type LineupEntry,
   type Player,
@@ -40,7 +40,8 @@ const NOTHING: Total = { points: 0, closeness: 0, gained: 0 };
 export function isLineup(value: unknown): value is LineupEntry[] {
   if (!Array.isArray(value) || value.length < LINEUP_MIN || value.length > LINEUP_MAX) return false;
   return value.every((entry) => {
-    return PLAYABLE_GAMES.includes(entry?.gameId) && MATCH_LENGTHS[entry.gameId as LineupEntry['gameId']].includes(entry.length);
+    const isAvailable = GAMES.some((g) => g.id === entry?.gameId && g.available);
+    return isAvailable && MATCH_LENGTHS[entry.gameId as LineupEntry['gameId']].includes(entry.length);
   });
 }
 
