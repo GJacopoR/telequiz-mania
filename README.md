@@ -64,6 +64,15 @@ Edit the files in `server/content`, then run `npm run bank:build`. It checks eve
 
 - `quiz/<category>.json`: each question needs four different `options`, the `correctIndex` of the right one and a `difficulty` from 1 to 3.
 - `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter. No link may be just the hidden word and an adjective, as in "colonna sonora" or "pianta grassa": the adjective gives the word away. Prefer compound words, idioms and fixed phrases. `bank:build` cannot tell an adjective from a noun, so the review checks this.
+- `filo/*.json`, for Il Filo Comune (not playable yet): each thread has a hidden `word` (4 to 10 letters) and five `clues`, shown from the hardest to the easiest. Each clue has its `word`, the `text` that joins it to the hidden word, its `type` (as in the chains) and its `field`. A thread also has `accept`, a `topic` and a `difficulty` from 1 to 3. `bank:build` checks that:
+  - every clue comes from a different `field`;
+  - every `text` contains both words, and no clue contains the hidden word;
+  - the links are not all alike: it reads from each `text` how the two words are joined (word + preposition, as in "dente di leone"; preposition + word, as in "pasta al dente"; two nouns side by side; a pair with "e"; a compound word) and allows each kind twice, and one compound word per thread;
+  - at most 30% of the threads are about `cucina`, and at most 20% are hard.
+
+  It also warns when a hidden word is a hidden word of La Catena too, since a tournament could show it twice. The review checks the rest: links are compound words, idioms, fixed phrases or associations everyone knows, never generic descriptions; no clue is an adjective; a child knows the last two clues.
+
+A hidden word may not appear inside the `id` of another chain or thread, nor inside the words the game always sends to the phones: the names of all the games (also those not playable yet), the match formats, the modes and the phases. `bank:build` refuses it, because a player could read it before guessing.
 
 Every item also has:
 
