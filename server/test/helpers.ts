@@ -1,5 +1,6 @@
-import type { QuizState, RoomState, WordStep } from '@telequiz/shared';
+import type { ClueStep, QuizState, RoomState, WordStep } from '@telequiz/shared';
 import chains from '../src/bank/catena.json';
+import threads from '../src/bank/filo.json';
 import bank from '../src/bank/quiz.json';
 import { normalizeGuess } from '../src/normalize';
 
@@ -29,6 +30,14 @@ export function chainAt(room: RoomState) {
 }
 
 export const hiddenWord = (room: RoomState) => chainAt(room).words[1];
+
+export function clueAt(room: RoomState): ClueStep {
+  if (room.game?.kind !== 'filo' || room.game.step !== 'clue') throw new Error(`Expected a clue, got ${room.game?.step}`);
+  return room.game;
+}
+
+// No two threads open with the same clue.
+export const threadAt = (room: RoomState) => threads.find((t) => t.clues[0].word === clueAt(room).clues[0])!;
 
 // Looks for the word inside every text of a JSON payload.
 export function leaksWord(payload: string, word: string) {

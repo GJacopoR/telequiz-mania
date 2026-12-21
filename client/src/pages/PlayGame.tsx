@@ -18,7 +18,7 @@ export function PlayGame({ game }: { game: GameState }) {
       <PlayerBar me={me} />
       <div className="flex min-h-0 flex-1 flex-col items-stretch justify-center gap-4 wide:flex-row">
         {game.step === 'reveal' &&
-          (game.kind === 'quiz' ? <QuizFeedback quiz={game} me={me} /> : <CatenaFeedback game={game} me={me} />)}
+          (game.kind === 'quiz' ? <QuizFeedback quiz={game} me={me} /> : game.kind === 'catena' && <CatenaFeedback game={game} me={me} />)}
         <ScoreCard me={me} players={game.standings.length} isFinished={game.step === 'finished'} />
       </div>
       {game.step === 'finished' &&

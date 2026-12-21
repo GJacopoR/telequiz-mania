@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
-  GAMES,
   MATCH_LENGTHS,
+  PLAYABLE_GAMES,
   ROOM_CODE_LENGTH,
   TEAMS,
   canStart,
@@ -19,6 +19,7 @@ import {
   type TeamId,
 } from '@telequiz/shared';
 import { Catena, type GuessResult } from './catena';
+import { Filo, type FiloGuessResult } from './filo';
 import { shuffle } from './draw';
 import { Blacklist } from './blacklist';
 import { History } from './history';
@@ -58,14 +59,14 @@ export class Room {
   private mode: GameMode = 'solo';
   private format: MatchFormat = 'partita';
   private selectedGame: PlayableGameId = 'quiz';
-  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10 };
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10, filo: 5 };
   private lineup: LineupEntry[] = [
     { gameId: 'quiz', length: 5 },
     { gameId: 'catena', length: 5 },
     { gameId: 'quiz', length: 5 },
   ];
   private players: RoomPlayer[] = [];
-  private game: Quiz | Catena | null = null;
+  private game: Quiz | Catena | Filo | null = null;
   private tournament: Tournament | null = null;
   private isAuto = false;
   private autoNext: { screen: string; endsAt: number; durationMs: number; timer: NodeJS.Timeout } | null = null;
@@ -170,8 +171,7 @@ export class Room {
   }
 
   selectGame(gameId: GameId): boolean {
-    const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
-    if (!isAvailable || this.isPlaying) return false;
+    if (!PLAYABLE_GAMES.includes(gameId as PlayableGameId) || this.isPlaying) return false;
     this.selectedGame = gameId as PlayableGameId;
     return true;
   }
@@ -292,9 +292,9 @@ export class Room {
     return this.game.answer(player.id, index, choice);
   }
 
-  guess(socketId: string, index: number, text: string): GuessResult {
+  guess(socketId: string, index: number, text: string): GuessResult | FiloGuessResult {
     const player = this.players.find((p) => p.socketId === socketId);
-    if (!player || !(this.game instanceof Catena)) return 'NOT_ALLOWED';
+    if (!player || !(this.game instanceof Catena || this.game instanceof Filo)) return 'NOT_ALLOWED';
     return this.game.guess(player.id, index, text);
   }
 
@@ -314,7 +314,7 @@ export class Room {
   }
 
   hint(): boolean {
-    return this.game instanceof Catena && this.game.hint();
+    return (this.game instanceof Catena || this.game instanceof Filo) && this.game.hint();
   }
 
   private get isPlaying() {
@@ -333,7 +333,11 @@ export class Room {
 
   private flaggedItem(index = this.game?.toState().index ?? -1) {
     const id = this.game?.itemAt(index);
-    return this.game && id ? { game: this.game instanceof Quiz ? ('quiz' as const) : ('catena' as const), id } : null;
+    return this.game && id ? { game: this.gameId(this.game), id } : null;
+  }
+
+  private gameId(game: Quiz | Catena | Filo): PlayableGameId {
+    return game instanceof Quiz ? 'quiz' : game instanceof Catena ? 'catena' : 'filo';
   }
 
   private waitingScreen() {
@@ -351,10 +355,13 @@ export class Room {
       this.recordGame();
       this.onTimer();
     };
-    this.game =
-      gameId === 'quiz'
-        ? new Quiz(length, this.history, this.blacklist, getPlayers, onTimer)
-        : new Catena(length, this.history, this.blacklist, getPlayers, onTimer);
+    const avoid = this.tournament?.drawnWords;
+    if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer);
+    else {
+      const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, avoid);
+      this.tournament?.addWords(game.hiddenWords);
+      this.game = game;
+    }
   }
 
   // As soon as a game ends, so that a restart cannot lose it.

@@ -7,7 +7,7 @@ import quiz from '../src/bank/quiz.json';
 import { drawFresh, pickVaried, themeCap } from '../src/draw';
 import { History } from '../src/history';
 import { Room } from '../src/room';
-import { chainAt, quizAt } from './helpers';
+import { chainAt, quizAt, threadAt } from './helpers';
 
 let dir: string;
 let path: string;
@@ -184,5 +184,15 @@ describe('in a room', () => {
     room.startGame();
     expect(new History(path).of('catena')).toEqual([chainAt(room.toState()).id]);
     expect(new History(path).of('quiz')).toEqual([]);
+  });
+
+  it('keeps the threads of Il Filo Comune apart too, and reads files written before it', () => {
+    write(JSON.stringify({ quiz: ['a'], catena: ['b'] }));
+    const room = openRoom();
+    room.selectGame('filo');
+    room.startGame();
+    expect(new History(path).of('filo')).toEqual([threadAt(room.toState()).id]);
+    expect(new History(path).of('quiz')).toEqual(['a']);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

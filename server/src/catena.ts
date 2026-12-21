@@ -2,7 +2,7 @@ import { MAX_WRONG_GUESSES, TEAMS, wrongGuessPenalty, type CatenaOwn, type Caten
 import { Attempts } from './attempts';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/catena.json';
-import { drawFresh } from './draw';
+import { drawAvoiding } from './draw';
 import type { Blacklist } from './blacklist';
 import type { History } from './history';
 
@@ -35,14 +35,22 @@ export class Catena extends BaseGame<{ points: number }> {
     blacklist: Blacklist,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
+    // Hidden words already drawn in the same tournament.
+    avoid: ReadonlySet<string> = new Set(),
   ) {
     super(getPlayers, onTimer);
-    this.chains = drawFresh(
+    this.chains = drawAvoiding(
       (bank as Chain[]).filter(({ id }) => !blacklist.has('catena', id)),
       count,
       history.of('catena'),
+      avoid,
+      (chain) => chain.words[1],
     );
     this.startWord();
+  }
+
+  get hiddenWords() {
+    return this.chains.map((chain) => chain.words[1]);
   }
 
   // Teams race for each word, so the solution stays up for less.
