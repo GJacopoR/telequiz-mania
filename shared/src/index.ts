@@ -52,6 +52,19 @@ export interface RoomState {
   isFlagged: boolean;
   isAuto: boolean;
   autoNext: Timing | null;
+  // Telio speaks before a game starts, and no timer runs meanwhile.
+  intro: Intro | null;
+}
+
+// The opening once per session, then the rules of each game the first time it is played.
+export interface Intro {
+  id: number;
+  kind: 'opening' | 'rules';
+  gameId: PlayableGameId;
+  // The tournament lineup, only for its opening.
+  lineup: PlayableGameId[] | null;
+  // The game's place in the tournament, for its rules.
+  number: number | null;
 }
 
 // Choices offered in the lobby: questions for the quiz, words for the catena.
@@ -289,6 +302,10 @@ export interface ClientToServerEvents {
   'host:playAgain': (ack: Ack) => void;
   'host:backToLobby': (ack: Ack) => void;
   'host:removePlayer': (payload: { playerId: string }, ack: Ack) => void;
+  'host:setPresenter': (payload: { isOn: boolean }, ack: Ack) => void;
+  'host:extendAuto': (ack: Ack) => void;
+  // Telio finished speaking, or the host skipped him.
+  'host:endIntro': (payload: { id: number; isSkipped: boolean }, ack: Ack) => void;
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
   'player:chooseTeam': (payload: { teamId: TeamId }, ack: Ack) => void;
@@ -301,10 +318,20 @@ export interface ServerToClientEvents {
   'room:state': (room: RoomState) => void;
   'player:own': (own: OwnMove) => void;
   'player:removed': () => void;
+  // The build of the app this server serves, null in development.
+  'server:version': (build: string | null) => void;
 }
 
 export const ROOM_CODE_LENGTH = 4;
 export const GUESS_MAX = 30;
+
+// How long the screens stay, which also limits what Telio can say on them.
+export const QUIZ_REVEAL_MS = 6_000;
+export const AUTO_LEADERBOARD_MS = 9_000;
+export const AUTO_PODIUM_MS = 12_000;
+export const AUTO_STANDINGS_MS = 14_000;
+// In automatic mode, a screen with a joke stays this much longer.
+export const JOKE_EXTRA_MS = 2_000;
 
 export const MAX_WRONG_GUESSES = 12;
 export const wrongGuessPenalty = (wrong: number) => Math.min(800, 100 * wrong);

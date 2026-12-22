@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { GAMES, MATCH_UNITS, canStart, type RoomState, type TournamentState } from '@telequiz/shared';
 import { Leaderboard, Podium } from '../components/Standings';
-import { tournamentLine } from '../presenter';
+import { SPEECH_DELAY, STANDINGS_DELAY, tournamentLine } from '../presenter';
 import { playChain, playFanfare } from '../sound';
 import { useSpeech } from '../speech';
 
@@ -17,7 +17,7 @@ export function HostTournament({ room, tournament }: { room: RoomState; tourname
     if (step === 'finished') playFanfare();
     else playChain();
   }, [step]);
-  useSpeech(step, () => tournamentLine(tournament), step === 'finished' ? 2300 : 900);
+  useSpeech(step, () => tournamentLine(tournament, room.isAuto), step === 'finished' ? SPEECH_DELAY.finished : STANDINGS_DELAY);
 
   if (!next) return <Podium board={tournament} title="Podio del torneo" replayLabel="Nuovo torneo" />;
   return (

@@ -137,6 +137,12 @@ export function primeSpeech() {
   synth.speak(silence);
 }
 
+// Telio can speak on this screen.
+export const isPresenterOn = () => {
+  const { enabled, hasVoice } = usePresenter.getState();
+  return enabled && hasVoice && !useSound.getState().muted;
+};
+
 export function togglePresenter() {
   const enabled = !usePresenter.getState().enabled;
   localStorage.setItem(PRESENTER_KEY, enabled ? '1' : '0');

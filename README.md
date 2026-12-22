@@ -152,6 +152,14 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 "Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
 
+- **Opening:** once per session, before the first game, Telio says who he is and how the game is played, in about 15 to 20 seconds. Before a tournament he presents the lineup instead, and explains each game when it first starts. "Salta" skips both. A rematch, or a game already explained, starts at once.
+- **No timers meanwhile:** the game starts only when Telio has finished, so its timers never run while he speaks. Automatic mode waits for him too. If his voice never ends, the game starts after 40 seconds anyway. It also starts at once if the presenter is turned off or the TV disconnects.
+- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. A joke is added only if the whole line ends before the next screen, with a second to spare, and none is repeated in a match. In automatic mode a leaderboard, podium or tournament standings screen with a joke stays 2 seconds longer, once; in manual mode the host decides when to go on.
+
+## Updates
+
+Every build of the app has its own id. When a TV or a phone that still runs an older copy connects, it reloads in the lobby, at most once per update. It never reloads during Telio's opening or a match: it waits for the lobby.
+
 ## Installing as an app
 
 Browsers only allow service workers on HTTPS or `localhost`. Over LAN HTTP, "Add to Home Screen" opens full screen on iPhone and iPad, while Android usually creates a plain browser shortcut.

@@ -353,3 +353,21 @@ test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
   await expect(phone.getByText('Nessuna squadra ha indovinato')).toBeVisible();
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
+
+test('telio intro screens fit, with the longest opening', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Presentatore: OFF').click();
+  await button(host, 'Torneo').click();
+  for (let i = 0; i < 2; i++) await button(host, 'Aggiungi gioco').click();
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Fucsia');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Turchese');
+  await host.evaluate(() => ((window as { speechMsPerChar?: number }).speechMsPerChar = 1_000));
+  await button(host, 'Inizia torneo').click();
+  await expect(host.getByText(/in cinque giochi/)).toBeVisible();
+  await expectFits(host, 'opening', [[390, 720], ...HOST_SIZES]);
+  await expect(phone.getByRole('heading', { name: 'Telio presenta la sfida' })).toBeVisible();
+  await expectFits(phone, 'opening', [...PORTRAIT, ...ROTATED]);
+});

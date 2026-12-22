@@ -1,6 +1,32 @@
-import { describe, expect, it } from 'vitest';
-import type { CatenaState, ClueStep, FiloState, QuizState, Standing, TeamStanding, TournamentState } from '@telequiz/shared';
-import { clueLine, presenterLine, tournamentLine } from '../src/presenter';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  AUTO_LEADERBOARD_MS,
+  AUTO_PODIUM_MS,
+  AUTO_STANDINGS_MS,
+  JOKE_EXTRA_MS,
+  QUIZ_REVEAL_MS,
+  type CatenaState,
+  type ClueStep,
+  type FiloState,
+  type Intro,
+  type PlayableGameId,
+  type QuizState,
+  type Standing,
+  type TeamStanding,
+  type TournamentState,
+} from '@telequiz/shared';
+import {
+  JOKES,
+  SPEECH_DELAY,
+  STANDINGS_DELAY,
+  clueLine,
+  fitsScreen,
+  introLine,
+  markRulesSpoken,
+  onExtendScreen,
+  presenterLine,
+  tournamentLine,
+} from '../src/presenter';
 
 const standings = (...players: [nickname: string, score: number, rank: number][]): Standing[] =>
   players.map(([nickname, score, rank]) => ({ playerId: nickname, nickname, score, rank }));
@@ -42,11 +68,28 @@ describe('questions', () => {
   });
 });
 
+// The first question of a match lets every joke come back.
+const newMatch = () => presenterLine(questionAt(0));
+const jokeOf = (line: string) => JOKES.find((joke) => line.includes(joke)) ?? null;
+
 describe('reveal', () => {
-  it('says the right answer and uses different remarks for all, some and nobody right', () => {
-    const [all, some, none] = [revealWith(3, 3), revealWith(1, 3), revealWith(0, 3)].map(variants);
-    for (const line of [...all, ...some, ...none]) expect(line).toMatch(/^La risposta giusta è: Canberra\. ./);
-    expect(new Set([...all, ...some, ...none]).size).toBe(all.length + some.length + none.length);
+  it('says the right answer, with different remarks for all, some and nobody right, none twice in a match', () => {
+    const remarks = [revealWith(3, 3), revealWith(1, 3), revealWith(0, 3)].map((quiz) => {
+      newMatch();
+      const lines = Array.from({ length: 10 }, () => presenterLine(quiz));
+      for (const line of lines) expect(line).toMatch(/^La risposta giusta è: Canberra\./);
+      expect(lines.at(-1)).toBe('La risposta giusta è: Canberra.');
+      return lines.map(jokeOf).filter((joke) => joke !== null);
+    });
+    for (const list of remarks) expect(list.length).toBeGreaterThan(1);
+    const all = remarks.flat();
+    expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('drops the remark when it would run into the next question', () => {
+    const long = { ...revealWith(1, 3), question: { ...question, options: ['Sydney', 'Una città lunghissima da pronunciare', 'Perth', 'Melbourne'] } };
+    newMatch();
+    expect(presenterLine(long)).toBe('La risposta giusta è: Una città lunghissima da pronunciare.');
   });
 });
 
@@ -66,8 +109,8 @@ describe('leaderboard', () => {
   });
 
   it('groups ties and shortens long lists of names', () => {
-    expect(presenterLine(ranking('leaderboard', standings(['Anna', 1500, 1], ['Bruno', 1500, 1])))).toBe(
-      'In testa, a pari merito, Anna e Bruno con 1500 punti.',
+    expect(presenterLine(ranking('leaderboard', standings(['Anna', 1500, 1], ['Bruno', 1500, 1])))).toMatch(
+      /^In testa, a pari merito, Anna e Bruno con 1500 punti\./,
     );
     const five = standings(...['A1', 'B1', 'C1', 'D1', 'E1'].map((n) => [n, 900, 1] as [string, number, number]));
     expect(presenterLine(ranking('leaderboard', five))).toContain('5 giocatori');
@@ -131,8 +174,8 @@ describe('tournament', () => {
   });
 
   it('reads the standings and the next game', () => {
-    expect(tournamentLine(after(1, [['Anna', 10, 1], ['Bruno', 1, 2]]))).toBe(
-      'Classifica del torneo. In testa Anna con 10 punti. Al secondo posto Bruno con 1 punto. Prossimo gioco: La Catena di Parole.',
+    expect(tournamentLine(after(1, [['Anna', 10, 1], ['Bruno', 1, 2]]))).toMatch(
+      /^Classifica del torneo\. In testa Anna con 10 punti\. Al secondo posto Bruno con 1 punto\. (.+ )?Prossimo gioco: La Catena di Parole\.$/,
     );
     expect(tournamentLine(after(0, [['Anna', 0, 1]]))).toBe('Benvenuti al torneo! Si parte con Quiz a risposta multipla.');
   });
@@ -235,5 +278,119 @@ describe('filo', () => {
   it('names the team that scored', () => {
     const teams: TeamStanding[] = [{ teamId: 'a', score: 1000, rank: 1, gained: 1000 }, { teamId: 'b', score: 0, rank: 2, gained: 0 }];
     expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Luna! Punto alla Squadra Fucsia!');
+  });
+});
+
+describe('opening', () => {
+  const seconds = (line: string) => line.length / 14;
+  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null });
+  const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
+
+  it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
+    for (const gameId of ['quiz', 'catena', 'filo'] as const) {
+      for (const mode of ['solo', 'squadre'] as const) {
+        const line = introLine(opening(gameId), mode);
+        expect(line).toMatch(/^Ciao a tutti, benvenuti a Telequiz Mania! Sono Telio, .* Pronti\? Via!$/);
+        expect(line.includes('Fucsia contro Turchese')).toBe(mode === 'squadre');
+        expect(seconds(line)).toBeGreaterThanOrEqual(15);
+        expect(seconds(line)).toBeLessThanOrEqual(20);
+      }
+    }
+    expect(introLine(opening('filo'), 'solo')).toContain('cinque indizi');
+  });
+
+  it('presents the tournament lineup, and leaves the rules to each game', () => {
+    expect(introLine(opening('quiz', ['quiz', 'catena', 'quiz']), 'solo')).toContain('in tre giochi: il Quiz, la Catena e ancora il Quiz.');
+    for (const lineup of LINEUPS) {
+      for (const mode of ['solo', 'squadre'] as const) {
+        const line = introLine(opening(lineup[0], lineup), mode);
+        expect(line).not.toMatch(/risposte|indizi|errore/);
+        expect(seconds(line)).toBeGreaterThanOrEqual(14);
+        expect(seconds(line)).toBeLessThanOrEqual(22);
+      }
+    }
+  });
+
+  it('gives the rules of a game at its start, with its number in a tournament', () => {
+    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number });
+    expect(introLine(rules('filo', 2), 'solo')).toMatch(/^Gioco 2: il Filo Comune\. Cinque indizi.* Via!$/);
+    expect(introLine(rules('catena', null), 'solo')).toMatch(/^Si cambia gioco: la Catena di Parole\. /);
+  });
+
+  it('does not repeat the game number right after the rules', () => {
+    const tournament = { lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'quiz', length: 5 }], played: 1, step: 'standings', standings: [], teams: null } as TournamentState;
+    markRulesSpoken();
+    expect(presenterLine(questionAt(0), tournament)).not.toContain('Gioco 2');
+    expect(presenterLine(questionAt(0), tournament)).toMatch(/^Gioco 2 di 2\. /);
+  });
+});
+
+describe('jokes', () => {
+  const board = (step: 'leaderboard' | 'finished', ...list: [string, number, number][]) => ranking(step, standings(...list));
+  const SCREENS: [QuizState, number, number][] = [
+    [board('leaderboard', ['Anna', 3000, 1], ['Bruno', 2900, 2]), SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS],
+    [board('leaderboard', ['Anna', 3000, 1], ['Bruno', 900, 2]), SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS],
+    [board('leaderboard', ['Zia Giuseppina', 3000, 1]), SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS],
+    [board('finished', ['Anna', 3000, 1], ['Bruno', 10, 2]), SPEECH_DELAY.finished, AUTO_PODIUM_MS],
+    [revealWith(1, 3), SPEECH_DELAY.reveal, QUIZ_REVEAL_MS],
+  ];
+
+  it('fit the time of the screen, and are never said twice in a match', () => {
+    newMatch();
+    const said: string[] = [];
+    for (let i = 0; i < 30; i++) {
+      for (const [quiz, delay, screen] of SCREENS) {
+        const line = presenterLine(quiz);
+        const joke = jokeOf(line);
+        if (!joke) continue;
+        said.push(joke);
+        expect(fitsScreen(line, delay, screen), line).toBe(true);
+      }
+    }
+    expect(said.length).toBeGreaterThan(5);
+    expect(new Set(said).size).toBe(said.length);
+  });
+
+  it('get 2 more seconds in automatic mode, and only then ask for them', () => {
+    const extend = vi.fn();
+    onExtendScreen(extend);
+    const crowded = board('leaderboard', ['Anna', 3000, 1], ['Bruno', 2900, 2], ['Carla', 2800, 3]);
+    newMatch();
+    const manual = Array.from({ length: 10 }, () => presenterLine(crowded)).filter(jokeOf);
+    expect(extend).not.toHaveBeenCalled();
+    newMatch();
+    const auto = Array.from({ length: 10 }, () => presenterLine(crowded, null, true)).filter(jokeOf);
+    expect(auto.length).toBeGreaterThan(manual.length);
+    expect(extend).toHaveBeenCalledTimes(auto.length);
+    for (const line of auto) expect(fitsScreen(line, SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS + JOKE_EXTRA_MS), line).toBe(true);
+    onExtendScreen(() => {});
+  });
+
+  it('suit the race: close, with someone ahead, or between teams', () => {
+    const jokes = (quiz: QuizState) => {
+      newMatch();
+      return Array.from({ length: 20 }, () => jokeOf(presenterLine(quiz))).filter(Boolean).join(' ');
+    };
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 2600, 2]))).not.toMatch(/fuga|insegue|lassù/);
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 1000, 2]))).not.toMatch(/testa a testa|Distacchi|Pochi punti/);
+  });
+
+  it('are not repeated between the games of a tournament', () => {
+    const at = (played: number): TournamentState => ({
+      lineup: Array.from({ length: 5 }, () => ({ gameId: 'quiz', length: 5 })),
+      played,
+      step: 'standings',
+      standings: standings(['Anna', 10, 1]).map((s) => ({ ...s, gained: 0 })),
+      teams: null,
+    });
+    tournamentLine(at(0));
+    const said = [1, 2, 3, 4].map((played) => jokeOf(tournamentLine(at(played)))).filter(Boolean);
+    expect(said.length).toBe(3);
+    expect(new Set(said).size).toBe(3);
+    for (let played = 1; played <= 4; played++) expect(fitsScreen(tournamentLine(at(played)), STANDINGS_DELAY, AUTO_STANDINGS_MS)).toBe(true);
+  });
+
+  it('never laugh at a mistake, nor name a brand or a show', () => {
+    for (const joke of JOKES) expect(joke).not.toMatch(/sbagliat|scars|imbranat|pessim|somar|\bTV\b|televisi/i);
   });
 });

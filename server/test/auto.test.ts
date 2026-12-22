@@ -68,6 +68,19 @@ describe('auto mode', () => {
     expect(state()).toMatchObject({ game: { step: 'question', index: 1 }, autoNext: null });
   });
 
+  it('stays 2 seconds longer, once, when Telio adds a joke', () => {
+    start();
+    toLeaderboard();
+    expect(act(() => room.extendAuto())).toBe(true);
+    expect(act(() => room.extendAuto())).toBe(false);
+    expect(state().autoNext).toMatchObject({ durationMs: 11_000, endsAt: Date.now() + 11_000 });
+    wait(10_999);
+    expect(step()).toBe('leaderboard');
+    wait(1);
+    expect(step()).toBe('question');
+    expect(act(() => room.extendAuto())).toBe(false);
+  });
+
   it.each(['quiz', 'catena'] as const)('plays a whole match of %s by itself, and stays on the final podium', (gameId) => {
     act(() => room.selectGame(gameId));
     start();

@@ -26,9 +26,9 @@ let url: string;
 let clients: Client[];
 let questionPayloads: string[];
 
-async function startServer(savedRoom?: SavedRoom) {
+async function startServer(savedRoom?: SavedRoom, build: string | null = null) {
   const httpServer = createServer();
-  server = attachSocketServer(httpServer, (code) => `http://lan/play?room=${code}`, savedRoom);
+  server = attachSocketServer(httpServer, (code) => `http://lan/play?room=${code}`, savedRoom, undefined, undefined, build);
   await new Promise<void>((resolve) => httpServer.listen(0, resolve));
   url = `http://localhost:${(httpServer.address() as AddressInfo).port}`;
 }
@@ -392,6 +392,39 @@ describe('auto mode', () => {
     // The timings themselves are covered with fake timers in auto.test.ts.
     await host.emitWithAck('host:setAuto', { isAuto: false });
     await vi.waitFor(() => expect(host.state).toMatchObject({ isAuto: false, autoNext: null }));
+  });
+});
+
+describe('telio', () => {
+  it('holds the game while the TV speaks, and only the TV can end that', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    expect(await host.emitWithAck('host:setPresenter', { isOn: true })).toEqual({ ok: true });
+    await host.emitWithAck('host:startGame');
+    await vi.waitFor(() => expect(anna.client.state).toMatchObject({ phase: 'playing', game: null, intro: { kind: 'opening' } }));
+    const { id } = host.state!.intro!;
+    expect(await raw(anna.client, 'host:endIntro', { id, isSkipped: true })).toMatchObject({ ok: false });
+    expect(await raw(host, 'host:endIntro', { id })).toMatchObject({ ok: false });
+    expect(await host.emitWithAck('host:endIntro', { id, isSkipped: true })).toEqual({ ok: true });
+    await waitForStep(anna.client, 'question');
+  });
+
+  it('starts the game when the speaking TV goes away', async () => {
+    const { client: host } = await connectHost();
+    const anna = await connectPlayer('Anna');
+    await host.emitWithAck('host:setPresenter', { isOn: true });
+    await host.emitWithAck('host:startGame');
+    await vi.waitFor(() => expect(anna.client.state!.intro).not.toBeNull());
+    host.disconnect();
+    await waitForStep(anna.client, 'question');
+  });
+
+  it('tells every device which build the server has', async () => {
+    await server.io.close();
+    await startServer(undefined, 'abc123');
+    const client: Client = io(url, { transports: ['websocket'], forceNew: true, reconnection: false });
+    clients.push(client);
+    expect(await new Promise((resolve) => client.on('server:version', resolve))).toBe('abc123');
   });
 });
 
