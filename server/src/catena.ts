@@ -3,8 +3,8 @@ import { Attempts } from './attempts';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/catena.json';
 import { drawAvoiding } from './draw';
-import type { Blacklist } from './blacklist';
-import type { History } from './history';
+import type { FlaggedItems } from './flagged-items';
+import type { PlayedItems } from './played-items';
 
 const WORD_SECONDS = 30;
 const MIN_POINTS = 200;
@@ -31,8 +31,8 @@ export class Catena extends BaseGame<{ points: number }> {
 
   constructor(
     count: number,
-    private readonly history: History,
-    blacklist: Blacklist,
+    private readonly history: PlayedItems,
+    blacklist: FlaggedItems,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
     // Hidden words already drawn in the same tournament.

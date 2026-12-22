@@ -19,7 +19,7 @@ export abstract class BaseGame<Move extends { points: number }> {
   protected results: { playerId: string; move?: Move }[] = [];
   private endsAt = 0;
   private roundMs = 0;
-  private timers: NodeJS.Timeout[] = [];
+  private timers: ReturnType<typeof setTimeout>[] = [];
   private scores = new Map<string, number>();
   private starters = new Set<string>();
   private scored: GamePlayer[] = [];

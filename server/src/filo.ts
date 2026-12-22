@@ -19,8 +19,8 @@ import { Attempts } from './attempts';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/filo.json';
 import { drawAvoiding, pickVaried } from './draw';
-import type { Blacklist } from './blacklist';
-import type { History } from './history';
+import type { FlaggedItems } from './flagged-items';
+import type { PlayedItems } from './played-items';
 
 const WORDS_PER_LEADERBOARD = 5;
 // Out of ten words: three easy, five medium, two hard.
@@ -45,8 +45,8 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
 
   constructor(
     count: number,
-    private readonly history: History,
-    blacklist: Blacklist,
+    private readonly history: PlayedItems,
+    blacklist: FlaggedItems,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
     // Hidden words already drawn in the same tournament.
