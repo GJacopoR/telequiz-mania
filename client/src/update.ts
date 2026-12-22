@@ -20,8 +20,10 @@ async function fetchUpdate() {
 
 // Only in the lobby: a reload during an intro or a match would interrupt it.
 function reloadInLobby() {
-  const { room } = useStore.getState();
-  if (!newBuild || !isReady || (room && room.phase !== 'lobby')) return;
+  const { room, playerToken } = useStore.getState();
+  // Without a room yet, only a phone that has not joined is surely out of a match.
+  const isInLobby = room ? room.phase === 'lobby' : !playerToken && !location.pathname.startsWith('/host');
+  if (!newBuild || !isReady || !isInLobby) return;
   // Once per build, so that a copy that cannot update does not reload forever.
   if (sessionStorage.getItem(RELOADED_KEY) === newBuild) return;
   sessionStorage.setItem(RELOADED_KEY, newBuild);

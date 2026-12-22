@@ -8,13 +8,12 @@ import { Logo } from '../components/Logo';
 import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
 import { RoomCode } from '../components/RoomCode';
+import { onExtendScreen } from '../presenter';
 import { useConnection } from '../socket';
-import { unlockSound } from '../sound';
+import { unlockSound, useSound } from '../sound';
 import { isPresenterOn, primeSpeech, usePresenter } from '../speech';
 import { extendAuto, hostJoin, removePlayer, selectGame, setFormat, setMatchLength, setMode, setPresenter, startGame, useStore } from '../store';
-import { onExtendScreen } from '../presenter';
 import '../update';
-import { useSound } from '../sound';
 import { HostGame } from './HostGame';
 import { HostIntro } from './HostIntro';
 import { HostTournament } from './HostTournament';
@@ -34,7 +33,8 @@ export default function Host() {
   }, [isOn]);
 
   useEffect(() => {
-    onExtendScreen(extendAuto);
+    // Lines are also built while Telio is off.
+    onExtendScreen(() => isPresenterOn() && extendAuto());
     document.documentElement.classList.add('tv');
     const unlock = () => {
       unlockSound();

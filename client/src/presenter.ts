@@ -97,7 +97,7 @@ const usedJokes = new Set<string>();
 // The jokes between the games of a tournament, which spans several matches.
 const usedTournamentJokes = new Set<string>();
 
-let extendScreen = () => {};
+let extendScreen: () => void = () => {};
 // Called when a joke makes an automatic screen longer.
 export const onExtendScreen = (extend: () => void) => (extendScreen = extend);
 

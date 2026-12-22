@@ -57,8 +57,6 @@ function useCatenaSounds(game: GameState) {
   }, [wrongGuesses]);
 }
 
-// Lets each sound effect finish before the presenter talks.
-
 // Every clue after the first: a sound, and Telio reads it.
 function useFiloSounds(game: GameState) {
   const clue = game.kind === 'filo' && game.step === 'clue' ? game : null;

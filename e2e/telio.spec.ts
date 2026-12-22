@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answers, button, expect, test } from './fixtures';
+import { answer, answers, button, expect, REVEAL_TIMEOUT, test } from './fixtures';
 
 const speakSlowly = (host: Page, msPerChar: number) => host.evaluate((ms) => ((window as { speechMsPerChar?: number }).speechMsPerChar = ms), msPerChar);
 
@@ -72,13 +72,20 @@ test('a device on an old version updates in the lobby, never in the middle of a 
   await host.waitForTimeout(2_000);
   expect(loads).toEqual({ host: 0, anna: 0 });
 
+  // A page opened during the match does not know that yet, and has to wait for the room.
+  await Promise.all([host.reload(), anna.reload()]);
+  await expect(host.getByRole('heading', { name: 'Classifica del torneo' })).toBeVisible();
+  await expect(anna.getByRole('heading', { name: 'Classifica del torneo' })).toBeVisible();
+  await host.waitForTimeout(2_000);
+  expect(loads).toEqual({ host: 1, anna: 1 });
+
   host.once('dialog', (dialog) => dialog.accept());
   await button(host, 'Termina torneo').click();
-  await expect.poll(() => loads).toEqual({ host: 1, anna: 1 });
+  await expect.poll(() => loads).toEqual({ host: 2, anna: 2 });
   await expect(button(host, 'Inizia torneo')).toBeVisible();
   await expect(anna.getByText('Gioco scelto')).toBeVisible();
   await host.waitForTimeout(2_000);
-  expect(loads).toEqual({ host: 1, anna: 1 });
+  expect(loads).toEqual({ host: 2, anna: 2 });
 });
 
 test('the Presentatore can be turned on and off at any time in the session', async ({ game }) => {
@@ -105,4 +112,27 @@ test('the Presentatore can be turned on and off at any time in the session', asy
   await expect(host.getByText(/^Si cambia gioco: la Catena di Parole\. /)).toBeVisible();
   await button(host, 'Salta').click();
   await expect(host.getByRole('heading', { name: 'Parola 1/10' })).toBeVisible();
+});
+
+test('an automatic screen gets longer only when Telio is on to tell a joke', async ({ game }) => {
+  const host = await game.openHost();
+  let requests = 0;
+  host.on('websocket', (socket) => socket.on('framesent', ({ payload }) => String(payload).includes('host:extendAuto') && requests++));
+  await host.reload();
+  const anna = await game.join(host, 'Anna');
+  await button(host, 'Automatico: OFF').click();
+  await button(host, 'Inizia partita').click();
+  const leaderboard = host.getByRole('heading', { name: 'Classifica' });
+
+  await answer(anna, 'right');
+  await expect(leaderboard).toBeVisible({ timeout: REVEAL_TIMEOUT });
+  await host.waitForTimeout(500);
+  expect(requests).toBe(0);
+
+  await turnOnTelio(host);
+  await button(host, 'Prossima domanda').click();
+  await expect(host.getByText('Domanda 2/10')).toBeVisible();
+  await answer(anna, 'right');
+  await expect(leaderboard).toBeVisible({ timeout: REVEAL_TIMEOUT });
+  await expect.poll(() => requests).toBe(1);
 });
