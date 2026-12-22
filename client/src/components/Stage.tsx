@@ -67,9 +67,11 @@ interface CountdownProps {
   players: Player[];
   // Replaces the count of who is done, in a team match.
   teamText?: (teamId: TeamId) => string;
+  // Off while the countdown only leads to the next clue.
+  ticks?: boolean;
 }
 
-export function Countdown({ label, endsAt, doneIds, players, teamText }: CountdownProps) {
+export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = true }: CountdownProps) {
   const seconds = useSecondsLeft(endsAt);
   const progress = (members: Player[]) => {
     const isDone = ({ id }: Player) => doneIds.includes(id);
@@ -77,7 +79,7 @@ export function Countdown({ label, endsAt, doneIds, players, teamText }: Countdo
   };
 
   useEffect(() => {
-    if (seconds > 0 && seconds <= 5) playTick();
+    if (ticks && seconds > 0 && seconds <= 5) playTick();
   }, [seconds]);
 
   return (

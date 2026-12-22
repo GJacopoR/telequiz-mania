@@ -33,8 +33,7 @@ const SOURCE_HOSTS = ['it.wikipedia.org', 'en.wikipedia.org', 'www.wikidata.org'
 // Enough for the longest match, or for two of them where a repeat would spoil the game.
 const MIN_QUESTIONS = Math.max(...MATCH_LENGTHS.quiz);
 const MIN_CHAINS = 2 * Math.max(...MATCH_LENGTHS.catena);
-// Il Filo Comune is not playable yet: twice its longest planned match.
-const MIN_THREADS = 16;
+const MIN_THREADS = 2 * Math.max(...MATCH_LENGTHS.filo);
 
 // The mix asked for Il Filo Comune: few threads about cooking, few hard ones.
 const COOKING = 'cucina';

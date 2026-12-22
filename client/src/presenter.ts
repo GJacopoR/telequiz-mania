@@ -1,6 +1,10 @@
 import {
+  FILO_LENGTH_AT_CLUE,
+  FILO_LETTER_AT_CLUE,
   GAMES,
   type CatenaState,
+  type ClueStep,
+  type FiloState,
   type GameState,
   type QuizState,
   type RevealStep,
@@ -90,6 +94,11 @@ const NEXT_WORD = ['Nuova catena!', 'Andiamo avanti!', 'Prossimo anello!', 'E ad
 const LAST_WORD = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
 const HINT = ['Un aiuto per tutti!', 'Ecco una lettera in regalo!', 'Forza, un’altra lettera!'];
 
+const FIRST_THREAD = ['Si comincia! Primo filo.', 'Benvenuti in studio! Ecco il primo filo.'];
+const NEXT_THREAD = ['Nuovo filo!', 'Andiamo avanti!', 'Un altro filo da tirare!', 'E adesso?'];
+const LAST_THREAD = ['Attenzione, ultimo filo!', 'Ci siamo, è l’ultimo filo!'];
+const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!'];
+
 function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
     case 'question': {
@@ -128,13 +137,43 @@ function catenaLine(game: CatenaState): string {
   }
 }
 
+function filoLine(game: FiloState): string {
+  switch (game.step) {
+    case 'clue': {
+      const intro = game.index === 0 ? FIRST_THREAD : game.index === game.total - 1 ? LAST_THREAD : NEXT_THREAD;
+      return `${pick(intro)} Il primo indizio è: ${game.clues[0]}.`;
+    }
+    case 'reveal': {
+      // The five phrases stay on screen: reading them would take longer than the reveal.
+      if (game.teams) {
+        const winner = game.teams.find((t) => t.gained > 0);
+        return winner ? `${game.word}! Punto alla ${teamOf(winner.teamId).name}!` : `Nessuno! Era ${game.word}.`;
+      }
+      const solved = game.results.filter((r) => r.points > 0).length;
+      if (solved === 0) return `Nessuno! Era ${game.word}.`;
+      return `${solved === game.results.length ? 'Perfetto! ' : ''}Era ${game.word}! Indovinata da ${solved}.`;
+    }
+    case 'leaderboard':
+      return leaderboardLine(game);
+    case 'finished':
+      return winnerLine(game);
+  }
+}
+
+// Each new clue after the first, with the length and the first letter when they come.
+export function clueLine(game: ClueStep, isHint = false) {
+  const shown = game.clues.length;
+  const parts = [isHint && pick(CLUE_HINT), `${game.clues[shown - 1]}.`];
+  if (shown === FILO_LENGTH_AT_CLUE && game.length) parts.push(`Sono ${game.length} lettere.`);
+  if (shown === FILO_LETTER_AT_CLUE && game.letter) parts.push(`Inizia per ${game.letter}.`);
+  return parts.filter(Boolean).join(' ');
+}
+
 export const hintLine = () => pick(HINT);
 
 export function presenterLine(game: GameState, tournament: TournamentState | null = null) {
-  // Il Filo Comune has no lines yet.
-  if (game.kind === 'filo') return '';
-  const line = game.kind === 'quiz' ? quizLine(game) : catenaLine(game);
-  const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word');
+  const line = game.kind === 'quiz' ? quizLine(game) : game.kind === 'catena' ? catenaLine(game) : filoLine(game);
+  const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word' || game.step === 'clue');
   return tournament && isOpening ? `Gioco ${tournament.played + 1} di ${tournament.lineup.length}. ${line}` : line;
 }
 

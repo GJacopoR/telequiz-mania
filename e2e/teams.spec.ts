@@ -1,4 +1,4 @@
-import { answer, answers, button, expect, guess, hiddenWord, joinTeam, readCode, startMatch, startWithWordOf, test } from './fixtures';
+import { answer, answers, button, expect, guess, hiddenWord, joinTeam, readCode, startFilo, startMatch, startWithWordOf, test, threadOf } from './fixtures';
 
 test('a full team match, from choosing a team to the MVP', async ({ game }) => {
   const host = await game.openHost();
@@ -113,4 +113,31 @@ test('a catena team match: shared errors, a race for each word, a short reveal',
   await button(host, 'Avanti').click();
   await expect(host.getByRole('heading', { name: 'MVP' }).locator('..')).toContainText('Bruno');
   await expect(bruno.getByText('Avete vinto!')).toBeVisible();
+});
+
+test('a filo team match: tried words for teammates only, a race for each word', async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Squadre').click();
+  const anna = await game.join(host, 'Anna');
+  await joinTeam(anna, 'Squadra Fucsia');
+  const aldo = await game.join(host, 'Aldo');
+  await joinTeam(aldo, 'Squadra Fucsia');
+  const bruno = await game.join(host, 'Bruno');
+  await joinTeam(bruno, 'Squadra Turchese');
+  await startFilo(host, 3);
+  const { word } = await threadOf(anna);
+
+  await guess(anna, 'sbagliata');
+  for (const phone of [anna, aldo]) {
+    await expect(phone.getByText('Già provate: sbagliata')).toBeVisible();
+    await expect(phone.getByText('Errori 1/12')).toBeVisible();
+  }
+  await expect(host.locator('[data-team=a]')).toHaveText('Fucsia 1');
+  await expect(bruno.getByText('Già provate')).toHaveCount(0);
+
+  await guess(bruno, word);
+  await expect(bruno.getByText('L’hai indovinata tu!')).toBeVisible();
+  await expect(anna.getByText('Punto alla Squadra Turchese')).toBeVisible();
+  await expect(host.locator('[data-team=b]')).toHaveText('Turchese +1000');
+  for (const clue of (await threadOf(host)).clues) await expect(host.getByText(`(${clue.type})`).first()).toBeVisible();
 });

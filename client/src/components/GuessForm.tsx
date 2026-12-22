@@ -1,0 +1,91 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { GUESS_MAX, MAX_WRONG_GUESSES, wrongGuessPenalty, type CatenaOwn, type FiloOwn } from '@telequiz/shared';
+import { playerGuess, useMyTeam, useStore } from '../store';
+import { Button } from './Button';
+
+type Own = CatenaOwn | FiloOwn;
+
+interface Props {
+  index: number;
+  own: Own | null;
+  isOpen: boolean;
+  prompt: string;
+  // What else a wrong guess brought, if anything.
+  extraEffect?: (own: Own) => string | false;
+}
+
+function describeMiss(text: string, own: Own, extra: string | false) {
+  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(own.wrong - 1);
+  const effects = [lost > 0 && `−${lost} punti`, extra].filter(Boolean);
+  const left = MAX_WRONG_GUESSES - own.wrong;
+  const warning = left > 3 ? '' : left === 1 ? ' Ultimo tentativo!' : ` Restano ${left} tentativi.`;
+  return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
+}
+
+export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
+  const online = useStore((s) => s.online);
+  const [text, setText] = useState('');
+  const [message, setMessage] = useState(prompt);
+  const isSending = useRef(false);
+  const isTeamGame = useMyTeam() !== null;
+  const tried = own?.tried ?? [];
+  const wrong = own?.wrong ?? 0;
+  const isBlocked = own?.isBlocked ?? false;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const guess = text.trim();
+    if (isSending.current || !guess) return;
+    isSending.current = true;
+    const reply = await playerGuess(index, guess);
+    isSending.current = false;
+    if (typeof reply === 'string') return setMessage(reply);
+    if (reply.outcome === 'right') return;
+    setMessage(
+      reply.outcome === 'repeated'
+        ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.`
+        : describeMiss(guess, reply.own, extraEffect?.(reply.own) ?? false),
+    );
+    setText('');
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2 short:gap-1">
+      <div className="flex gap-2">
+        <input
+          aria-label="La tua parola"
+          name="guess"
+          className="h-14 min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 font-display text-2xl text-ink disabled:bg-lilac short:h-12"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          disabled={isBlocked}
+          maxLength={GUESS_MAX}
+          autoCapitalize="none"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="send"
+        />
+        {/* Keeps the focus in the input, so the keyboard stays open after each guess. */}
+        <Button type="submit" size="sm" disabled={!online || !isOpen || isBlocked} onMouseDown={(e) => e.preventDefault()}>
+          Invia
+        </Button>
+      </div>
+      <div className="flex items-start justify-between gap-3 text-lg font-bold leading-tight short:text-base short:leading-tight">
+        <p role="status" className="min-w-0 flex-1 break-words">
+          {isBlocked ? 'Tentativi finiti! Aspetta la soluzione.' : isOpen ? message : 'Tempo scaduto'}
+        </p>
+        {wrong > 0 && (
+          <p className="shrink-0 rounded-xl border-[3px] border-ink bg-cream px-2 text-ink">
+            {`Errori ${wrong}/${MAX_WRONG_GUESSES} · −${wrongGuessPenalty(wrong)}`}
+          </p>
+        )}
+      </div>
+      {isTeamGame && tried.length > 0 && (
+        <p className="line-clamp-3 break-words text-lg leading-tight short:line-clamp-1 short:text-base short:leading-tight">
+          <span className="font-bold">Già provate:</span> {[...tried].reverse().join(', ')}
+        </p>
+      )}
+    </form>
+  );
+}

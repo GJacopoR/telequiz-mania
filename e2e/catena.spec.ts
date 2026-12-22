@@ -2,7 +2,7 @@ import { button, expect, expectLetters, guess, hiddenWord, startCatena, startMat
 
 test('a full catena match, then a quiz in the same room', async ({ game }) => {
   const host = await game.openHost();
-  await expect(button(host, /Prossimamente/)).toHaveCount(3);
+  await expect(button(host, /Prossimamente/)).toHaveCount(2);
   const anna = await game.join(host, 'Anna');
   const bruno = await game.join(host, 'Bruno');
   await startCatena(host);

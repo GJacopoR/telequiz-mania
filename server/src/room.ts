@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import {
+  GAMES,
   MATCH_LENGTHS,
-  PLAYABLE_GAMES,
   ROOM_CODE_LENGTH,
   TEAMS,
   canStart,
@@ -171,7 +171,8 @@ export class Room {
   }
 
   selectGame(gameId: GameId): boolean {
-    if (!PLAYABLE_GAMES.includes(gameId as PlayableGameId) || this.isPlaying) return false;
+    const isAvailable = GAMES.some((g) => g.id === gameId && g.available);
+    if (!isAvailable || this.isPlaying) return false;
     this.selectedGame = gameId as PlayableGameId;
     return true;
   }
