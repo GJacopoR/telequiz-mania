@@ -55,7 +55,7 @@ Check by hand before game night:
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`. The room and the games use nothing from Node, so that they can also run in a browser: `npm run typecheck` checks it
 - `client`: React pages `/`, `/host`, `/play`, `/crediti`
 
 ## Questions and chains

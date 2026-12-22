@@ -1,4 +1,3 @@
-import { randomInt, randomUUID } from 'node:crypto';
 import {
   AUTO_LEADERBOARD_MS,
   AUTO_PODIUM_MS,
@@ -26,10 +25,11 @@ import {
 import { Catena, type GuessResult } from './catena';
 import { Filo, type FiloGuessResult } from './filo';
 import { shuffle } from './draw';
-import { Blacklist } from './blacklist';
-import { History } from './history';
+import { FlaggedItems } from './flagged-items';
+import { PlayedItems } from './played-items';
 import { Quiz } from './quiz';
-import type { RoomSnapshot } from './saved-room';
+import { randomInt } from './random';
+import type { RoomSnapshot } from './room-store';
 import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
@@ -72,19 +72,19 @@ export class Room {
   private game: Quiz | Catena | Filo | null = null;
   private tournament: Tournament | null = null;
   private isAuto = false;
-  private autoNext: { screen: string; endsAt: number; durationMs: number; timer: NodeJS.Timeout; isExtended?: boolean } | null = null;
+  private autoNext: { screen: string; endsAt: number; durationMs: number; timer: ReturnType<typeof setTimeout>; isExtended?: boolean } | null = null;
   // Host screens with Telio on and able to speak.
   private readonly presenterHosts = new Set<string>();
   private hasOpened = false;
   private readonly explained = new Set<PlayableGameId>();
-  private intro: { state: Intro; entry: LineupEntry; timer: NodeJS.Timeout } | null = null;
+  private intro: { state: Intro; entry: LineupEntry; timer: ReturnType<typeof setTimeout> } | null = null;
   private introCount = 0;
 
   constructor(
     private readonly onTimer: () => void,
     saved: RoomSnapshot | null = null,
-    private readonly history = new History(),
-    private readonly blacklist = new Blacklist(),
+    private readonly history = new PlayedItems(),
+    private readonly blacklist = new FlaggedItems(),
   ) {
     this.code = saved?.code ?? generateCode();
     if (!saved) return;
@@ -136,12 +136,12 @@ export class Room {
 
     if (existing) {
       // The new token locks out the device that held this nickname before.
-      Object.assign(existing, { nickname, socketId, token: randomUUID(), hasLeft: false });
+      Object.assign(existing, { nickname, socketId, token: crypto.randomUUID(), hasLeft: false });
       return { ok: true, player: existing };
     }
 
     const teamId = this.mode === 'squadre' ? this.smallerTeam() : null;
-    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0, teamId, hasLeft: false };
+    const player: RoomPlayer = { id: crypto.randomUUID(), nickname, token: crypto.randomUUID(), socketId, droppedAt: 0, teamId, hasLeft: false };
     this.players.push(player);
     return { ok: true, player };
   }
@@ -176,7 +176,7 @@ export class Room {
     const player = this.players.find((p) => p.id === playerId);
     if (!player) return undefined;
     const before = { ...player };
-    if (this.isPlaying) Object.assign(player, { hasLeft: true, socketId: null, droppedAt: 0, token: randomUUID() });
+    if (this.isPlaying) Object.assign(player, { hasLeft: true, socketId: null, droppedAt: 0, token: crypto.randomUUID() });
     else this.players = this.players.filter((p) => p !== player);
     this.game?.revealIfComplete();
     return before;
