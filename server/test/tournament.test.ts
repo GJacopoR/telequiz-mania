@@ -1,11 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LineupEntry, QuizState, Standing, TeamId, TeamStanding } from '@telequiz/shared';
+import threads from '../src/bank/filo.json';
+import { Blacklist } from '../src/blacklist';
+import { Filo } from '../src/filo';
+import { History } from '../src/history';
+import { normalizeGuess } from '../src/normalize';
 import { Room } from '../src/room';
 import { Tournament } from '../src/tournament';
-import { correctChoice, hiddenWord, wrongChoice } from './helpers';
+import { clueAt, correctChoice, hiddenWord, threadAt, wrongChoice } from './helpers';
 
 const QUIZ: LineupEntry = { gameId: 'quiz', length: 5 };
 const CATENA: LineupEntry = { gameId: 'catena', length: 5 };
+const FILO: LineupEntry = { gameId: 'filo', length: 8 };
 
 describe('points', () => {
   const rankOf = (scores: number[], score: number) => 1 + scores.filter((s) => s > score).length;
@@ -120,6 +126,8 @@ describe('in a room', () => {
         if (loser) room.answer(loser, index(), wrongChoice(state()));
       } else if (step === 'word') {
         room.guess(winner, index(), hiddenWord(state()));
+      } else if (step === 'clue') {
+        room.guess(winner, index(), threadAt(state()).word);
       }
       room.skipTimer();
       room.next();
@@ -332,5 +340,77 @@ describe('in a room', () => {
     playGame('Anna');
     expect((state().game as QuizState).step).toBe('finished');
     expect(room.toSnapshot()!.tournament.played).toBe(1);
+  });
+});
+
+describe('hidden words in a tournament', () => {
+  let room: Room;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    room = new Room(() => {});
+    room.setFormat('torneo');
+    room.join(room.code, 'Anna', 'Anna');
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  // Plays the current game to its podium, collecting its hidden words.
+  function playGame(words: string[]) {
+    while (room.toState().game!.step !== 'finished') {
+      const { step } = room.toState().game!;
+      if (step === 'word') words.push(hiddenWord(room.toState()));
+      if (step === 'clue') words.push(threadAt(room.toState()).word);
+      room.skipTimer();
+      room.next();
+    }
+  }
+
+  it('never draws the same hidden word twice, in La Catena or Il Filo Comune, comparing them without case or accents', () => {
+    expect(room.setLineup([FILO, { ...CATENA, length: 15 }, FILO, { ...CATENA, length: 15 }, FILO])).toBe(true);
+    room.startGame();
+    const words: string[] = [];
+    for (let game = 0; game < 5; game++) {
+      playGame(words);
+      room.next();
+      room.next();
+    }
+    expect(words).toHaveLength(54);
+    expect(new Set(words.map(normalizeGuess)).size).toBe(54);
+    expect(room.toSnapshot()!.tournament.usedWords).toEqual(expect.arrayContaining(words.map(normalizeGuess)));
+  });
+
+  it('remembers the drawn words after a restart, and starts the interrupted word again without showing more', () => {
+    room.setLineup([FILO, FILO]);
+    room.startGame();
+    const first: string[] = [];
+    playGame(first);
+    room.next();
+    room.next();
+    room.hint();
+    const restored = new Room(() => {}, JSON.parse(JSON.stringify(room.toSnapshot())));
+    expect(restored.toState().game).toBeNull();
+    restored.join(restored.code, 'Anna', 'phone');
+    expect(restored.next()).toBe(true);
+    const state = restored.toState();
+    expect(clueAt(state).clues).toHaveLength(1);
+    const word = threadAt(state).word;
+    expect(JSON.stringify(state)).not.toContain(word);
+    expect(first.map(normalizeGuess)).not.toContain(normalizeGuess(word));
+  });
+
+  it('allows a repeat rather than stopping when every word was already drawn', () => {
+    const avoid = new Set(threads.slice(2).map((t) => normalizeGuess(t.word)));
+    const game = new Filo(3, new History(), new Blacklist(), () => [], () => {}, avoid);
+    const drawn = game.hiddenWords.map(normalizeGuess);
+    expect(drawn).toHaveLength(3);
+    expect(drawn.filter((w) => !avoid.has(w)).sort()).toEqual(threads.slice(0, 2).map((t) => normalizeGuess(t.word)).sort());
+    game.dispose();
+  });
+
+  it('keeps words apart only by their letters', () => {
+    const tournament = new Tournament([FILO, FILO]);
+    tournament.addWords(['Màre', 'PANE']);
+    expect([...tournament.drawnWords]).toEqual(['mare', 'pane']);
   });
 });

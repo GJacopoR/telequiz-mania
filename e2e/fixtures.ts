@@ -5,10 +5,56 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import chains from '../server/src/bank/catena.json' with { type: 'json' };
+import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import bank from '../server/src/bank/quiz.json' with { type: 'json' };
 
 export interface Options {
   phone: string;
+}
+
+// Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it.
+function fakeVoice() {
+  const voice = { name: 'Alice', lang: 'it-IT', localService: true, default: true, voiceURI: 'Alice' };
+  const page = window as unknown as { speechMsPerChar?: number };
+  type Utterance = { text: string; onstart?: () => void; onend?: () => void; onerror?: (event: { error: string }) => void };
+  let current: Utterance | null = null;
+  let timers: ReturnType<typeof setTimeout>[] = [];
+  const synth = {
+    speaking: false,
+    pending: false,
+    paused: false,
+    getVoices: () => [voice],
+    addEventListener: () => {},
+    resume: () => {},
+    speak(utterance: Utterance) {
+      current = utterance;
+      synth.speaking = true;
+      const ms = utterance.text.length * (page.speechMsPerChar ?? 0);
+      timers = [
+        setTimeout(() => utterance.onstart?.(), 10),
+        setTimeout(() => {
+          synth.speaking = false;
+          current = null;
+          utterance.onend?.();
+        }, 20 + ms),
+      ];
+    },
+    cancel() {
+      timers.forEach(clearTimeout);
+      synth.speaking = false;
+      const stopped = current;
+      current = null;
+      stopped?.onerror?.({ error: 'interrupted' });
+    },
+  };
+  Object.defineProperty(window, 'speechSynthesis', { value: synth });
+  class FakeUtterance {
+    text: string;
+    constructor(text: string) {
+      this.text = text;
+    }
+  }
+  Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: FakeUtterance });
 }
 
 // The room lives in memory, so every test runs its own server.
@@ -21,9 +67,17 @@ class GameServer {
     this.url = `http://localhost:${port}`;
   }
 
-  async start() {
+  // `build` pretends that the server was updated after the clients loaded.
+  async start(build?: string) {
     const child = spawn('node', ['server/dist/index.js'], {
-      env: { ...process.env, PORT: `${this.port}`, DATA_DIR: this.dataDir, BLACKLIST: join(this.dataDir, 'blacklist.json'), LAN_IP: 'localhost' },
+      env: {
+        ...process.env,
+        PORT: `${this.port}`,
+        DATA_DIR: this.dataDir,
+        BLACKLIST: join(this.dataDir, 'blacklist.json'),
+        LAN_IP: 'localhost',
+        ...(build && { BUILD_ID: build }),
+      },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     this.process = child;
@@ -55,8 +109,9 @@ export class Game {
     readonly errors: string[],
   ) {}
 
-  private async open(path: string, options: Parameters<Browser['newContext']>[0]) {
+  private async open(path: string, options: Parameters<Browser['newContext']>[0], init?: () => void) {
     const context = await this.browser.newContext({ serviceWorkers: 'block', ...options });
+    if (init) await context.addInitScript(init);
     const page = await context.newPage();
     page.on('pageerror', (error) => this.errors.push(error.message));
     await page.goto(this.server.url + path);
@@ -64,7 +119,7 @@ export class Game {
   }
 
   async openHost(): Promise<Page> {
-    const host = await this.open('/host', { viewport: { width: 1366, height: 650 } });
+    const host = await this.open('/host', { viewport: { width: 1366, height: 650 } }, fakeVoice);
     await expect(roomCode(host)).toBeVisible();
     return host;
   }
@@ -168,4 +223,17 @@ export async function guess(phone: Page, word: string) {
 export async function expectLetters(page: Page, letters: string) {
   const tiles = page.getByRole('img', { name: `Inizia per ${letters.toUpperCase()}`, exact: true });
   await expect(tiles.locator('> *')).toHaveText([...letters.toUpperCase()]);
+}
+
+export async function startFilo(host: Page, length = 5) {
+  await button(host, 'Il Filo Comune').click();
+  await button(host, new RegExp(`^${length}$`)).click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
+}
+
+// No two threads open with the same clue.
+export async function threadOf(page: Page) {
+  const first = (await page.locator('[data-clue]').first().textContent())!.trim();
+  return threads.find((t) => first.startsWith(t.clues[0].word))!;
 }

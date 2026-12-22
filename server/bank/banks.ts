@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildCatena, buildQuiz, type Bank, type ContentFile, type Facts } from './rules';
+import { buildCatena, buildFilo, buildQuiz, type Bank, type ContentFile, type Facts } from './rules';
 
 const CONTENT_DIR = join(import.meta.dirname, '../content');
 const OUTPUT_DIR = join(import.meta.dirname, '../src/bank');
@@ -21,9 +21,11 @@ function readContent(game: string): { files: ContentFile[]; errors: string[] } {
   return { files, errors };
 }
 
-function build(game: 'quiz' | 'catena', buildBank: (files: ContentFile[], excluded: string[], facts: Facts) => Bank<unknown>) {
+type Game = 'quiz' | 'catena' | 'filo';
+
+function build(game: Game, buildBank: (files: ContentFile[], excluded: string[], facts: Facts) => Bank<unknown>) {
   const { files, errors } = readContent(game);
-  const bank = errors.length > 0 ? { items: [], errors } : buildBank(files, readBlacklist()[game], readFacts());
+  const bank = errors.length > 0 ? { items: [], errors } : buildBank(files, readBlacklist()[game] ?? [], readFacts());
   return { game, path: join(OUTPUT_DIR, `${game}.json`), ...bank };
 }
 
@@ -31,9 +33,13 @@ export const FACTS_PATH = join(CONTENT_DIR, 'fatti.json');
 
 const readFacts = (): Facts => (existsSync(FACTS_PATH) ? JSON.parse(readFileSync(FACTS_PATH, 'utf8')).facts : {});
 
-const readBlacklist = (): Record<'quiz' | 'catena', string[]> => {
+const readBlacklist = (): Partial<Record<Game, string[]>> => {
   const path = join(CONTENT_DIR, 'blacklist.json');
   return existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : { quiz: [], catena: [] };
 };
 
-export const buildBanks = () => [build('quiz', buildQuiz), build('catena', buildCatena)];
+export function buildBanks() {
+  const catena = build('catena', buildCatena);
+  const chainWords = (catena.items as { words: string[] }[]).map((chain) => chain.words[1]);
+  return [build('quiz', buildQuiz), catena, build('filo', (files, excluded) => buildFilo(files, excluded, chainWords))];
+}

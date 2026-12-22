@@ -373,6 +373,6 @@ describe('match flow', () => {
     expect(room.setMatchLength(5)).toBe(true);
     room.selectGame('quiz');
     expect(room.setMatchLength(15)).toBe(true);
-    expect(state().matchLength).toEqual({ quiz: 15, catena: 5 });
+    expect(state().matchLength).toEqual({ quiz: 15, catena: 5, filo: 5 });
   });
 });

@@ -8,7 +8,8 @@ import quiz from '../src/bank/quiz.json';
 import { Blacklist } from '../src/blacklist';
 import { History } from '../src/history';
 import { Room } from '../src/room';
-import { chainAt, quizAt } from './helpers';
+import threads from '../src/bank/filo.json';
+import { chainAt, quizAt, threadAt } from './helpers';
 
 let dir: string;
 let path: string;
@@ -42,9 +43,9 @@ describe('flagging a wrong question', () => {
     expect(room.toState().isFlagged).toBe(false);
     expect(room.flag(0, true)).toBe(true);
     expect(room.toState().isFlagged).toBe(true);
-    expect(saved()).toEqual({ quiz: [id], catena: [] });
+    expect(saved()).toEqual({ quiz: [id], catena: [], filo: [] });
     room.flag(0, false);
-    expect(saved()).toEqual({ quiz: [], catena: [] });
+    expect(saved()).toEqual({ quiz: [], catena: [], filo: [] });
   });
 
   it('works on the reveal and the leaderboard too, but not on another question', () => {
@@ -93,7 +94,21 @@ describe('flagging a wrong question', () => {
     room.selectGame('catena');
     room.startGame();
     room.flag(0, true);
-    expect(saved()).toEqual({ quiz: [], catena: [chainAt(room.toState()).id] });
+    expect(saved()).toEqual({ quiz: [], catena: [chainAt(room.toState()).id], filo: [] });
+  });
+
+  it('flags threads of Il Filo Comune, which are never drawn again', () => {
+    const room = openRoom();
+    room.selectGame('filo');
+    room.startGame();
+    const flagged = threadAt(room.toState()).id;
+    room.flag(0, true);
+    expect(saved()).toEqual({ quiz: [], catena: [], filo: [flagged] });
+    for (let match = 0; match < threads.length / 5; match++) {
+      room.backToLobby();
+      room.startGame();
+      expect(threadAt(room.toState()).id).not.toBe(flagged);
+    }
   });
 
   it('refuses anything but true or false, and works without a match only in a match', () => {

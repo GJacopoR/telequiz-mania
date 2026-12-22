@@ -19,6 +19,8 @@ const PAYLOAD_EVENTS = new Set([
   'host:flag',
   'host:setMatchLength',
   'host:removePlayer',
+  'host:setPresenter',
+  'host:endIntro',
   'player:join',
   'player:resume',
   'player:chooseTeam',
@@ -43,6 +45,7 @@ export function attachSocketServer(
   savedRoom?: SavedRoom,
   history?: History,
   blacklist?: Blacklist,
+  build: string | null = null,
 ) {
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(httpServer, {
     // Detects a phone in standby within ~18s.
@@ -63,6 +66,7 @@ export function attachSocketServer(
   };
 
   io.on('connection', (socket) => {
+    socket.emit('server:version', build);
     socket.use(([event, ...args], next) => {
       const ack = args.at(-1);
       if (typeof ack !== 'function') return;
@@ -154,6 +158,21 @@ export function attachSocketServer(
       broadcast();
     });
 
+    socket.on('host:setPresenter', (payload, ack) => {
+      ack(result(room.setPresenter(socket.id, payload.isOn)));
+      broadcast();
+    });
+
+    socket.on('host:extendAuto', (ack) => {
+      ack(result(room.extendAuto()));
+      broadcast();
+    });
+
+    socket.on('host:endIntro', (payload, ack) => {
+      ack(result(room.endIntro(payload.id, payload.isSkipped)));
+      broadcast();
+    });
+
     socket.on('player:join', (payload, ack) => {
       const joined = room.join(asText(payload.code), asText(payload.nickname), socket.id);
       if (!joined.ok) return ack(joined);
@@ -202,7 +221,8 @@ export function attachSocketServer(
     });
 
     socket.on('disconnect', () => {
-      if (room.markOffline(socket.id)) broadcast();
+      const hasLeft = socket.data.isHost ? room.setPresenter(socket.id, false) : room.markOffline(socket.id);
+      if (hasLeft) broadcast();
     });
   });
 

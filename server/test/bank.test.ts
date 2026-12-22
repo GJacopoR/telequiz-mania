@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBanks } from '../bank/banks';
-import { buildCatena, buildQuiz, checkChain, checkFact, checkQuestion, factKey, pageOf, sourceFile, toJson } from '../bank/rules';
+import { buildCatena, buildFilo, buildQuiz, checkChain, checkFact, checkQuestion, checkThread, factKey, pageOf, shapeOf, sourceFile, toJson } from '../bank/rules';
 import catena from '../src/bank/catena.json';
+import filo from '../src/bank/filo.json';
 import quiz from '../src/bank/quiz.json';
 
 const question = {
@@ -14,9 +15,21 @@ const chain = {
   links: [{ type: 'frase', text: 'amico del cuore' }, { type: 'modo di dire', text: 'cuor di leone' }],
   accept: ['cuor', 'cuori'], source: 'manuale', reviewed: true,
 };
+const thread = {
+  id: 'dente', word: 'Dente',
+  clues: [
+    { word: 'Oro', type: 'frase', text: 'il dente d’oro', field: 'vecchi tempi' },
+    { word: 'Unghie', type: 'modo di dire', text: 'con le unghie e con i denti', field: 'determinazione' },
+    { word: 'Pasta', type: 'frase', text: 'pasta al dente', field: 'cucina' },
+    { word: 'Leone', type: 'frase', text: 'dente di leone', field: 'fiori' },
+    { word: 'Buco', type: 'frase', text: 'un buco nel dente', field: 'dentista' },
+  ],
+  accept: ['denti'], topic: 'corpo umano', difficulty: 1, source: 'manuale', reviewed: true,
+};
+const withClue = (index: number, clue: object) => ({ clues: thread.clues.map((c, i) => (i === index ? { ...c, ...clue } : c)) });
 
 describe('runtime banks', () => {
-  it.each([['quiz', quiz], ['catena', catena]])('%s is not empty', (_name, bank) => {
+  it.each([['quiz', quiz], ['catena', catena], ['filo', filo]])('%s is not empty', (_name, bank) => {
     expect(bank.length).toBeGreaterThan(0);
   });
 
@@ -26,7 +39,8 @@ describe('runtime banks', () => {
   });
 
   it('leave out what is only for editors', () => {
-    for (const item of [...quiz, ...catena]) for (const key of ['source', 'reviewed', 'asOf']) expect(item).not.toHaveProperty(key);
+    for (const item of [...quiz, ...catena, ...filo]) for (const key of ['source', 'reviewed', 'asOf', 'topic']) expect(item).not.toHaveProperty(key);
+    for (const { clues } of filo) for (const clue of clues) expect(clue).not.toHaveProperty('field');
   });
 });
 
@@ -98,6 +112,83 @@ describe('chain rules', () => {
     const errors = checkChain({ ...chain, ...change });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(message);
+  });
+});
+
+describe('thread rules', () => {
+  it('accept a good thread', () => expect(checkThread(thread)).toEqual([]));
+
+  it('read how each link joins the clue to the word', () => {
+    expect(shapeOf('Dente', 'Leone', 'dente di leone')).toBe('parola + preposizione');
+    expect(shapeOf('Dente', 'Pasta', 'pasta al dente')).toBe('preposizione + parola');
+    expect(shapeOf('Mare', 'Goccia', 'una goccia nel mare')).toBe('preposizione + parola');
+    expect(shapeOf('Palla', 'Volo', 'pallavolo')).toBe('parola composta');
+    expect(shapeOf('Scuola', 'Guida', 'scuola guida')).toBe('accostamento');
+    expect(shapeOf('Pane', 'Burro', 'pane e burro')).toBe('coppia');
+    expect(shapeOf('Dente', 'Unghie', 'con le unghie e con i denti')).toBe('altro');
+  });
+
+  it.each([
+    ['a hidden word too short', { word: 'Re' }, /4 a 10/],
+    ['four clues', { clues: thread.clues.slice(0, 4) }, /cinque indizi/],
+    ['a clue without a field', withClue(4, { field: undefined }), /cinque indizi/],
+    ['a repeated clue', withClue(4, { word: 'oro', text: 'oro e denti' }), /indizio ripetuto/],
+    ['two clues in one field', withClue(4, { field: 'cucina' }), /stesso campo/],
+    ['an unknown link type', withClue(4, { type: 'categoria' }), /tipo sconosciuto/],
+    ['a clue that contains the word', withClue(4, { word: 'Dentiera', text: 'la dentiera e il dente' }), /contiene la parola nascosta/],
+    ['a link without the word', withClue(4, { text: 'un buco nella sabbia' }), /non contiene "Dente"/],
+    ['three links of the same shape', withClue(4, { word: 'Latte', text: 'denti da latte', field: 'infanzia' }), /3 legami di tipo "parola \+ preposizione"/],
+    ['two compound words', { clues: [
+      { word: 'Sega', type: 'parola composta', text: 'segadente', field: 'attrezzi' }, thread.clues[1], thread.clues[2], thread.clues[3],
+      { word: 'Lima', type: 'parola composta', text: 'limadente', field: 'officina' },
+    ] }, /2 legami di tipo "parola composta"/],
+    ['a variant equal to the word', { accept: ['denti', 'DENTE'] }, /ripete la parola/],
+    ['a variant with another first letter', { accept: ['zanna'] }, /stessa lettera/],
+    ['no difficulty', { difficulty: undefined }, /difficulty/],
+  ])('refuse a thread with %s', (_name, change, message) => {
+    const errors = checkThread({ ...thread, ...change });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(message);
+  });
+});
+
+describe('Filo bank rules', () => {
+  const WORDS = ['Abete', 'Betulla', 'Cedro', 'Dalia', 'Edera', 'Felce', 'Gelso', 'Iris', 'Kiwi', 'Larice', 'Melo', 'Noce', 'Olmo', 'Pino', 'Quercia', 'Rosa', 'Salice', 'Tiglio', 'Viola', 'Zinnia'];
+  const threadFor = (word: string, change: object = {}) => ({
+    ...thread, id: word.toLowerCase(), word, accept: [], topic: 'natura', ...change,
+    clues: [['Oro', `${word} d’oro`], ['Pasta', `pasta al ${word}`], ['Leone', `${word} di leone`], ['Buco', `buco nel ${word}`], ['Unghie', `unghie e ${word}`]]
+      .map(([clue, text], i) => ({ word: clue, type: 'frase', text, field: `campo ${i}` })),
+  });
+  const bank = (change: (i: number) => object = () => ({})) => [{ name: 'f1.json', data: WORDS.map((word, i) => threadFor(word, change(i))) }];
+
+  it('publish only reviewed threads, without what is only for editors', () => {
+    const { items, errors } = buildFilo(bank((i) => ({ reviewed: i < 18 })));
+    expect(errors).toEqual([]);
+    expect(items).toHaveLength(18);
+    expect(Object.keys(items[0]).sort()).toEqual(['accept', 'clues', 'difficulty', 'id', 'word']);
+    expect(Object.keys(items[0].clues[0]).sort()).toEqual(['text', 'type', 'word']);
+  });
+
+  it('refuse a bank with too few reviewed threads', () => {
+    expect(buildFilo(bank((i) => ({ reviewed: i < 15 }))).errors).toEqual([expect.stringContaining('almeno 16')]);
+  });
+
+  it('allow at most 30% of threads about cooking and 20% of hard ones', () => {
+    expect(buildFilo(bank((i) => ({ topic: i < 6 ? 'cucina' : 'natura', difficulty: i < 4 ? 3 : 1 }))).errors).toEqual([]);
+    expect(buildFilo(bank((i) => ({ topic: i < 7 ? 'cucina' : 'natura' }))).errors).toEqual([expect.stringContaining('7 fili su 20 di cucina')]);
+    expect(buildFilo(bank((i) => ({ difficulty: i < 5 ? 3 : 1 }))).errors).toEqual([expect.stringContaining('5 fili difficili su 20')]);
+  });
+
+  it('refuse a hidden word sent in plain sight, and warn about one already used in La Catena', () => {
+    const files = bank();
+    (files[0].data as object[]).push(threadFor('Torneo'));
+    expect(buildFilo(files).errors).toEqual(['f1.json, torneo: "torneo" è contenuto in "torneo": il test anti-cheat lo vedrebbe']);
+    expect(buildFilo(bank(), [], ['Melo', 'Luna']).warnings).toEqual(['f1.json, melo: "Melo" è anche una parola nascosta della Catena']);
+  });
+
+  it('count every game as sent, also the ones not playable yet', () => {
+    const filoChain = { ...chain, id: 'filo', words: ['Ago', 'Filo', 'Spinato'], links: [{ type: 'frase', text: 'ago e filo' }, { type: 'frase', text: 'filo spinato' }], accept: [] };
+    expect(buildCatena([{ name: 'base.json', data: [chain, filoChain] }]).errors).toEqual(['base.json, filo: "filo" è contenuto in "filo": il test anti-cheat lo vedrebbe']);
   });
 });
 

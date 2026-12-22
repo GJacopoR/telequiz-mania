@@ -38,6 +38,10 @@ test('the host builds the lineup', async ({ game }) => {
   const entries = host.getByRole('region', { name: 'Giochi del torneo' }).getByRole('listitem');
   await expect(button(host, /Cambia gioco/)).toHaveCount(3);
   await button(host, 'Gioco 2: La Catena di Parole. Cambia gioco').click();
+  await expect(button(host, 'Gioco 2: Il Filo Comune. Cambia gioco')).toBeVisible();
+  await button(host, 'Gioco 2: 3 parole. Cambia durata').click();
+  await expect(button(host, 'Gioco 2: 5 parole. Cambia durata')).toBeVisible();
+  await button(host, 'Gioco 2: Il Filo Comune. Cambia gioco').click();
   await expect(button(host, 'Gioco 2: Quiz a risposta multipla. Cambia gioco')).toBeVisible();
   await button(host, 'Gioco 2: 5 domande. Cambia durata').click();
   await expect(button(host, 'Gioco 2: 10 domande. Cambia durata')).toBeVisible();

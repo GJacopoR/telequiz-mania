@@ -4,9 +4,19 @@ import tailwindcss from 'tailwindcss';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// Every build gets its own id, which the server compares with the clients'.
+const build = Date.now().toString(36);
+
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(build) },
   plugins: [
     react(),
+    {
+      name: 'version',
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) });
+      },
+    },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'script-defer',

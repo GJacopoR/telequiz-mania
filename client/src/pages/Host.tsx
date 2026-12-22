@@ -8,11 +8,14 @@ import { Logo } from '../components/Logo';
 import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
 import { RoomCode } from '../components/RoomCode';
+import { onExtendScreen } from '../presenter';
 import { useConnection } from '../socket';
-import { unlockSound } from '../sound';
-import { primeSpeech } from '../speech';
-import { hostJoin, removePlayer, selectGame, setFormat, setMatchLength, setMode, startGame, useStore } from '../store';
+import { unlockSound, useSound } from '../sound';
+import { isPresenterOn, primeSpeech, usePresenter } from '../speech';
+import { extendAuto, hostJoin, removePlayer, selectGame, setFormat, setMatchLength, setMode, setPresenter, startGame, useStore } from '../store';
+import '../update';
 import { HostGame } from './HostGame';
+import { HostIntro } from './HostIntro';
 import { HostTournament } from './HostTournament';
 
 export default function Host() {
@@ -21,8 +24,17 @@ export default function Host() {
   const online = useStore((s) => s.online);
   const game = room?.game;
   const tournament = room?.tournament ?? null;
+  const canSpeak = usePresenter((s) => s.enabled && s.hasVoice);
+  const muted = useSound((s) => s.muted);
+  const isOn = canSpeak && !muted;
 
   useEffect(() => {
+    if (online) setPresenter(isPresenterOn());
+  }, [isOn]);
+
+  useEffect(() => {
+    // Lines are also built while Telio is off.
+    onExtendScreen(() => isPresenterOn() && extendAuto());
     document.documentElement.classList.add('tv');
     const unlock = () => {
       unlockSound();
@@ -40,7 +52,9 @@ export default function Host() {
 
   return (
     <main className={`screen flex flex-col gap-3 sm:gap-4 short:gap-2 ${fit}`}>
-      {room && game ? (
+      {room?.intro ? (
+        <HostIntro intro={room.intro} mode={room.mode} />
+      ) : room && game ? (
         <HostGame game={game} players={room.players} tournament={tournament} />
       ) : room && tournament ? (
         <HostTournament room={room} tournament={tournament} />
@@ -87,7 +101,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         {isTournament ? (
           <LineupEditor lineup={lineup} />
         ) : (
-          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-6">
+          <section aria-label="Scegli il gioco" className="grid auto-rows-fr gap-4 sm:grid-cols-12">
             {GAMES.map((game) => (
               <GameCard
                 key={game.id}

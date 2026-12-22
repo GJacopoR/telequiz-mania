@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
@@ -260,4 +260,114 @@ test('catena player screens fit, even above an open keyboard', { tag: '@layout' 
     }
     for (const control of [input, send]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(48);
   }
+});
+
+// The longest clue and phrase in the bank, on every card, and a hidden word of ten wide letters.
+const stretchThread = (page: Page, isReveal = false) =>
+  page.evaluate((reveal) => {
+    for (const card of document.querySelectorAll('[data-clue]')) {
+      const [word, phrase] = card.children.length ? [...card.children] : [card];
+      word.textContent = 'Spaventapasseri';
+      if (reveal && phrase) phrase.firstChild!.textContent = 'i pulcini, la squadra di calcio dei più piccoli ';
+    }
+    const slots = [...document.querySelectorAll('p[role=img]')].find((el) => el.getClientRects().length > 0)!;
+    while (slots.children.length > 10) slots.lastElementChild!.remove();
+    while (slots.children.length < 10) slots.append(slots.lastElementChild!.cloneNode(true));
+    for (const slot of slots.children) slot.textContent = 'M';
+  }, isReveal);
+
+for (const presenter of [false, true]) {
+  test(`filo host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    if (presenter) await button(host, 'Presentatore: OFF').click();
+    await game.join(host, 'Zia Giuseppina');
+    await startFilo(host);
+    await stretchThread(host);
+    await expectFits(host, 'first clue', HOST_SIZES);
+    await host.setViewportSize({ width: 1366, height: 650 });
+    for (let i = 0; i < 4; i++) await button(host, 'Aiuto').click();
+    await expect(host.locator('[data-clue]')).toHaveCount(5);
+    await stretchThread(host);
+    await expectFits(host, 'five clues', HOST_SIZES);
+
+    await button(host, 'Salta').click();
+    await expect(button(host, 'Avanti')).toBeVisible();
+    await stretchThread(host, true);
+    await expectFits(host, 'reveal', HOST_SIZES);
+    await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
+  });
+}
+
+test('filo player screens fit, even above an open keyboard', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await game.join(host, 'Marco');
+  await startFilo(host);
+  for (let i = 0; i < 4; i++) await button(host, 'Aiuto').click();
+  await expect(phone.locator('[data-clue]')).toHaveCount(5);
+  await phone.getByLabel('La tua parola').fill('sbagliatissimamente');
+  await button(phone, 'Invia').click();
+  await expect(phone.getByText('Errori 1/12')).toBeVisible();
+  await stretchThread(phone);
+  await expectFits(phone, 'five clues', [...PORTRAIT, ...ROTATED]);
+
+  // What is left of the screen above the keyboard, which browsers under test cannot open.
+  await phone.getByLabel('La tua parola').focus();
+  for (const [width, height] of [[320, 340], [375, 330], [390, 330], [667, 150], [844, 160]]) {
+    await phone.setViewportSize({ width, height });
+    const [input, send] = [phone.getByLabel('La tua parola'), button(phone, 'Invia')];
+    for (const control of [phone.locator('[data-clue]').last(), phone.getByRole('img', { name: /lettere/ }), input, send]) {
+      const box = (await control.boundingBox())!;
+      expect(box.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(height);
+    }
+  }
+
+  await phone.setViewportSize({ width: 390, height: 720 });
+  await button(host, 'Salta').click();
+  await expect(phone.getByRole('heading', { name: /^Era / })).toBeVisible();
+  await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
+});
+
+test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Turchese');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Fucsia');
+  await startFilo(host);
+  for (const word of ['precipitevolissimevolmente', 'straordinariamente', 'sbagliatissimamente']) {
+    await phone.getByLabel('La tua parola').fill(word);
+    await button(phone, 'Invia').click();
+    await expect(phone.getByText(`Già provate: ${word}`)).toBeVisible();
+    // The server refuses faster guesses.
+    await phone.waitForTimeout(500);
+  }
+  await stretchThread(phone);
+  await stretchThread(host);
+  await expectFits(phone, 'clue', [...PORTRAIT, ...ROTATED]);
+  await expectFits(host, 'clue', [[390, 720], ...HOST_SIZES]);
+
+  await button(host, 'Salta').click();
+  await expect(phone.getByText('Nessuna squadra ha indovinato')).toBeVisible();
+  await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
+});
+
+test('telio intro screens fit, with the longest opening', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await button(host, 'Presentatore: OFF').click();
+  await button(host, 'Torneo').click();
+  for (let i = 0; i < 2; i++) await button(host, 'Aggiungi gioco').click();
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Fucsia');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Turchese');
+  await host.evaluate(() => ((window as { speechMsPerChar?: number }).speechMsPerChar = 1_000));
+  await button(host, 'Inizia torneo').click();
+  await expect(host.getByText(/in cinque giochi/)).toBeVisible();
+  await expectFits(host, 'opening', [[390, 720], ...HOST_SIZES]);
+  await expect(phone.getByRole('heading', { name: 'Telio presenta la sfida' })).toBeVisible();
+  await expectFits(phone, 'opening', [...PORTRAIT, ...ROTATED]);
 });

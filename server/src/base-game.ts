@@ -71,15 +71,20 @@ export abstract class BaseGame<Move extends { points: number }> {
     return this.moves.has(playerId);
   }
 
-  protected startRound(ms: number) {
-    this.dispose();
+  protected startRound(ms: number, action: () => void = () => this.skipTimer()) {
     this.step = 'round';
     this.moves.clear();
     this.starters = new Set(this.getPlayers().map((p) => p.id));
     this.teams?.forEach((team) => (team.gained = 0));
+    this.restartTimer(ms, action);
+  }
+
+  // Starts the countdown again: `action` runs when it is over.
+  protected restartTimer(ms: number, action: () => void = () => this.skipTimer()) {
+    this.dispose();
     this.roundMs = ms;
     this.endsAt = Date.now() + ms;
-    this.schedule(ms, () => this.skipTimer());
+    this.schedule(ms, action);
   }
 
   protected finish() {

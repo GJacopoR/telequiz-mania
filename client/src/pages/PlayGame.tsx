@@ -2,6 +2,7 @@ import type { GameState } from '@telequiz/shared';
 import { FinishedActions, Newcomer, PlayerBar, ScoreCard } from '../components/PlayerPanels';
 import { useStore } from '../store';
 import { CatenaFeedback, GuessPad } from './PlayCatena';
+import { FiloFeedback, FiloPad } from './PlayFilo';
 import { AnswerPad, QuizFeedback } from './PlayQuiz';
 
 export function PlayGame({ game }: { game: GameState }) {
@@ -12,13 +13,20 @@ export function PlayGame({ game }: { game: GameState }) {
 
   if (game.step === 'question') return <AnswerPad key={game.endsAt} quiz={game} me={me} />;
   if (game.step === 'word') return <GuessPad key={game.endsAt} game={game} me={me} />;
+  if (game.step === 'clue') return <FiloPad key={game.index} game={game} me={me} />;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 short:gap-2">
       <PlayerBar me={me} />
       <div className="flex min-h-0 flex-1 flex-col items-stretch justify-center gap-4 wide:flex-row">
         {game.step === 'reveal' &&
-          (game.kind === 'quiz' ? <QuizFeedback quiz={game} me={me} /> : <CatenaFeedback game={game} me={me} />)}
+          (game.kind === 'quiz' ? (
+            <QuizFeedback quiz={game} me={me} />
+          ) : game.kind === 'catena' ? (
+            <CatenaFeedback game={game} me={me} />
+          ) : (
+            <FiloFeedback game={game} me={me} />
+          ))}
         <ScoreCard me={me} players={game.standings.length} isFinished={game.step === 'finished'} />
       </div>
       {game.step === 'finished' &&

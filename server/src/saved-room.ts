@@ -35,7 +35,8 @@ function isSnapshot(value: any): value is RoomSnapshot {
     tournament.entrants.every((e: any) => isText(e?.id) && isText(e.nickname)) &&
     typeof tournament.totals === 'object' &&
     tournament.totals !== null &&
-    Object.values<any>(tournament.totals).every((t) => isAmount(t?.points) && isAmount(t.closeness) && isAmount(t.gained))
+    Object.values<any>(tournament.totals).every((t) => isAmount(t?.points) && isAmount(t.closeness) && isAmount(t.gained)) &&
+    (tournament.usedWords === undefined || (Array.isArray(tournament.usedWords) && tournament.usedWords.every(isText)))
   );
 }
 

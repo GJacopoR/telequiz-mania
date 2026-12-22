@@ -1,4 +1,4 @@
-import { CURIOSITY, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
+import { CURIOSITY, QUIZ_REVEAL_MS, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/quiz.json';
 import { drawFresh, interleave, pickVaried, shuffle } from './draw';
@@ -6,7 +6,6 @@ import type { Blacklist } from './blacklist';
 import type { History } from './history';
 
 const QUESTION_MS = 20_000;
-const REVEAL_MS = 6_000;
 // Long enough for Telio to read a curiosity after the answer.
 const CURIOSITY_REVEAL_MS = 12_000;
 const MAX_CURIOSITIES_IN_A_ROW = 2;
@@ -53,7 +52,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   }
 
   protected get revealMs() {
-    return this.curiosity() ? CURIOSITY_REVEAL_MS : REVEAL_MS;
+    return this.curiosity() ? CURIOSITY_REVEAL_MS : QUIZ_REVEAL_MS;
   }
 
   toState(): QuizState {

@@ -64,6 +64,15 @@ Edit the files in `server/content`, then run `npm run bank:build`. It checks eve
 
 - `quiz/<category>.json`: each question needs four different `options`, the `correctIndex` of the right one and a `difficulty` from 1 to 3.
 - `catena/*.json`: each chain has three `words`, and the middle one is hidden (4 to 10 letters). `links` explains both connections, with a `type`: parola composta, modo di dire or frase. `accept` lists other right answers; they must start with the same letter. No link may be just the hidden word and an adjective, as in "colonna sonora" or "pianta grassa": the adjective gives the word away. Prefer compound words, idioms and fixed phrases. `bank:build` cannot tell an adjective from a noun, so the review checks this.
+- `filo/*.json`, for Il Filo Comune: each thread has a hidden `word` (4 to 10 letters) and five `clues`, shown from the hardest to the easiest. Each clue has its `word`, the `text` that joins it to the hidden word, its `type` (as in the chains) and its `field`. A thread also has `accept`, a `topic` and a `difficulty` from 1 to 3. `bank:build` checks that:
+  - every clue comes from a different `field`;
+  - every `text` contains both words, and no clue contains the hidden word;
+  - the links are not all alike: it reads from each `text` how the two words are joined (word + preposition, as in "dente di leone"; preposition + word, as in "pasta al dente"; two nouns side by side; a pair with "e"; a compound word) and allows each kind twice, and one compound word per thread;
+  - at most 30% of the threads are about `cucina`, and at most 20% are hard.
+
+  It also warns when a hidden word is a hidden word of La Catena too, since a tournament could show it twice. The review checks the rest: links are compound words, idioms, fixed phrases or associations everyone knows, never generic descriptions; no clue is an adjective; a child knows the last two clues.
+
+A hidden word may not appear inside the `id` of another chain or thread, nor inside the words the game always sends to the phones: the names of all the games (also those not playable yet), the match formats, the modes and the phases. `bank:build` refuses it, because a player could read it before guessing.
 
 Every item also has:
 
@@ -100,7 +109,7 @@ They do not change until the next round, whoever comes or goes. A player who lea
 
 - **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
 - **MVP:** the player with the most personal points, shown on the podium.
-- **La Catena di Parole:** teams race for each word. See below.
+- **La Catena di Parole** and **Il Filo Comune:** teams race for each word. See below.
 
 ## Tournament
 
@@ -126,9 +135,30 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 - **Teams:** wrong guesses, the limit of 12 and the letters they reveal are shared by the team, and only its phones show them, with the words already tried. The first right guess scores for that team only and ends the word. The solution stays up for 4 seconds instead of 6.
 - **Length:** never shown or sent before the reveal.
 
+## Il Filo Comune
+
+Five clues appear one at a time, from the hardest to the easiest, and players look for the word that links them all. The rules are constants in `shared/src/index.ts`.
+
+- **Clues:** a new one every 10 seconds. After the fifth, players have 15 seconds more.
+- **Word:** its length appears with the third clue, its first letter with the fifth.
+- **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess (at most 800), never below 200.
+- **Wrong guesses:** as in La Catena, 12 at most and repeated guesses are free, but they reveal nothing.
+- **Aiuto:** shows the next clue to everyone at once.
+- **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
+- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds.
+- **Tournament:** a hidden word of La Catena or Il Filo Comune never comes back in the same tournament, while there are others to draw.
+
 ## Presenter
 
 "Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
+
+- **Opening:** once per session, before the first game, Telio says who he is and how the game is played, in about 15 to 20 seconds. Before a tournament he presents the lineup instead, and explains each game when it first starts. "Salta" skips both. A rematch, or a game already explained, starts at once.
+- **No timers meanwhile:** the game starts only when Telio has finished, so its timers never run while he speaks. Automatic mode waits for him too. If his voice never ends, the game starts after 40 seconds anyway. It also starts at once if the presenter is turned off or the TV disconnects.
+- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. A joke is added only if the whole line ends before the next screen, with a second to spare, and none is repeated in a match. In automatic mode a leaderboard, podium or tournament standings screen with a joke stays 2 seconds longer, once; in manual mode the host decides when to go on.
+
+## Updates
+
+Every build of the app has its own id. When a TV or a phone that still runs an older copy connects, it reloads in the lobby, at most once per update. It never reloads during Telio's opening or a match: it waits for the lobby.
 
 ## Installing as an app
 
