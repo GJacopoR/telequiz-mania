@@ -6,7 +6,8 @@ export const ACK_TIMEOUT = 3000;
 
 export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
   autoConnect: false,
-  transports: ['websocket', 'polling'],
+  // Starts over HTTP: after standby an iPhone's WebSocket can hang for ever (WebKit bug 308073).
+  transports: ['polling', 'websocket'],
   tryAllTransports: true,
   reconnectionDelay: 500,
   reconnectionDelayMax: 2000,

@@ -124,13 +124,13 @@ export class Game {
     return host;
   }
 
-  async openPhone(path = '/play'): Promise<Page> {
+  async openPhone(path = '/play', init?: () => void): Promise<Page> {
     const { defaultBrowserType: _, ...device } = devices[this.phone];
-    return this.open(path, device);
+    return this.open(path, device, init);
   }
 
-  async join(host: Page, nickname: string): Promise<Page> {
-    const phone = await this.openPhone(`/play?room=${await readCode(host)}`);
+  async join(host: Page, nickname: string, init?: () => void): Promise<Page> {
+    const phone = await this.openPhone(`/play?room=${await readCode(host)}`, init);
     await phone.getByLabel('Il tuo nome').fill(nickname);
     await phone.getByRole('button', { name: 'Entra in gioco' }).click();
     await expect(phone.getByText('Gioco scelto')).toBeVisible();
