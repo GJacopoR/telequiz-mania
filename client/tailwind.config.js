@@ -6,7 +6,7 @@ export default {
       screens: {
         wide: { raw: '(orientation: landscape) and (min-width: 560px)' },
         short: { raw: '(orientation: landscape) and (min-width: 560px) and (max-height: 480px)' },
-        // Landscape too narrow for the team names next to the timer.
+        // Landscape too narrow for the team names, or the label of the count, next to the timer.
         slim: { raw: '(orientation: landscape) and (max-width: 639px)' },
         tight: { raw: '(orientation: portrait) and (max-height: 560px)' },
       },

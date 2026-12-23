@@ -354,6 +354,23 @@ test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
 
+for (const { name, start, length } of [
+  { name: 'quiz', start: startMatch, length: 15 },
+  { name: 'catena', start: startCatena, length: 15 },
+  { name: 'filo', start: startFilo, length: 8 },
+]) {
+  test(`${name} host header fits on the last turn, with many players`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    await game.join(host, 'Zia Giuseppina');
+    await start(host, length);
+    const counters = host.locator('header .text-gold');
+    const longest = [`${length}/${length}`, '88/88'];
+    await counters.evaluateAll((els, texts) => els.forEach((el, i) => (el.textContent = texts[i])), longest);
+    await expectFits(host, 'last turn', HOST_SIZES);
+    await expect(counters, 'the header changed before every size was checked').toHaveText(longest);
+  });
+}
+
 test('telio intro screens fit, with the longest opening', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   await button(host, 'Presentatore: OFF').click();

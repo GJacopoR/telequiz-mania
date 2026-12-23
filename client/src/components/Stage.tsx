@@ -88,7 +88,7 @@ export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = t
         <TeamChips>{teamText ?? ((teamId) => progress(players.filter((p) => p.teamId === teamId)))}</TeamChips>
       ) : (
         <span className="whitespace-nowrap">
-          {label}: <span className="text-gold">{progress(players)}</span>
+          <span className="slim:sr-only">{label}:</span> <span className="text-gold">{progress(players)}</span>
         </span>
       )}
       <span
