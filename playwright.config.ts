@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 import type { Options } from './e2e/fixtures';
 
-// GitHub's macOS runners are slower than a developer's Mac: fewer browsers at once, and more time.
+// GitHub's machines are slower than a developer's Mac: fewer browsers at once, and more time.
 const isCi = Boolean(process.env.CI);
 
 export default defineConfig<Options>({
@@ -14,7 +14,11 @@ export default defineConfig<Options>({
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
   projects: [
-    { name: 'chrome-android', use: { browserName: 'chromium', phone: 'Pixel 7' } },
+    {
+      name: 'chrome-android',
+      // Chrome on Linux rounds letter widths to whole pixels, which makes text wider than on phones and Macs.
+      use: { browserName: 'chromium', phone: 'Pixel 7', launchOptions: { args: ['--font-render-hinting=none'] } },
+    },
     {
       name: 'safari-iphone',
       use: { browserName: 'webkit', phone: 'iPhone 13' },
