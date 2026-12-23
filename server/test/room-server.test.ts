@@ -1,0 +1,97 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { RoomState } from '@telequiz/shared';
+import { createRoomServer, type Peer } from '../src/room-server';
+import { correctChoice } from './helpers';
+
+// Devices in memory: the room must work whatever carries the messages.
+let server: ReturnType<typeof createRoomServer>;
+
+class Device implements Peer {
+  received: [event: string, payload: unknown][] = [];
+  isClosed = false;
+
+  constructor(readonly id: string) {
+    server.open(this);
+  }
+
+  send(event: string, payload?: unknown) {
+    this.received.push([event, structuredClone(payload)]);
+  }
+
+  close() {
+    this.isClosed = true;
+    server.closed(this);
+  }
+
+  // Undefined when nothing answers.
+  ask(event: unknown, ...payload: unknown[]) {
+    let reply: any;
+    server.receive(this, event, [...payload, (result: unknown) => (reply = structuredClone(result))]);
+    return reply;
+  }
+
+  all = (event: string) => this.received.filter(([name]) => name === event).map(([, payload]) => payload);
+  get state() {
+    return this.all('room:state').at(-1) as RoomState;
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  server = createRoomServer((code) => `https://example.test/#${code}`, undefined, undefined, undefined, 'build-1');
+});
+
+afterEach(() => {
+  server.room.backToLobby();
+  vi.useRealTimers();
+});
+
+function openRoom() {
+  const host = new Device('tv');
+  expect(host.ask('host:join')).toMatchObject({ ok: true, joinUrl: `https://example.test/#${server.room.code}` });
+  const anna = new Device('anna');
+  const { playerToken } = anna.ask('player:join', { code: server.room.code, nickname: 'Anna' });
+  return { host, anna, playerToken };
+}
+
+it('plays a question without any network', () => {
+  const { host, anna } = openRoom();
+  expect(anna.all('server:version')).toEqual(['build-1']);
+  expect(host.ask('host:startGame')).toEqual({ ok: true });
+  expect(anna.ask('player:answer', { index: 0, choice: correctChoice(anna.state) })).toMatchObject({ ok: true });
+  expect(anna.state.game).toMatchObject({ step: 'reveal' });
+  expect(host.state).toEqual(anna.state);
+});
+
+it('gives the host rights only to who asked for them', () => {
+  const { anna } = openRoom();
+  expect(anna.ask('host:startGame')).toEqual({ ok: false, error: 'NOT_ALLOWED' });
+  expect(anna.state.phase).toBe('lobby');
+});
+
+it('sends nothing to a device that has not joined, was removed or has left', () => {
+  const { host, anna } = openRoom();
+  const stranger = new Device('stranger');
+  const bruno = new Device('bruno');
+  bruno.ask('player:join', { code: server.room.code, nickname: 'Bruno' });
+  host.ask('host:removePlayer', { playerId: host.state.players[0].id });
+  bruno.ask('player:leave');
+  const before = [anna, bruno].map((d) => d.received.length);
+  host.ask('host:setMode', { mode: 'squadre' });
+  expect(anna.received.at(-1)).toEqual(['player:removed', undefined]);
+  expect([anna, bruno].map((d) => d.received.length)).toEqual(before);
+  expect(stranger.all('room:state')).toEqual([]);
+});
+
+it('closes the old connection of a player who comes back, and keeps the seat', () => {
+  const { host, anna, playerToken } = openRoom();
+  const again = new Device('anna-2');
+  expect(again.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
+  expect(anna.isClosed).toBe(true);
+  expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+});
+
+it.each(['toString', 'constructor', '__proto__', 'unknown'])('does not answer to an event called %s', (event) => {
+  const { anna } = openRoom();
+  expect(anna.ask(event)).toBeUndefined();
+});

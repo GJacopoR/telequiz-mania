@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2022", "DOM"], "types": [], "resolveJsonModule": true },
-  "files": ["src/room.ts", "src/room-store.ts"]
+  "files": ["src/room-server.ts"]
 }
