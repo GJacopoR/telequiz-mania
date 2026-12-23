@@ -33,7 +33,8 @@ test('every curiosity follows its answer on the TV and on phones', async ({ game
       await expectFits(anna, 'feedback with a curiosity', [...PORTRAIT, ...ROTATED]);
       await host.setViewportSize({ width: 1366, height: 650 });
     }
-    await button(host, i === 5 ? 'Vai al podio' : 'Prossima domanda').click();
+    // On a slow machine the last reveal can end during the checks, and the podium has no such button.
+    if (i < 5) await button(host, 'Prossima domanda').click();
   }
   expect(shown).toBe(5);
 });
