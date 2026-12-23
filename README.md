@@ -41,11 +41,12 @@ npm run test:e2e
 - `npm run test:e2e:quick`: builds the app and plays real matches in Chrome only, without the layout checks. Run it after changing the game or the server.
 - `npm run test:e2e`: the full browser suite. Layout and phone checks run in Chrome and in WebKit, Safari's engine; tests of pure game logic run in Chrome only. Run it after changing what the TV or the phones show, and before opening a pull request.
 
-Every pull request into `dev` runs `npm test` and the full browser suite on GitHub, split in two parallel halves.
+Every pull request into `dev` runs `npm test` and the full browser suite on GitHub, on Linux and split in two parallel halves. Pull requests into `main` repeat the WebKit tests on macOS, which is closer to Safari on iPhone.
 
 Check by hand before game night:
 
 - [ ] Lock a phone for a minute during a match, then unlock it: the player comes back without rejoining
+- [ ] Lock an iPhone in Safari for 60 seconds during a match, then unlock it: "In linea" is back within 10 seconds, without reloading the page (see [WebKit bug 308073](https://bugs.webkit.org/show_bug.cgi?id=308073))
 - [ ] Play La Catena di Parole on an iPhone and an Android phone: the keyboard never covers the words or the input
 - [ ] Rotate a phone during a question: everything stays on screen
 - [ ] Turn on audio and Telio on the TV: the chime and the voice are clear
