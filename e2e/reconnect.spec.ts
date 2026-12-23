@@ -39,6 +39,26 @@ test('a lost connection recovers without rejoining', async ({ game }) => {
   await expect(host.getByText('non in linea')).toBeHidden();
 });
 
+// WebKit bug 308073: after standby, every new WebSocket stays at CONNECTING while HTTP still works.
+function hangWebSockets() {
+  class Stuck extends EventTarget {
+    readyState = 0;
+    close() {}
+  }
+  Object.defineProperty(window, 'WebSocket', { value: Stuck });
+}
+
+test('a phone whose WebSocket hangs still joins, plays and comes back', async ({ game }) => {
+  const host = await game.openHost();
+  const anna = await game.join(host, 'Anna', hangWebSockets);
+  await game.join(host, 'Bruno');
+  await startMatch(host);
+  await answer(anna, 'right');
+  await expect(host.getByText('Risposte: 1/2')).toBeVisible();
+  await anna.reload();
+  await expect(anna.getByRole('status')).toHaveText('Risposta inviata — in attesa…');
+});
+
 test('after a server restart the host gets a new room and players can rejoin', async ({ game }) => {
   const host = await game.openHost();
   const anna = await game.join(host, 'Anna');
