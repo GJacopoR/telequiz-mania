@@ -1,9 +1,9 @@
 // What the online host cannot do, unlike the PC.
-export function BetaNote() {
+export function BetaNote({ className = '' }: { className?: string }) {
   return (
-    <p role="note" className="shrink-0 rounded-2xl bg-ink px-4 py-2 text-lg font-bold leading-snug text-white">
+    <p role="note" className={`rounded-2xl bg-ink px-4 py-1.5 font-bold leading-snug text-white ${className}`}>
       <span className="mr-2 rounded-lg bg-gold px-2 font-display text-ink">Beta</span>
-      Serve Internet su questo schermo e sui telefoni: vanno bene anche i dati mobili. Se la pagina si ricarica a metà partita, riprende solo il Quiz: gli altri giochi si ricominciano.
+      Serve Internet qui e sui telefoni: vanno bene i dati mobili. Se la pagina si ricarica a metà partita, riprende solo il Quiz.
     </p>
   );
 }

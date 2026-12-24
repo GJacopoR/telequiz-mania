@@ -51,7 +51,7 @@ export function Landing() {
           </a>
         ))}
       </nav>
-      {import.meta.env.MODE === 'relay' && <BetaNote />}
+      {import.meta.env.MODE === 'relay' && <BetaNote className="max-w-3xl text-lg" />}
       <a href="/crediti" className="text-lg font-bold text-white underline">
         Crediti e fonti delle domande
       </a>

@@ -143,7 +143,7 @@ export class Stage {
   private async device(browser: Browser, options: Parameters<Browser['newContext']>[0], init?: () => void): Promise<Device> {
     const wire = await new Wire(this.relay.port).open();
     this.wires.push(wire);
-    const context = await browser.newContext({ serviceWorkers: 'block', ...options });
+    const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'Europe/Rome', ...options });
     if (init) await context.addInitScript(init);
     const device: Device = { page: null!, context, wire, sent: [], received: [], requests: [] };
     context.on('page', (page) => this.watch(page, device));
@@ -224,7 +224,8 @@ export const test = base.extend<{ stage: Stage }, { relay: Relay; browsers: { ch
   ],
   browsers: [
     async ({}, use) => {
-      const browsers = { chrome: await chromium.launch(), safari: await webkit.launch() };
+      // The same option as in the PC tests: Chrome on Linux makes text wider than on phones and Macs.
+      const browsers = { chrome: await chromium.launch({ args: ['--font-render-hinting=none'] }), safari: await webkit.launch() };
       await use(browsers);
       await Promise.all([browsers.chrome.close(), browsers.safari.close()]);
     },

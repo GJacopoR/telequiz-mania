@@ -156,6 +156,7 @@ relayTest('connections that do nothing are closed', async ({ own }) => {
   await startMatch(tv.page, 5);
   await answer(anna.page, 'right');
   await answer(bruno.page, 'wrong');
+  await expect.poll(async () => (await quizOf(tv.page)).step).toBe('reveal');
   const { standings } = await quizOf(tv.page);
   const pages = [tv.page, anna.page, bruno.page];
   for (const page of pages) await expect(notice(page)).toContainText('Siamo in pausa', { timeout: 15_000 });

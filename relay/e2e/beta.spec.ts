@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { DESKTOP, expectFits } from '../../e2e/fit';
+import { DESKTOP, expectFits, PORTRAIT } from '../../e2e/fit';
 import { answer, answers, button, readCode, roomCode, startMatch } from '../../e2e/fixtures';
 import { createSealer, hostKeys, toBytes } from '../../client/src/relay/crypto';
 import { raw, wait } from './raw';
@@ -13,6 +13,16 @@ test('the lobby and the home page say what the beta needs, and what it cannot re
   const link = await stage.link(host);
   for (const name of ['Zia Giuseppina', 'Nonno Ettore', 'Marco', 'Chiara']) await stage.guest('chrome', link, name);
   await expectFits(host.page, 'lobby', DESKTOP);
+  await button(host.page, 'Squadre').click();
+  await expectFits(host.page, 'team lobby', DESKTOP);
+  await button(host.page, 'Solo').click();
+  // A family in front of a TV: every player shows, as in the PC mode.
+  for (const name of ['Francesca', 'Alessandro']) await stage.guest('chrome', link, name);
+  await expectFits(host.page, 'lobby of six', [[1920, 1080], [1366, 650]]);
+  // A phone as the host. The narrowest size is left out: the lobby is too wide for it in the PC mode too.
+  await expectFits(host.page, 'lobby on a phone', PORTRAIT.slice(1));
+  await expect(note(host.page)).toBeVisible();
+  await host.page.setViewportSize({ width: 1366, height: 650 });
   await button(host.page, 'Torneo').click();
   await expectFits(host.page, 'tournament lobby', DESKTOP);
   // Not in the way during a match.

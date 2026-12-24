@@ -94,12 +94,20 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
   const { players, mode, format, lineup, selectedGame, matchLength, code } = room;
   const isTournament = format === 'torneo';
   const isReady = canStart(mode, players);
+  const title = (
+    <h2 className="pop-text font-display text-3xl">
+      Giocatori <span className="text-gold">{players.length}</span>
+      {players.length > 0 && !isReady && (
+        <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
+      )}
+    </h2>
+  );
 
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
       <JoinPanel code={code} />
       <div className="flex min-h-0 min-w-0 flex-col gap-4 pr-1">
-        {import.meta.env.MODE === 'relay' && <BetaNote />}
+        {import.meta.env.MODE === 'relay' && <BetaNote className="wide:hidden" />}
         {isTournament ? (
           <LineupEditor lineup={lineup} />
         ) : (
@@ -137,12 +145,15 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
           </Button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
-          <h2 className="pop-text font-display text-3xl">
-            Giocatori <span className="text-gold">{players.length}</span>
-            {players.length > 0 && !isReady && (
-              <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
-            )}
-          </h2>
+          {import.meta.env.MODE === 'relay' ? (
+            // Beside the title on a TV: a row of its own would push the players off the screen.
+            <div className="flex items-center gap-5">
+              {title}
+              <BetaNote className="hidden min-w-0 flex-1 wide:block" />
+            </div>
+          ) : (
+            title
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto">
             <PlayerList players={players} onRemove={removePlayer} />
           </div>
