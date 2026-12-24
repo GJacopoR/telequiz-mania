@@ -2,13 +2,19 @@ import { GUESS_MAX, type ClientToServerEvents, type Result, type ServerToClientE
 import type { FlaggedItems } from './flagged-items';
 import type { PlayedItems } from './played-items';
 import { Room } from './room';
-import type { RoomStore } from './room-store';
+import type { MatchSnapshot, RoomStore } from './room-store';
 
 // A connected device, whatever carries its messages.
 export interface Peer {
   readonly id: string;
   send<E extends keyof ServerToClientEvents>(event: E, ...args: Parameters<ServerToClientEvents[E]>): void;
   close(): void;
+}
+
+// For a host that lives in a web page: saves every change, so that a page reload resumes the match.
+export interface MatchKeeper {
+  resumed: { saved: MatchSnapshot; stoppedAt: number } | null;
+  save(snapshot: MatchSnapshot): void;
 }
 
 type Handlers = { [E in keyof ClientToServerEvents]: (peer: Peer, ...args: Parameters<ClientToServerEvents[E]>) => void };
@@ -49,15 +55,17 @@ export function createRoomServer(
   history?: PlayedItems,
   blacklist?: FlaggedItems,
   build: string | null = null,
+  match?: MatchKeeper,
 ) {
   const hosts = new Set<string>();
   // Who receives the state of the room.
   const members = new Map<string, Peer>();
-  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history, blacklist);
+  const room: Room = new Room(() => broadcast(), savedRoom?.load(), history, blacklist, match?.resumed);
   // Every change ends here, so this is also where it gets saved.
   const broadcast = () => {
     room.refreshAuto();
     savedRoom?.save(room.toSnapshot());
+    match?.save(room.toMatchSnapshot());
     const state = room.toState();
     for (const peer of members.values()) peer.send('room:state', state);
   };

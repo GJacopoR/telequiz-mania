@@ -1,5 +1,5 @@
 import { CURIOSITY, QUIZ_REVEAL_MS, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
-import { BaseGame, type GamePlayer } from './base-game';
+import { BaseGame, type GamePlayer, type GameSnapshot } from './base-game';
 import bank from './bank/quiz.json';
 import { drawFresh, interleave, pickVaried, shuffle } from './draw';
 import type { FlaggedItems } from './flagged-items';
@@ -19,12 +19,19 @@ interface BankQuestion extends Question {
   correctIndex: number;
 }
 
+type QuizMove = { choice: number; points: number };
+
+export interface QuizSnapshot extends GameSnapshot<QuizMove> {
+  index: number;
+  questions: BankQuestion[];
+}
+
 function shuffleOptions(question: BankQuestion): BankQuestion {
   const options = shuffle(question.options);
   return { ...question, options, correctIndex: options.indexOf(question.options[question.correctIndex]) };
 }
 
-export class Quiz extends BaseGame<{ choice: number; points: number }> {
+export class Quiz extends BaseGame<QuizMove> {
   private index = -1;
   private readonly questions: BankQuestion[];
 
@@ -34,8 +41,15 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
     blacklist: FlaggedItems,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
+    resumed?: { saved: QuizSnapshot; shiftMs: number },
   ) {
     super(getPlayers, onTimer);
+    if (resumed) {
+      this.index = resumed.saved.index;
+      this.questions = resumed.saved.questions;
+      this.resumeFrom(resumed.saved, resumed.shiftMs);
+      return;
+    }
     const available = (bank as BankQuestion[]).filter(({ id }) => !blacklist.has('quiz', id));
     const played = history.of('quiz');
     // Half of the match is Curiosità, as long as there are enough of them.
@@ -53,6 +67,10 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
 
   protected get revealMs() {
     return this.curiosity() ? CURIOSITY_REVEAL_MS : QUIZ_REVEAL_MS;
+  }
+
+  toSnapshot(): QuizSnapshot {
+    return { ...this.baseSnapshot(), index: this.index, questions: this.questions };
   }
 
   toState(): QuizState {

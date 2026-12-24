@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RoomState } from '@telequiz/shared';
+import { Room } from '../src/room';
 import { createRoomServer, type Peer } from '../src/room-server';
 import { correctChoice } from './helpers';
 
@@ -46,9 +47,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function openRoom() {
+function openRoom(joinUrl: string | null = `https://example.test/#${server.room.code}`) {
   const host = new Device('tv');
-  expect(host.ask('host:join')).toMatchObject({ ok: true, joinUrl: `https://example.test/#${server.room.code}` });
+  expect(host.ask('host:join')).toMatchObject({ ok: true, joinUrl });
   const anna = new Device('anna');
   const { playerToken } = anna.ask('player:join', { code: server.room.code, nickname: 'Anna' });
   return { host, anna, playerToken };
@@ -61,6 +62,20 @@ it('plays a question without any network', () => {
   expect(anna.ask('player:answer', { index: 0, choice: correctChoice(anna.state) })).toMatchObject({ ok: true });
   expect(anna.state.game).toMatchObject({ step: 'reveal' });
   expect(host.state).toEqual(anna.state);
+});
+
+// The PC keeps only tournaments, in its own way. The saves of a match are for the online host.
+it('makes no save of the match unless someone keeps it', () => {
+  const makeSave = vi.spyOn(Room.prototype, 'toMatchSnapshot');
+  const { host } = openRoom();
+  host.ask('host:startGame');
+  expect(makeSave).not.toHaveBeenCalled();
+
+  server.room.backToLobby();
+  const save = vi.fn();
+  server = createRoomServer(() => null, undefined, undefined, undefined, null, { resumed: null, save });
+  openRoom(null);
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ version: 1, code: server.room.code }));
 });
 
 it('gives the host rights only to who asked for them', () => {
