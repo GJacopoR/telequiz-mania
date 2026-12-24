@@ -9,6 +9,7 @@ import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
 import { RoomCode } from '../components/RoomCode';
 import { onExtendScreen } from '../presenter';
+import { BetaNote } from '../relay/BetaNote';
 import { useConnection } from '../socket';
 import { unlockSound, useSound } from '../sound';
 import { isPresenterOn, primeSpeech, usePresenter } from '../speech';
@@ -98,6 +99,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 wide:grid-cols-[minmax(0,5fr)_minmax(0,9fr)]">
       <JoinPanel code={code} />
       <div className="flex min-h-0 min-w-0 flex-col gap-4 pr-1">
+        {import.meta.env.MODE === 'relay' && <BetaNote />}
         {isTournament ? (
           <LineupEditor lineup={lineup} />
         ) : (
@@ -174,10 +176,16 @@ function JoinPanel({ code }: { code: string }) {
       {joinUrl ? (
         <>
           <QrCode value={joinUrl} className="min-h-0 w-full max-w-[18rem] flex-1 short:flex-none" />
-          <p className="text-xl leading-snug text-plum">
-            Stesso Wi-Fi della TV, oppure vai su
-            <span className="block text-2xl font-bold text-ink">{joinUrl.replace(/^http:\/\/|\?.*$/g, '')}</span>
-          </p>
+          {import.meta.env.MODE === 'relay' ? (
+            <button type="button" className="min-h-[48px] w-full text-2xl font-bold underline" onClick={() => navigator.clipboard.writeText(joinUrl)}>
+              Copia il link
+            </button>
+          ) : (
+            <p className="text-xl leading-snug text-plum">
+              Stesso Wi-Fi della TV, oppure vai su
+              <span className="block text-2xl font-bold text-ink">{joinUrl.replace(/^http:\/\/|\?.*$/g, '')}</span>
+            </p>
+          )}
         </>
       ) : (
         <p className="text-2xl font-bold text-rust">Nessuna rete trovata. Collega il PC al Wi-Fi e ricarica la pagina.</p>

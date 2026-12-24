@@ -1,4 +1,5 @@
 import { Logo } from '../components/Logo';
+import { BetaNote } from '../relay/BetaNote';
 
 const CHOICES = [
   {
@@ -50,6 +51,7 @@ export function Landing() {
           </a>
         ))}
       </nav>
+      {import.meta.env.MODE === 'relay' && <BetaNote />}
       <a href="/crediti" className="text-lg font-bold text-white underline">
         Crediti e fonti delle domande
       </a>
