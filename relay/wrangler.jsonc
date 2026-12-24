@@ -25,7 +25,7 @@
   },
   // Each environment applies these on its own. `wrangler rollback` cannot go back past one of them.
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RelayRoom", "Doorman"] }],
-  // Two Workers, each with its own address, pages, rooms and saves. The free daily quota is one, for the whole account.
+  // Two Workers, each with its own address, pages and rooms. The free daily quota is one, for the whole account.
   "env": {
     "staging": {
       "name": "telequiz-prova",

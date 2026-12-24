@@ -1,6 +1,5 @@
 import { TEAMS, type GameMode, type LineupEntry, type MatchFormat, type PlayableGameId, type TeamId } from '@telequiz/shared';
 import type { JsonStore } from './json-store';
-import type { QuizSnapshot } from './quiz';
 import { isLineup, type TournamentRecord } from './tournament';
 
 // A tournament left open on another evening is not worth bringing back.
@@ -15,10 +14,9 @@ export interface RoomSnapshot {
   tournament: TournamentRecord;
 }
 
-// Everything it takes to go on from this very moment, for a host that lives in a web page. Only a Quiz resumes in the middle.
-export interface MatchSnapshot {
+// The lobby and the games already played of a tournament, for a host that lives in a web page. Never a game in progress.
+export interface LobbySnapshot {
   version: 1;
-  savedAt: number;
   code: string;
   mode: GameMode;
   format: MatchFormat;
@@ -28,12 +26,8 @@ export interface MatchSnapshot {
   isAuto: boolean;
   hasOpened: boolean;
   explained: PlayableGameId[];
-  introCount: number;
   players: { id: string; nickname: string; token: string; teamId: TeamId | null; hasLeft: boolean }[];
   tournament: TournamentRecord | null;
-  quiz: QuizSnapshot | null;
-  // Telio was presenting it: it starts at once.
-  upNext: LineupEntry | null;
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';

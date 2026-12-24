@@ -24,7 +24,7 @@ const playUntil = (at: number) => {
   saved.set('telequiz:relayAlive', `${at}`);
 };
 
-test('a host page that reloads finds its room again for as long as the relay keeps it', () => {
+test('a host page that reloads finds its room again for as long as it is used', () => {
   const start = Date.now();
   const { room } = hostSession();
   expect(hostSession().room).toBe(room);
@@ -33,14 +33,16 @@ test('a host page that reloads finds its room again for as long as the relay kee
   expect(hostSession().room).toBe(room);
   vi.setSystemTime(start + 13 * HOUR + 11 * HOUR - 1);
   expect(hostSession().room).toBe(room);
-  // The relay deletes everything after a day, whatever happens.
-  playUntil(start + 24 * HOUR);
-  expect(hostSession().room).not.toBe(room);
+  // A page left open since the evening before, and used again: a reload must not send the players away.
+  playUntil(start + 25 * HOUR);
+  expect(hostSession().room).toBe(room);
 });
 
 test('a room that nobody used for 12 hours is not opened again', () => {
   const { room } = hostSession();
   playUntil(Date.now() + HOUR);
+  saved.set('telequiz:lobby', 'the players of that evening');
   vi.advanceTimersByTime(12 * HOUR);
   expect(hostSession().room).not.toBe(room);
+  expect(saved.has('telequiz:lobby')).toBe(false);
 });

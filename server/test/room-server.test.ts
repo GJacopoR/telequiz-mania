@@ -64,16 +64,16 @@ it('plays a question without any network', () => {
   expect(host.state).toEqual(anna.state);
 });
 
-// The PC keeps only tournaments, in its own way. The saves of a match are for the online host.
-it('makes no save of the match unless someone keeps it', () => {
-  const makeSave = vi.spyOn(Room.prototype, 'toMatchSnapshot');
+// The PC keeps only tournaments, in its own way. The lobby is saved for the online host.
+it('makes no save of the lobby unless someone keeps it', () => {
+  const makeSave = vi.spyOn(Room.prototype, 'toLobbySnapshot');
   const { host } = openRoom();
   host.ask('host:startGame');
   expect(makeSave).not.toHaveBeenCalled();
 
   server.room.backToLobby();
   const save = vi.fn();
-  server = createRoomServer(() => null, undefined, undefined, undefined, null, { resumed: null, save });
+  server = createRoomServer(() => null, undefined, undefined, undefined, null, { saved: null, save });
   openRoom(null);
   expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ version: 1, code: server.room.code }));
 });

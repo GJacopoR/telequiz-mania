@@ -27,9 +27,9 @@ import { Filo, type FiloGuessResult } from './filo';
 import { shuffle } from './draw';
 import { FlaggedItems } from './flagged-items';
 import { PlayedItems } from './played-items';
-import { Quiz, type QuizSnapshot } from './quiz';
+import { Quiz } from './quiz';
 import { randomInt } from './random';
-import type { MatchSnapshot, RoomSnapshot } from './room-store';
+import type { LobbySnapshot, RoomSnapshot } from './room-store';
 import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
@@ -85,11 +85,11 @@ export class Room {
     saved: RoomSnapshot | null = null,
     private readonly history = new PlayedItems(),
     private readonly blacklist = new FlaggedItems(),
-    match: { saved: MatchSnapshot; stoppedAt: number } | null = null,
+    lobby: LobbySnapshot | null = null,
   ) {
-    this.code = match?.saved.code ?? saved?.code ?? generateCode();
-    if (match) this.resumeMatch(match.saved, Date.now() - match.stoppedAt);
-    if (match || !saved) return;
+    this.code = lobby?.code ?? saved?.code ?? generateCode();
+    if (lobby) this.resumeLobby(lobby);
+    if (lobby || !saved) return;
     this.mode = saved.mode;
     this.format = 'torneo';
     this.lineup = saved.tournament.lineup;
@@ -107,29 +107,14 @@ export class Room {
     return { code: this.code, mode: this.mode, isAuto: this.isAuto, players, tournament: this.tournament.toRecord() };
   }
 
-  toMatchSnapshot(): MatchSnapshot {
-    const { code, mode, format, selectedGame, matchLength, lineup, isAuto, hasOpened, introCount } = this;
-    return {
-      version: 1,
-      savedAt: Date.now(),
-      code,
-      mode,
-      format,
-      selectedGame,
-      matchLength,
-      lineup,
-      isAuto,
-      hasOpened,
-      introCount,
-      explained: [...this.explained],
-      players: this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft })),
-      tournament: this.tournament?.toRecord() ?? null,
-      quiz: this.game instanceof Quiz ? this.game.toSnapshot() : null,
-      upNext: this.intro?.entry ?? null,
-    };
+  toLobbySnapshot(): LobbySnapshot {
+    const { code, mode, format, selectedGame, matchLength, lineup, isAuto, hasOpened } = this;
+    const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
+    const tournament = this.tournament?.toRecord() ?? null;
+    return { version: 1, code, mode, format, selectedGame, matchLength, lineup, isAuto, hasOpened, explained: [...this.explained], players, tournament };
   }
 
-  private resumeMatch(saved: MatchSnapshot, shiftMs: number) {
+  private resumeLobby(saved: LobbySnapshot) {
     this.mode = saved.mode;
     this.format = saved.format;
     this.selectedGame = saved.selectedGame;
@@ -137,15 +122,11 @@ export class Room {
     this.lineup = saved.lineup;
     this.isAuto = saved.isAuto;
     this.hasOpened = saved.hasOpened;
-    this.introCount = saved.introCount;
     for (const gameId of saved.explained) this.explained.add(gameId);
-    // As if they had all just dropped: they have a moment to come back before the question goes on without them.
-    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: Date.now() }));
+    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
     if (saved.tournament) this.tournament = new Tournament(this.lineup, saved.tournament);
-    if (saved.quiz) this.play({ gameId: 'quiz', length: saved.quiz.questions.length }, { saved: saved.quiz, shiftMs });
-    else if (saved.upNext) this.play(saved.upNext);
-    // A match of another game that cannot resume ends here, outside a tournament.
-    else if (!saved.tournament) this.players = this.players.filter((p) => !p.hasLeft);
+    // The game in progress is over, and so is the place of whoever had left it.
+    else this.players = this.players.filter((p) => !p.hasLeft);
   }
 
   toState(): RoomState {
@@ -477,14 +458,14 @@ export class Room {
     } else this.begin(entry);
   }
 
-  private play({ gameId, length }: LineupEntry, resumed?: { saved: QuizSnapshot; shiftMs: number }) {
+  private play({ gameId, length }: LineupEntry) {
     const getPlayers = () => this.gamePlayers();
     const onTimer = () => {
       this.recordGame();
       this.onTimer();
     };
     const avoid = this.tournament?.drawnWords;
-    if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer, resumed);
+    if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer);
     else {
       const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, avoid);
       this.tournament?.addWords(game.hiddenWords);

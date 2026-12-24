@@ -94,7 +94,7 @@ export class Link {
         const isStuck = ws.readyState === WebSocket.CONNECTING;
         this.drop(ws);
         // Not on a first visit, which is only slow and may have a name half typed.
-        // Never the host: a reload would lose a match of La Catena or Il Filo, and turn the sound off.
+        // Never the host: a reload would lose the match, and turn the sound off.
         if (isStuck && this.hasConnected && this.options.role === 'guest') void this.reloadIfStuck();
       }, this.failures === 0 ? CONNECT_TIMEOUT_MS : SLOW_CONNECT_TIMEOUT_MS),
     ];

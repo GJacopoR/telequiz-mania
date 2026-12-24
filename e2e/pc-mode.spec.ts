@@ -29,11 +29,11 @@ test('the build carries nothing of the online host', () => {
   expect(files.length).toBeGreaterThan(4);
   for (const file of files) {
     const text = readFileSync(join(BUILD, file), 'utf8');
-    expect(text.match(/\/relay\/|telequiz:relay|AES-GCM|Serve Internet|isSaving/)?.[0], file).toBeUndefined();
+    expect(text.match(/\/relay\/|telequiz:relay|AES-GCM|Serve Internet|telequiz:lobby/)?.[0], file).toBeUndefined();
   }
 });
 
-// Online only the Quiz does this. On the PC the match is in the server, and no game notices.
+// Online a reload loses the match. On the PC it is in the server, and no game notices.
 test('La Catena goes on when the TV reloads in the middle of a word', async ({ game }) => {
   const host = await game.openHost();
   const anna = await game.join(host, 'Anna');
@@ -71,6 +71,6 @@ test('a quiz writes only the questions already played on the PC', async ({ game 
   await startMatch(host);
   await answer(anna, 'right');
   await expect(button(host, 'Prossima domanda')).toBeVisible();
-  // No save of the match, which only the online host keeps.
+  // Not the match in progress, which lives in the server.
   expect(readdirSync(game.server.dataDir)).toEqual(['history.json']);
 });

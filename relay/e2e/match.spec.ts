@@ -35,9 +35,8 @@ for (const [round, questions] of [5, 5, 10].entries()) {
       .sort((a, b) => a - b);
     expect(times).toHaveLength(questions * 2);
     const frames = [host, anna, bruno].map((d, i) => d.sent.length - before[i]);
-    const saves = host.sent.filter((f) => f.includes('"save":'));
     note(`quiz da ${questions}: ${times.length} risposte, metà entro ${times[times.length / 2]} ms, massimo ${times.at(-1)} ms (rete interna del Mac)`);
-    note(`quiz da ${questions}: messaggi al relay ${frames.reduce((a, b) => a + b)} (host ${frames[0]}), salvataggi totali ${saves.length}, il più grande ${Math.max(...saves.map((s) => s.length))} byte`);
+    note(`quiz da ${questions}: messaggi al relay ${frames.reduce((a, b) => a + b)} (host ${frames[0]})`);
   });
 }
 
@@ -77,15 +76,11 @@ test('nothing readable crosses the relay, or stays on its disk', async ({ stage 
   const opened = await Promise.all(anna.received.map((f) => JSON.parse(f === 'pong' ? '{}' : f)).filter((f) => f.d).map((f) => down.open(f.d)));
   expect(opened.join('\n')).toContain('Bruno Prova');
   expect(opened.join('\n')).toContain(text);
-  // With the QR code's key nobody opens the saves, which hold the answers.
-  const save = JSON.parse(host.received.findLast((f) => f.includes('"t":"ready"'))!).save.split('.')[1];
-  for (const use of ['save', 'down', 'up']) await expect((await createSealer(toBytes(key), `${room} ${use}`)).open(save)).rejects.toThrow();
-  expect([...anna.received, ...bruno.received].filter((f) => f.includes(save))).toEqual([]);
   expect(link).toContain(`#k=${key}`);
   note(`in chiaro: niente in ${frames.length} messaggi, ${requests.length} richieste e ${Math.round(stage.relay.stored().length / 1024)} KB su disco; controprova con la chiave riuscita`);
 });
 
-// As the lobby says: only the Quiz resumes in the middle.
+// As the lobby says. The Quiz is in one-page.spec.ts.
 for (const [title, selectedGame, start, wordOf] of [
   ['La Catena', 'catena', startCatena, hiddenWord],
   ['Il Filo Comune', 'filo', startFilo, async (page: Page) => (await threadOf(page)).word],

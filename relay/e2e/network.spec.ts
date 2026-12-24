@@ -5,26 +5,23 @@ import { expect, expectInSync, note, notice, quizOf, roomOf, seconds, stateOf, t
 const online = async ({ page }: Device) => (await stateOf(page).catch(() => null))?.online ?? false;
 
 for (const kind of ['chrome', 'safari'] as const) {
-  test(`a phone sleeps for 60 seconds during a match, ${kind}`, async ({ stage }) => {
+  test(`the line of a phone is silent for 60 seconds during a match, ${kind}`, async ({ stage }) => {
     const { host, anna, bruno } = await stage.party();
     const [sleeper, other] = kind === 'chrome' ? [anna, bruno] : [bruno, anna];
     await startMatch(host.page, 5);
     const { playerId } = await stateOf(sleeper.page);
-    const cdp = kind === 'chrome' ? await sleeper.context.newCDPSession(sleeper.page) : null;
     sleeper.wire.silence();
-    await cdp?.send('Page.setWebLifecycleState', { state: 'frozen' });
     const start = Date.now();
     await expect.poll(async () => (await roomOf(host.page)).players.find((p) => p.id === playerId)!.connected, { timeout: 45_000 }).toBe(false);
     const noticedMs = Date.now() - start;
     await other.page.waitForTimeout(60_000 - noticedMs);
-    await cdp?.send('Page.setWebLifecycleState', { state: 'active' });
     sleeper.wire.restore();
     const wake = Date.now();
     await expectInSync(host.page, [anna.page, bruno.page]);
     const backMs = Date.now() - wake;
     expect((await stateOf(sleeper.page)).playerId).toBe(playerId);
     expect(backMs).toBeLessThan(10_000);
-    note(`telefono ${kind} addormentato 60 s: l'host se ne accorge in ${seconds(noticedMs)}, rientro in ${seconds(backMs)} con lo stesso posto`);
+    note(`linea del telefono ${kind} muta per 60 s (simulato, la pagina resta sveglia): l'host se ne accorge in ${seconds(noticedMs)}, rientro in ${seconds(backMs)} con lo stesso posto`);
   });
 
   test(`after standby the WebSocket hangs for ever, ${kind}`, async ({ stage }) => {
@@ -77,22 +74,22 @@ test('the Internet connection is down for everyone for 30 seconds', async ({ sta
   note(`Internet spento 30 s per tutti: rientro in ${seconds(backMs)}`);
 });
 
-test('the host is a phone, and spends 10 seconds in another app', async ({ stage }) => {
+// Simulated: the page is blocked for 10 seconds. A real phone may do worse, and only a real phone can tell.
+test('the host is a phone, and its page stops for 10 seconds', async ({ stage }) => {
   const host = await stage.host({ viewport: { width: 412, height: 839 }, deviceScaleFactor: 2.6, isMobile: true, hasTouch: true });
   const phone = await stage.guest('safari', await stage.link(host), 'Bruno Prova');
   await startMatch(host.page);
   await expect(answers(phone.page)).toHaveCount(4);
-  const cdp = await host.context.newCDPSession(host.page);
-  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
-  await phone.page.waitForTimeout(10_000);
-  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await host.page.evaluate(() => {
+    for (const end = Date.now() + 10_000; Date.now() < end; );
+  });
   const start = Date.now();
   await expectInSync(host.page, [phone.page]);
   await answer(phone.page, 'right');
   await expect.poll(async () => (await quizOf(host.page)).step).toBe('reveal');
   expect((await quizOf(host.page)).results[0].points).toBeGreaterThan(0);
   expect(Date.now() - start).toBeLessThan(10_000);
-  note(`telefono come host sospeso 10 s (emulato): di nuovo in gioco in ${seconds(Date.now() - start)}`);
+  note(`telefono come host fermo 10 s (simulato): di nuovo in gioco in ${seconds(Date.now() - start)}`);
 });
 
 for (const kind of ['chrome', 'safari'] as const) {

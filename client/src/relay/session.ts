@@ -3,16 +3,16 @@ import { randomBytes, toText } from './crypto';
 const HOST_KEY = 'telequiz:relayHost';
 const GUEST_KEY = 'telequiz:relayGuest';
 const ALIVE_KEY = 'telequiz:relayAlive';
-// Like the relay, which deletes a room 12 hours after its last use, and in any case after a day.
-const HOUR_MS = 60 * 60 * 1000;
-const MAX_AWAY_MS = 12 * HOUR_MS;
-const MAX_AGE_MS = 24 * HOUR_MS;
+// The players and the settings of this room, kept by the page that hosts it.
+const LOBBY_KEY = 'telequiz:lobby';
+// Like the relay, which deletes a room 12 hours after its last use.
+const MAX_AWAY_MS = 12 * 60 * 60 * 1000;
 
 export interface HostSession {
   room: string;
   // In the QR code: whoever has it can play.
   key: string;
-  // Never leaves this device: it opens the saves, which hold the answers, and proves who the host is.
+  // Never leaves this device: it proves who the host is.
   secret: string;
   createdAt: number;
 }
@@ -20,10 +20,11 @@ export interface HostSession {
 export function hostSession(): HostSession {
   const saved = JSON.parse(localStorage.getItem(HOST_KEY) ?? 'null') as HostSession | null;
   const now = Date.now();
-  if (saved && now - (lastAlive() ?? saved.createdAt) < MAX_AWAY_MS && now - saved.createdAt < MAX_AGE_MS) return saved;
+  if (saved && now - (lastAlive() ?? saved.createdAt) < MAX_AWAY_MS) return saved;
   const fresh = { room: toText(randomBytes(12)), key: toText(randomBytes(16)), secret: toText(randomBytes(32)), createdAt: now };
   localStorage.setItem(HOST_KEY, JSON.stringify(fresh));
   localStorage.removeItem(ALIVE_KEY);
+  localStorage.removeItem(LOBBY_KEY);
   return fresh;
 }
 
@@ -41,11 +42,11 @@ export function guestSession(): { room: string; key: string } | null {
   return { room, key };
 }
 
-// The last moment this page was running the room, so that the time away does not count.
+// The last moment this page was running the room: its hours count from there.
 export function keepAlive(isRunning: () => boolean) {
   const mark = () => isRunning() && localStorage.setItem(ALIVE_KEY, `${Date.now()}`);
-  setInterval(mark, 500);
+  setInterval(mark, 60_000);
   addEventListener('pagehide', mark);
 }
 
-export const lastAlive = () => Number(localStorage.getItem(ALIVE_KEY)) || null;
+const lastAlive = () => Number(localStorage.getItem(ALIVE_KEY)) || null;

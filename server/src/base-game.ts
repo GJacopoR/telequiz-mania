@@ -12,19 +12,6 @@ export interface GamePlayer {
   teamId: TeamId | null;
 }
 
-export interface GameSnapshot<Move> {
-  step: 'round' | 'reveal' | 'leaderboard' | 'finished';
-  moves: [string, Move][];
-  results: { playerId: string; move?: Move }[];
-  endsAt: number;
-  roundMs: number;
-  dueAt: number;
-  scores: [string, number][];
-  starters: string[];
-  scored: GamePlayer[];
-  teams: { id: TeamId; score: number; gained: number }[] | null;
-}
-
 // Shared by every game: timed rounds, one scoring move per player, reveal and standings.
 export abstract class BaseGame<Move extends { points: number }> {
   protected step: 'round' | 'reveal' | 'leaderboard' | 'finished' = 'round';
@@ -33,12 +20,10 @@ export abstract class BaseGame<Move extends { points: number }> {
   private endsAt = 0;
   private roundMs = 0;
   private timers: ReturnType<typeof setTimeout>[] = [];
-  // When the last timer set goes off.
-  private dueAt = 0;
   private scores = new Map<string, number>();
   private starters = new Set<string>();
   private scored: GamePlayer[] = [];
-  protected teams: { id: TeamId; score: number; gained: number }[] | null;
+  protected readonly teams: { id: TeamId; score: number; gained: number }[] | null;
 
   constructor(
     private readonly getPlayers: () => GamePlayer[],
@@ -82,27 +67,6 @@ export abstract class BaseGame<Move extends { points: number }> {
     if (present.length > 0 && present.every((p) => this.isDone(p.id))) this.skipTimer();
   }
 
-  protected baseSnapshot(): GameSnapshot<Move> {
-    const { step, results, endsAt, roundMs, dueAt, scored, teams } = this;
-    return { step, results, endsAt, roundMs, dueAt, scored, teams, moves: [...this.moves], scores: [...this.scores], starters: [...this.starters] };
-  }
-
-  // Goes on from a snapshot, with the time that was left. `shiftMs` is how long the game stood still.
-  protected resumeFrom(saved: GameSnapshot<Move>, shiftMs: number) {
-    this.step = saved.step;
-    this.moves = new Map(saved.moves);
-    this.results = saved.results;
-    this.endsAt = saved.endsAt + shiftMs;
-    this.roundMs = saved.roundMs;
-    this.scores = new Map(saved.scores);
-    this.starters = new Set(saved.starters);
-    this.scored = saved.scored;
-    this.teams = saved.teams;
-    const left = Math.max(0, saved.dueAt + shiftMs - Date.now());
-    if (this.step === 'round') this.schedule(left, () => this.skipTimer());
-    if (this.step === 'reveal') this.schedule(left, () => this.afterReveal());
-  }
-
   protected isDone(playerId: string) {
     return this.moves.has(playerId);
   }
@@ -129,7 +93,6 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   protected schedule(ms: number, action: () => void) {
-    this.dueAt = Date.now() + ms;
     this.timers.push(
       setTimeout(() => {
         action();

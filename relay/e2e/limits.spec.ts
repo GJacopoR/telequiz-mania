@@ -3,7 +3,7 @@ import { answer, button, startMatch } from '../../e2e/fixtures';
 import { createSealer, toBytes } from '../../client/src/relay/crypto';
 import { LIMITS } from '../test/limits';
 import { freshRoom, raw, rawHost, wait } from './raw';
-import { expect, expectInSync, note, notice, quizOf, Relay, roomOf, seconds, Stage, test, Wire } from './stage';
+import { expect, expectInSync, note, notice, quizOf, Relay, roomOf, seconds, Stage, stateOf, test, Wire } from './stage';
 
 const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
 
@@ -201,6 +201,7 @@ for (const how of ['mute', 'throws', 'unknown', 'requests'] as const) {
       return Date.now() - start;
     }));
     await expect(notice(host.page)).toContainText(/alle 0[12]:00/);
+    await expect(notice(host.page)).toContainText('lascia aperta questa pagina: i punti restano qui');
     await shot(host.page, `quota-${how}-tv`);
     await shot(anna.page, `quota-${how}-telefono`);
 
@@ -209,6 +210,8 @@ for (const how of ['mute', 'throws', 'unknown', 'requests'] as const) {
       const late = await stage.openPlay(link);
       const tv = await stage.openHost();
       for (const page of [late, tv]) await expect(notice(page)).toContainText(expected);
+      // This page has no match: the points are not here.
+      await expect(notice(tv)).not.toContainText('i punti restano qui');
     }
     // The next day.
     if (how === 'requests') devices.forEach((d) => d.wire.restore());
@@ -241,23 +244,20 @@ for (const [season, now, hour] of [['winter', '2026-12-23T18:00:00Z', '01:00'], 
   });
 }
 
-relayTest('without quota for the saves the match goes on, and the TV says not to reload', async ({ own }) => {
+relayTest('when nothing can be written any more the match goes on, also after a drop of the line', async ({ own }) => {
   const { relay, stage } = await own({ roomsPerNetwork: 100 }, 'e2e/out-of-quota.ts');
   const { host, anna, bruno } = await stage.party();
   await startMatch(host.page, 5);
   await fetch(`http://localhost:${relay.port}/relay/fail?how=writes`);
   await answer(anna.page, 'right');
   await answer(bruno.page, 'wrong');
+  await expect.poll(async () => (await quizOf(host.page)).step).toBe('reveal');
+  const { standings } = await quizOf(host.page);
+  host.wire.cut();
+  await expect.poll(async () => (await stateOf(host.page)).online).toBe(false);
+  host.wire.restore();
   await expectInSync(host.page, [anna.page, bruno.page]);
-  await expect(host.page.getByRole('status').filter({ hasText: 'non ricaricare questa pagina' })).toBeVisible();
-  await expect(anna.page.getByText('non ricaricare questa pagina')).toHaveCount(0);
-  await host.page.waitForTimeout(1_000);
-  await shot(host.page, 'senza-salvataggi');
-  const [bar, next] = await Promise.all([host.page.getByRole('status').filter({ hasText: 'non ricaricare' }).boundingBox(), button(host.page, 'Prossima domanda').boundingBox()]);
-  expect(bar!.x + bar!.width).toBeLessThan(next!.x);
-  expect((await quizOf(host.page)).step).toBe('reveal');
-  await fetch(`http://localhost:${relay.port}/relay/fail?how=none`);
+  expect(await quizOf(host.page)).toMatchObject({ index: 0, standings });
   await button(host.page, 'Prossima domanda').click();
-  await expect(host.page.getByText('non ricaricare questa pagina')).toHaveCount(0);
-  note('quota dei salvataggi finita: la partita continua e la TV avvisa; quando tornano, l\'avviso sparisce');
+  await expect.poll(async () => (await quizOf(anna.page)).index).toBe(1);
 });

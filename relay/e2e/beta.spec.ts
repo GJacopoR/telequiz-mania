@@ -1,15 +1,14 @@
 import type { Page } from '@playwright/test';
 import { DESKTOP, expectFits, PORTRAIT } from '../../e2e/fit';
 import { answer, answers, button, readCode, roomCode, startMatch } from '../../e2e/fixtures';
-import { createSealer, hostKeys, toBytes } from '../../client/src/relay/crypto';
-import { raw, wait } from './raw';
+import { wait } from './raw';
 import { expect, expectInSync, Relay, roomOf, Stage, test, type Device } from './stage';
 
 const note = (page: Page) => page.getByRole('note');
 
 test('the lobby and the home page say what the beta needs, and what it cannot resume', async ({ stage }) => {
   const host = await stage.host();
-  for (const text of ['Beta', 'Serve Internet', 'riprende solo il Quiz']) await expect(note(host.page)).toContainText(text);
+  for (const text of ['Beta', 'Serve Internet', 'la partita si perde']) await expect(note(host.page)).toContainText(text);
   const link = await stage.link(host);
   for (const name of ['Zia Giuseppina', 'Nonno Ettore', 'Marco', 'Chiara']) await stage.guest('chrome', link, name);
   await expectFits(host.page, 'lobby', DESKTOP);
@@ -45,7 +44,8 @@ test('the production pages play a match, without anything of the trial environme
     await answer(anna.page, 'right');
     await expect(button(host.page, 'Prossima domanda')).toBeVisible();
     await host.page.reload();
-    await button(host.page, 'Prossima domanda').click();
+    await expect(anna.page.getByText('Gioco scelto')).toBeVisible();
+    await startMatch(host.page);
     await expect(answers(anna.page)).toHaveCount(4);
     for (const { page } of [host, anna]) {
       await expect(page.locator('[data-diagnostics]')).toHaveCount(0);
@@ -59,26 +59,16 @@ test('the production pages play a match, without anything of the trial environme
   }
 });
 
-for (const [what, makeSave] of [
-  ['another version of the game', (seal: (text: string) => Promise<string>) => seal(JSON.stringify({ version: 999, savedAt: Date.now() }))],
-  ['this version, but broken', (seal: (text: string) => Promise<string>) => seal(JSON.stringify({ version: 1, savedAt: Date.now(), players: 'none' }))],
-  ['nobody knows whom', async () => 'not sealed'],
-] as const) {
-  test(`after an update or a rollback, a save of ${what} gives an empty lobby and not a frozen TV`, async ({ stage, relay }) => {
+for (const [what, lobby] of [
+  ['another version of the game', '{"version":999}'],
+  ['this version, but broken', '{"version":1,"players":"none"}'],
+  ['nobody knows whom', 'not json'],
+]) {
+  test(`after an update or a rollback, a lobby saved by ${what} gives an empty one and not a frozen TV`, async ({ stage }) => {
     const host = await stage.host();
     const code = await readCode(host.page);
-    const { room, secret } = await host.page.evaluate(() => JSON.parse(localStorage['telequiz:relayHost']));
-    await host.page.goto('about:blank');
-    const { token, saveKey } = await hostKeys(toBytes(secret));
-    const sealer = await createSealer(saveKey, `${room} save`);
-    const other = await raw(relay.port, room, 'host');
-    other.send({ t: 'claim', token });
-    await wait(300);
-    other.send({ to: [], save: await makeSave(sealer.seal) });
-    await wait(300);
-    other.close();
-
-    await host.page.goto(`${host.wire.url}/host`);
+    await host.page.evaluate((text) => localStorage.setItem('telequiz:lobby', text), lobby);
+    await host.page.reload();
     await expect(roomCode(host.page)).toBeVisible();
     expect(await readCode(host.page)).not.toBe(code);
     const anna = await stage.guest('chrome', await stage.link(host), 'Anna Prova');

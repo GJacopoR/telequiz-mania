@@ -18,8 +18,9 @@ The PC mode, whenever there is a PC: no account, no quota, no address to remembe
 |---|---|---|
 | Internet | Not needed: everything stays on the home Wi-Fi | **Always needed**, on the host and on every phone. Mobile data is fine |
 | Where the room lives | In the server on the PC | In the host's page |
-| The host's page reloads or closes during a Quiz | The match goes on | It resumes at the same question, with the time that was left, **in the same browser** and within 12 hours |
-| The same during La Catena or Il Filo Comune | The match goes on | **The match is lost**: back to the lobby with the same players. In a tournament that game starts again |
+| The host's line drops for a moment | The match goes on | The match goes on, as long as its page stays open |
+| The host's page reloads or closes during a match | The match goes on | **The match is lost**: back to the lobby with the same players, in the same browser and within 12 hours. In a tournament the games that are over stay, and that one starts again |
+| A second host page | Shows the same match | It cannot touch the match. It hosts only when the first one is closed, from the lobby |
 | Sound and Telio after a reload | Off until someone taps the screen | The same |
 | Cost and limits | None | Cloudflare's free plan, with a daily quota |
 | iPhone or iPad as the host | Does not apply | **Not verified** |
@@ -43,7 +44,7 @@ When it says `Ready on http://localhost:8787`, open `http://localhost:8787/host`
 | Only a real phone | Standby, a screen that stays on, the voice, the battery |
 | Only the public service | Real delays, how the quota really ends, deploy and rollback |
 
-- `npm run relay:test` builds the pages and checks everything in the first row, in Chrome and WebKit. It takes about 6 minutes.
+- `npm run relay:test` builds the pages and checks everything in the first row, with phones in Chrome and WebKit and the host's page in Chrome. It takes about 4 minutes.
 - `npm run relay:check` checks the types, builds both environments and simulates both deploys.
 
 GitHub runs both on every pull request into `dev`, without access to Cloudflare.
@@ -55,7 +56,7 @@ GitHub runs both on every pull request into `dev`, without access to Cloudflare.
 +-----------------------+      +--------------------------+    +------------+
 | Room and games:       | wss  | Worker: pages, admission | wss| Play page: |
 | the only truth        |------| RelayRoom, one per room: |----| no rules,  |
-| (same code as the PC) |      |   sealed messages + save |    | no answers |
+| (same code as the PC) |      |   sealed messages        |    | no answers |
 | key and secret        |      | Doorman, one per network |    | key        |
 +-----------------------+      +--------------------------+    +------------+
 ```
@@ -65,16 +66,16 @@ From the QR code to a reload:
 1. The host's page makes up a room, a key and a secret, and keeps them in the browser. It claims the room with a token derived from the secret: from then on nobody else can.
 2. The QR code holds the room and, after the `#`, the key. Browsers never send that part to a server.
 3. A phone connects and sends `player:answer`, sealed. The relay can only see that this phone wrote to the host.
-4. The host's page opens it, applies the rules, and sends one frame with the new state for everyone and a sealed save. The relay stores the save first, then passes the messages on.
-5. The host's page reloads: it claims the room again and gets the last save back. The phones introduce themselves with their own token, and the question goes on.
+4. The host's page opens it, applies the rules, and sends one frame with the new state for everyone. The relay passes the messages on, and keeps none.
+5. The host's page reloads: the match is lost. The page claims the room again and opens the lobby, with the players that it kept in the browser. The phones introduce themselves with their own token.
 
 **What is kept, and where**
 
 | Where | What | Until |
 |---|---|---|
-| The host's browser | Room, key and secret. Questions already played and flagged | A new room after 12 hours without use, or after a day. The questions stay |
+| The host's browser | Room, key and secret. The lobby: players, settings, and the finished games of a tournament. Questions already played and flagged | `/host` is opened after 12 hours without use: it makes a new room. Until then they stay, the names of the players included. The questions always stay |
 | The phone's browser | Room and key, its token and name | The next QR code |
-| `RelayRoom` | A hash of the host's token, the last sealed save, times | 12 hours after the last move, at most 24 |
+| `RelayRoom` | A hash of the host's token, times. Nothing of the game | 12 hours after the last move. Not guaranteed if the quota is over at that moment, or if the Worker has been removed |
 | `Doorman` | How many rooms a network has opened. Its name is a hash of the IP address | 24 hours |
 
 **Decisions**
@@ -83,10 +84,11 @@ From the QR code to a reload:
 |---|---|---|---|
 | Who runs the match without a PC | The host's page, with the code of the PC server | Rules in the Worker | One set of rules for both modes. If the page closes, the match stops |
 | Phones and TV may not reach each other | A relay | A direct WebRTC line | It works on any network, but needs Internet and has a quota |
-| The relay runs at someone else's | Messages and saves sealed with AES-GCM, by the browser's own Web Crypto | Trusting the relay | It cannot read names, questions or answers. It does see IP addresses, sizes and times |
-| A reload must not lose the evening | A save at every move, for the Quiz only | Saves for every game | La Catena and Il Filo go back to the lobby, and the lobby says so |
+| The relay runs at someone else's | Messages sealed with AES-GCM, by the browser's own Web Crypto | Trusting the relay | It cannot read names, questions or answers. It does see IP addresses, sizes and times |
+| A reload must not lose the evening | The lobby and the finished games of a tournament stay in the host's browser | Saves of the match in progress, on the relay | The match is lost, and the lobby says so. Nothing of the game stays at Cloudflare |
 | The free plan counts the time a room is awake | Rooms that sleep between two messages | Rooms always on | `RelayRoom` keeps nothing in memory that it cannot lose |
-| Two pages of the same person | The last one opened plays, the other waits for a tap. A host page always goes on from the save on the relay | Letting both reconnect | An old page can neither fight for the place for ever nor bring the match back in time |
+| Two pages of the same phone | The last one opened plays, the other waits for a tap | Letting both reconnect | They do not take the place from each other for ever |
+| Two pages of the same host | The browser keeps the place for the page that is open, also without Internet, and frees it when that page closes, reloads or crashes | Moving the match from one page to another | There is never an older copy of the match. A browser without [Web Locks](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), such as Safari before 15.4, cannot host |
 
 ## How do I publish it, go back, or remove it?
 
@@ -96,7 +98,7 @@ From the QR code to a reload:
 | Worker | `telequiz-local`, never published | `telequiz-prova` | `telequiz-mania` |
 | Pages | `client/dist-relay/staging` | `client/dist-relay/staging` | `client/dist-relay/production` |
 | Measurements at the bottom of the screen | Yes | Yes | No |
-| Rooms and saves | On this computer | Its own | Its own |
+| Rooms | On this computer | Its own | Its own |
 
 The environments are set in `wrangler.jsonc`. Trial and production share only the account, and so **its free daily quota**: a heavy trial can use up the day of production. Only the owner of the account publishes, from their own computer. Addresses never go in this repository, in an issue or in a pull request: Wrangler prints them after a deploy.
 
@@ -119,10 +121,11 @@ After each deploy, check that:
 - [ ] `/host` opens over HTTPS and says "Beta"
 - [ ] `/version.json` shows a new `build`
 - [ ] a phone on mobile data joins from the QR code
-- [ ] a Quiz of 5 questions reaches the podium, with the TV reloaded once in the middle
+- [ ] a Quiz of 5 questions reaches the podium, with the TV without Internet for a few seconds in the middle
+- [ ] the TV reloaded in the lobby finds the same players
 - [ ] the measurements at the bottom of the screen appear in the trial, and not in production
 
-### Rollback: the previous version comes back, rooms and saves stay
+### Rollback: the previous version comes back, the rooms stay
 
 During an evening, repair nothing: go on with the PC mode, `npm run build` and `npm start`.
 
@@ -131,7 +134,7 @@ npm run relay:wrangler -- versions list --env production
 npm run relay:wrangler -- rollback VERSION_ID --env production
 ```
 
-Use `--env staging` for the trial. Each version is tagged with its commit. Then repeat the checks above: `/version.json` must show the old `build`. A save that the older version cannot read is ignored: the TV opens an empty lobby, and the players join again.
+Use `--env staging` for the trial. Each version is tagged with its commit. Then repeat the checks above: `/version.json` must show the old `build`. A lobby that the older version cannot read is ignored: the TV opens an empty lobby, and the players join again.
 
 Wrangler refuses to go back past a change of the `migrations` in `wrangler.jsonc`. In that case deploy the older commit, keeping the migrations that were already published.
 
@@ -143,7 +146,7 @@ npm run relay:wrangler -- delete --env production
 
 It cannot be undone, and the address stops working. **An address that answers 404 does not prove that the data is gone:** Cloudflare's page on this command does not mention the data of Durable Objects. So:
 
-1. Stop playing a day before. Every room deletes itself within 24 hours, but only while the Worker is there. Not verified: what happens if the quota is over at that moment.
+1. Stop playing a day before. Every room deletes itself 12 hours after its last move, but only while the Worker is there. Not verified: what happens if the quota is over at that moment.
 2. Delete the Worker, then look under "Durable Objects" in the dashboard: nothing with its name should be left.
 
 ## What are the limits?
@@ -155,12 +158,12 @@ It cannot be undone, and the address stops working. **An address that answers 40
 | | A day | A Quiz of 10 questions with two phones, measured on this computer |
 |---|---|---|
 | Requests, where 20 messages count as one | 100,000 | 52 messages, and one request for each connection |
-| Rows written | 100,000 | 35 saves |
+| Rows written | 100,000 | None for the moves, a few for each connection |
 | Time awake | 13,000 GB-s | Only the dashboard can tell: test 12 of the sheet |
 
 The files of the pages are free and do not count.
 
-When the quota is over, the screens say so and tell at what time it starts again. A match in progress stays in the host's page, as long as it is open. If only the writes are over, the match goes on without saves, but maybe not for long: Cloudflare says that a room which has gone to sleep cannot start again. All this has only been simulated.
+When the quota is over, the screens say so and tell at what time it starts again. A match in progress stays in the host's page, as long as it is open. If only the writes are over, the match goes on, but maybe not for long: Cloudflare says that a room which has gone to sleep cannot start again. All this has only been simulated.
 
 ## What must stay true when I change it?
 
@@ -168,8 +171,9 @@ When the quota is over, the screens say so and tell at what time it starts again
 - **The PC mode never depends on this folder**, and its pages never look for the relay. `e2e/pc-mode.spec.ts` checks it.
 - **The switch is `import.meta.env.MODE === 'relay'`**, which only the `relay:build` scripts turn on.
 - **Only sealed text crosses the relay.** Keys, links and names never go in a log.
-- **What cannot resume is said on screen.** If another game learns to resume, change `Room.resumeMatch`, `BetaNote.tsx` and the first table here together.
-- **When the shape of `MatchSnapshot` changes**, raise its `version`, and `SAVE_VERSION` in `client/src/relay/host.ts`.
+- **One page hosts, and nobody takes the match from it.** There is no copy of a match in progress, so there is never an old one to choose from.
+- **What a reload loses is said on screen**, in `BetaNote.tsx` and `NoticeScreen.tsx`.
+- **When the shape of `LobbySnapshot` changes**, raise its `version`, and `LOBBY_VERSION` in `client/src/relay/host.ts`.
 
 | To understand | Start from |
 |---|---|

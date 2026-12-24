@@ -1,7 +1,7 @@
 // Why the relay closed a connection. The pages turn these into messages.
 export const CLOSE = {
   badFrame: 4000,
-  // Another page of the same host, or of the same player, took the place of this one.
+  // Another page of the same player took the place of this one.
   replaced: 4001,
   notHost: 4003,
   noRoom: 4004,

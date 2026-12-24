@@ -10,7 +10,6 @@ test('only the first host owns the room, and guests reach only the host', async 
   // Before it claims the room, a host can do nothing.
   host.send({ t: 'claim', token: TOKEN });
   await wait(200);
-  host.send({ to: [], save: 'sealed' });
   const [one, two] = [await raw(relay.port, room, 'guest'), await raw(relay.port, room, 'guest')];
 
   const thief = await raw(relay.port, room, 'host');
@@ -18,7 +17,7 @@ test('only the first host owns the room, and guests reach only the host', async 
   await wait(300);
   expect(thief).toMatchObject({ closed: 4003, frames: [] });
 
-  one.send({ d: 'hello', to: [{ peers: [host.frames.at(-1).peer], d: 'forged' }], save: 'forged', who: true, replaced: host.frames.at(-1).peer });
+  one.send({ d: 'hello', to: [{ peers: [host.frames.at(-1).peer], d: 'forged' }], who: true, replaced: host.frames.at(-1).peer });
   await wait(300);
   expect(host.frames.at(-1)).toMatchObject({ t: 'from', d: 'hello' });
   expect(two.frames).toEqual([{ t: 'ready', host: true }]);
@@ -33,9 +32,10 @@ test('only the first host owns the room, and guests reach only the host', async 
   const again = await raw(relay.port, room, 'host');
   again.send({ t: 'claim', token: TOKEN });
   await wait(300);
-  expect(again.frames[0]).toMatchObject({ t: 'ready', save: 'sealed' });
+  expect(again.frames[0]).toMatchObject({ t: 'ready' });
   expect(again.frames[0].guests).toHaveLength(2);
-  expect(host.closed).toBe(4001);
+  // Not "replaced": if this was only an older line of the same page, that page has to connect again.
+  expect(host.closed).toBe(4008);
 });
 
 test('a guest who knows the QR code cannot run the match', async ({ stage, relay }) => {
@@ -99,7 +99,6 @@ test('everything is deleted when time is up', async ({}, info) => {
     const host = await raw(relay.port, room, 'host');
     host.send({ t: 'claim', token: TOKEN });
     await wait(200);
-    host.send({ save: 'sealed' });
     const guest = await raw(relay.port, room, 'guest');
     await wait(4_000);
     expect([host.closed, guest.closed]).toEqual([4010, 4010]);
@@ -107,7 +106,7 @@ test('everything is deleted when time is up', async ({}, info) => {
     const next = await raw(relay.port, room, 'host');
     next.send({ t: 'claim', token: 'c'.repeat(43) });
     await wait(300);
-    expect(next.frames[0]).toMatchObject({ t: 'ready', save: null, guests: [] });
+    expect(next.frames[0]).toMatchObject({ t: 'ready', guests: [] });
   } finally {
     await relay.stop();
   }

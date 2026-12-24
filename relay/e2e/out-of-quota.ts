@@ -28,9 +28,8 @@ export class RelayRoom extends Real {
     return super.webSocketMessage(socket, data);
   }
 
-  protected async keep(save: string) {
-    if (failure === 'writes') throw new Error('Exceeded allowed rows written in Durable Objects free tier.');
-    return super.keep(save);
+  protected async attempt(write: () => Promise<unknown>) {
+    return super.attempt(failure === 'writes' ? () => Promise.reject(new Error('Exceeded allowed rows written in Durable Objects free tier.')) : write);
   }
 }
 

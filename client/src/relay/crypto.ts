@@ -36,10 +36,9 @@ export async function createSealer(key: Uint8Array, use: string): Promise<Sealer
   };
 }
 
-// The host's own secret gives two keys that say nothing about each other: one to show to the relay, one for the saves.
-export async function hostKeys(secret: Uint8Array) {
+// What the host shows to the relay. The secret that it comes from never leaves the browser.
+export async function hostToken(secret: Uint8Array) {
   const base = await crypto.subtle.importKey('raw', secret as BufferSource, 'HKDF', false, ['deriveBits']);
-  const derive = async (info: string) =>
-    new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: new TextEncoder().encode(info) }, base, 256));
-  return { token: toText(await derive('telequiz relay token')), saveKey: await derive('telequiz save') };
+  const info = new TextEncoder().encode('telequiz relay token');
+  return toText(new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info }, base, 256)));
 }

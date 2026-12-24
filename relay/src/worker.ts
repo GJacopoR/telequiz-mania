@@ -32,9 +32,8 @@ export const LIMITS = {
   // Connected, but nobody plays.
   idleMs: HOUR,
   sweepMs: 15 * MINUTE,
-  // Everything about a room is deleted this long after the last move, and in any case after a day.
+  // Everything about a room is deleted this long after the last move.
   roomMs: 12 * HOUR,
-  roomMaxMs: 24 * HOUR,
 };
 
 const limitsOf = (env: Env): typeof LIMITS => ({ ...LIMITS, ...JSON.parse(env.LIMITS ?? '{}') });
@@ -95,7 +94,7 @@ export class Doorman extends DurableObject<Env> {
   }
 }
 
-// Passes sealed messages between one host and its guests, and keeps the host's last sealed save.
+// Passes sealed messages between one host and its guests. It keeps none of them.
 // Cloudflare can put it to sleep between two messages, with the devices still connected: memory holds only what can be lost.
 export class RelayRoom extends DurableObject<Env> {
   // Changes whenever the object wakes up from hibernation, so that a test can tell.
@@ -103,8 +102,6 @@ export class RelayRoom extends DurableObject<Env> {
   private readonly limits: typeof LIMITS;
   // How many messages each device can still send. After a sleep they would all be full again anyway.
   private readonly budgets = new Map<string, { left: number; at: number }>();
-  // False while the free quota does not allow saves. Unknown after a sleep: the host is told again.
-  private isSaving?: boolean;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -152,7 +149,7 @@ export class RelayRoom extends DurableObject<Env> {
     if (!seat.isReady) return;
     // Asking who is there is not playing.
     if (!frame.who) socket.serializeAttachment({ ...seat, active: Date.now() } satisfies Seat);
-    if (isHost) await this.fromHost(socket, frame);
+    if (isHost) this.fromHost(frame);
     else if (typeof frame.d === 'string') send(this.host(), { t: 'from', peer: seat.id, d: frame.d });
   }
 
@@ -166,13 +163,12 @@ export class RelayRoom extends DurableObject<Env> {
 
   // Runs every quarter of an hour while someone is connected, then once more when everything has to go.
   async alarm() {
-    const { idleMs, sweepMs, roomMs, roomMaxMs } = this.limits;
+    const { idleMs, sweepMs, roomMs } = this.limits;
     const now = Date.now();
     const { storage } = this.ctx;
-    const born = (await storage.get<number>('born')) ?? 0;
     const saved = (await storage.get<number>('seen')) ?? 0;
     const seen = Math.max(saved, ...this.present().map((s) => seatOf(s).active));
-    const end = Math.min(seen + roomMs, born + roomMaxMs);
+    const end = seen + roomMs;
     if (now >= end) {
       for (const socket of this.ctx.getWebSockets()) this.dismiss(socket, CLOSE.expired, 'EXPIRED');
       return storage.deleteAll();
@@ -195,7 +191,7 @@ export class RelayRoom extends DurableObject<Env> {
         if (!isAdmitted) return this.expel(socket, CLOSE.tooManyRooms, 'TOO_MANY_ROOMS');
         // Someone else may have been quicker in the meantime.
         owner = await this.ctx.storage.get<string>('owner');
-        if (owner === undefined) await this.ctx.storage.put({ owner: hash, born: Date.now() });
+        if (owner === undefined) await this.ctx.storage.put('owner', hash);
         owner ??= hash;
       } catch (error) {
         if (isOutOfQuota(error)) return this.expel(socket, CLOSE.limit, 'LIMIT');
@@ -204,29 +200,23 @@ export class RelayRoom extends DurableObject<Env> {
     }
     if (owner !== hash) return this.expel(socket, CLOSE.notHost, 'NOT_HOST');
     const now = Date.now();
-    this.isSaving = await this.attempt(async () => {
+    await this.attempt(async () => {
       await this.ctx.storage.put('seen', now);
       await this.checkWithin(Math.min(this.limits.sweepMs, this.limits.idleMs));
     });
 
+    // The browser lets only one page host, so the others are old lines of the same page, or of one that has closed.
+    // If this one turns out to be the old one, the page connects again.
     for (const other of this.ctx.getWebSockets('host')) {
-      if (other !== socket && seatOf(other).isReady) this.dismiss(other, CLOSE.replaced, 'REPLACED');
+      if (other !== socket && seatOf(other).isReady) this.dismiss(other, CLOSE.silent, 'REPLACED');
     }
     socket.serializeAttachment({ ...seat, isReady: true, since: now, active: now } satisfies Seat);
     const guests = this.guests();
-    const save = (await this.ctx.storage.get<string>('save')) ?? null;
-    send(socket, { t: 'ready', guests: guests.map((g) => seatOf(g).id), save, saving: this.isSaving, instance: this.instance });
+    send(socket, { t: 'ready', guests: guests.map((g) => seatOf(g).id), instance: this.instance });
     for (const guest of guests) send(guest, { t: 'host', on: true });
   }
 
-  private async fromHost(host: WebSocket, frame: Record<string, unknown>) {
-    // Saved before anyone sees it, so that a page reload never goes back in time.
-    // Out of quota the match goes on without saves, and the host is told.
-    if (typeof frame.save === 'string') {
-      const wasSaving = this.isSaving;
-      this.isSaving = await this.attempt(() => this.keep(frame.save as string));
-      if (this.isSaving !== wasSaving) send(host, { t: 'saving', saving: this.isSaving });
-    }
+  private fromHost(frame: Record<string, unknown>) {
     const guests = new Map(this.guests().map((g) => [seatOf(g).id, g]));
     if (Array.isArray(frame.to)) {
       for (const { peers, d } of frame.to) for (const peer of peers) send(guests.get(peer), { d });
@@ -240,18 +230,12 @@ export class RelayRoom extends DurableObject<Env> {
     }
   }
 
-  protected async keep(save: string) {
-    await this.ctx.storage.put('save', save);
-  }
-
-  // False if the free quota is over: what is already open goes on.
-  private async attempt(write: () => Promise<unknown>) {
+  // If the free quota is over, what is already open goes on.
+  protected async attempt(write: () => Promise<unknown>) {
     try {
       await write();
-      return true;
     } catch (error) {
       if (!isOutOfQuota(error)) throw error;
-      return false;
     }
   }
 

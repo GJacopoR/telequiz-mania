@@ -36,7 +36,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 
 ### Online host (beta)
 
-There is a second way to play, without a PC: the TV or a phone opens a web page and hosts the match. **It always needs Internet**, on the host and on every phone. If the host's page reloads during a match, **only the Quiz resumes**, in the same browser: La Catena and Il Filo Comune go back to the lobby. It is not verified on an iPhone as the host. The PC mode above stays the recommended one, and works without Internet. Everything else is in [relay/README.md](relay/README.md).
+There is a second way to play, without a PC: the TV or a phone opens a web page and hosts the match. **It always needs Internet**, on the host and on every phone. If the host's page reloads or closes during a match, **the match is lost**, and the same browser goes back to the lobby. It is not verified on an iPhone as the host. The PC mode above stays the recommended one, and works without Internet. Everything else is in [relay/README.md](relay/README.md).
 
 ## Tests
 
