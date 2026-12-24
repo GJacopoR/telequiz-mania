@@ -2,10 +2,11 @@
 
 Qui c'è scritto cosa è stato provato davvero, su quali dispositivi, e cosa no. **Una riga senza esito vale "non provato".** Gli indirizzi delle pagine non si scrivono qui né altrove nel repository.
 
-Due cose da sapere prima di giocare:
+Tre cose da sapere prima di giocare:
 
 - **Serve sempre Internet**, sullo schermo che ospita e su tutti i telefoni. Vanno bene anche i dati mobili.
-- **Se la pagina dell'host si ricarica a metà partita, riprende solo il Quiz.** La Catena e Il Filo Comune tornano alla lobby con gli stessi giocatori; in un torneo il gioco interrotto ricomincia.
+- **Se la pagina dell'host si ricarica a metà partita, riprende solo il Quiz**, e nello stesso browser. La Catena e Il Filo Comune tornano alla lobby con gli stessi giocatori; in un torneo il gioco interrotto ricomincia.
+- **Dopo una ricarica l'audio e Telio tacciono** finché qualcuno non tocca lo schermo dell'host. Vale anche per la modalità PC.
 
 ## Dispositivi veri
 
@@ -38,6 +39,8 @@ In basso a sinistra l'ambiente di prova mostra i numeri da copiare: tempi delle 
 | 14 | Android come host, 10 s in un'altra app a metà domanda | 5 | Tutti di nuovo in gioco entro 5 s, con gli stessi punti | Non provato |
 | 15 | iPhone come host, le prove 13 e 14 | 1 e 5 | Come la 13 e la 14 | Non provato |
 | 16 | Ritorno alla versione precedente (rollback) nell'ambiente di prova | 1 | `/version.json` mostra la versione di prima, un Quiz arriva al podio | Non provato |
+| 17 | Un ospite inquadra il QR due volte | 2 | Gioca l'ultima pagina aperta, l'altra dice "Il gioco è aperto altrove" | Non provato |
+| 18 | Android come host: si riapre il gioco in una seconda scheda, si gioca, poi si torna alla prima | 2 | Si continua dalla domanda e dai punti più recenti | Non provato |
 
 **"Troppe stanze per oggi" su rete mobile:** il limite di 20 stanze al giorno vale per rete, non per telefono. Molti clienti dello stesso operatore possono uscire con lo stesso indirizzo, quindi le 20 stanze possono essere condivise con sconosciuti. Riguarda solo chi apre una stanza, non gli ospiti. Se compare, si passa al Wi-Fi.
 
@@ -72,7 +75,7 @@ Fatto con il prototipo, dal Mac. Il prototipo è stato cancellato il 24/12/2026,
 | 0-10 | Tutti entrano dal QR, senza aiuto | Ognuno è in stanza entro 5 s dal QR |
 | 10-25 | Quiz da 10, tutti contro tutti, con Telio | Nessuna risposta persa, stessi punti su TV e telefoni |
 | | Alla domanda 3 un telefono resta bloccato 60 s | Rientra entro 10 s con lo stesso posto |
-| | Alla domanda 6 si ricarica la TV | Stessa domanda e stessi punti entro 5 s |
+| | Alla domanda 6 si ricarica la TV, poi si tocca lo schermo | Stessa domanda e stessi punti entro 5 s; dopo il tocco tornano l'audio e Telio |
 | 25-35 | La Catena di Parole da 5 | Le parole arrivano a tutti insieme |
 | | Alla parola 3 si ricarica la TV | **Si torna alla lobby con gli stessi giocatori: è previsto.** L'avviso "Beta" era chiaro |
 | 35-45 | Il Filo Comune, a squadre | Indizi e punti uguali per tutti |

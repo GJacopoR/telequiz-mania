@@ -2,6 +2,13 @@
 
 Family quiz for the home Wi-Fi: one host screen on the TV, players on their phones.
 
+| I want to | Read |
+|---|---|
+| Play tonight | [Run](#run) |
+| Change something, by hand or with an AI | [Structure](#structure), then [Before you change something](#before-you-change-something) |
+| Play without a PC, or publish the online host | [relay/README.md](relay/README.md): how it works, environments, deploy, rollback, removal |
+| Know what was tried on real devices | [relay/SCHEDA-PROVE.md](relay/SCHEDA-PROVE.md), in Italian |
+
 ## Run
 
 Requires Node 20.19 or later.
@@ -29,9 +36,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 
 ### Online host (beta)
 
-There is a second way to play, without a PC: the TV or a phone opens a web page and hosts the match. **It always needs Internet**, on the host and on every phone. If the host's page reloads during a match, **only the Quiz resumes**: La Catena and Il Filo Comune go back to the lobby. It is not verified on an iPhone as the host. The PC mode above stays the recommended one, and works without Internet.
-
-How to try it, deploy it and roll it back is in [relay/README.md](relay/README.md).
+There is a second way to play, without a PC: the TV or a phone opens a web page and hosts the match. **It always needs Internet**, on the host and on every phone. If the host's page reloads during a match, **only the Quiz resumes**, in the same browser: La Catena and Il Filo Comune go back to the lobby. It is not verified on an iPhone as the host. The PC mode above stays the recommended one, and works without Internet. Everything else is in [relay/README.md](relay/README.md).
 
 ## Tests
 
@@ -46,7 +51,7 @@ npm run test:e2e
 - `npm test`: game rules, teams, tournament, question bank, Telio's speech and a live Socket.IO server. Takes a few seconds: run it after every change, including edits to the questions.
 - `npm run test:e2e:quick`: builds the app and plays real matches in Chrome only, without the layout checks. Run it after changing the game or the server.
 - `npm run test:e2e`: the full browser suite. Layout and phone checks run in Chrome and in WebKit, Safari's engine; tests of pure game logic run in Chrome only. Run it after changing what the TV or the phones show, and before opening a pull request.
-- `npm run relay:test`: the same game through the relay of the online host. It needs `npm ci --prefix relay` once.
+- `npm run relay:test`: the same game through the relay of the online host. It needs Node 22.19 or later, and `npm ci --prefix relay` once.
 
 Every pull request into `dev` runs all of these on GitHub, on Linux, with each browser suite split in two parallel halves. Pull requests into `main` repeat the WebKit tests on macOS, which is closer to Safari on iPhone.
 
@@ -66,6 +71,16 @@ Check by hand before game night:
 - `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`. The room and the games use nothing from Node, so that they can also run in a browser: `npm run typecheck` checks it
 - `client`: React pages `/`, `/host`, `/play`, `/crediti`. `src/relay` is used only in the build for the online host
 - `relay`: the online host (beta), with its own packages. The PC mode does not need them
+
+### Before you change something
+
+This file and [relay/README.md](relay/README.md) are the only guides: correct them instead of adding others.
+
+- **The room decides.** `server/src/room.ts` and the games hold the state and the rules. The TV and the phones only show it and ask.
+- **Same rules everywhere.** The room also runs in a browser, so it uses nothing from Node, and what it sends is typed in `shared`.
+- **The PC mode works without Internet** and without the packages in `relay`.
+- **Content is built, not edited:** change `server/content`, never `server/src/bank`.
+- **Check** with `npm run typecheck` and `npm test`, then with the suites under [Tests](#tests).
 
 ## Questions and chains
 
@@ -177,3 +192,4 @@ Browsers only allow service workers on HTTPS or `localhost`. Over LAN HTTP, "Add
 
 - **Code:** MIT, see `LICENSE`.
 - **Game content** (`server/content`, and the banks built from it in `server/src/bank`): CC BY-SA 4.0, see `server/content/LICENSE`.
+- **Fonts, libraries and other credits:** see `CREDITS.md`.
