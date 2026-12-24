@@ -1,8 +1,7 @@
 import type { MatchKeeper } from '../../../server/src/room-server';
-import { createSealer, hostKeys, toBytes } from './crypto';
+import { createSealer, hostKeys, randomBytes, toBytes, toText } from './crypto';
 import { Link } from './link';
 import { useRelay } from './notice';
-import { report } from './report';
 import { hostSession, joinUrl, keepAlive, lastAlive } from './session';
 import { RelaySocket } from './relay-socket';
 
@@ -17,6 +16,7 @@ const CHECK_MS = 5_000;
 // Every 10 seconds during a match. Otherwise nothing is urgent, and the relay can sleep.
 const PLAYING_CHECKS = 2;
 const QUIET_CHECKS = 12;
+const RELOAD_MS = 10_000;
 
 // The TV: the room runs in this page, and the phones reach it through the relay.
 export class LocalHost extends RelaySocket {
@@ -29,33 +29,31 @@ export class LocalHost extends RelaySocket {
   private checks = 0;
   private isWaiting = false;
   private outbox = Promise.resolve();
-  private inbox = Promise.resolve();
   private keys: Promise<Awaited<ReturnType<LocalHost['openKeys']>>> | null = null;
+
+  // Goes in front of every save, to tell those of this page from those of another one.
+  private readonly pageId = toText(randomBytes(6));
 
   private readonly self: Peer = { id: 'host', send: (event, ...args) => this.fire(event, ...args), close: () => {} };
 
   connect() {
     this.keys ??= this.openKeys();
-    void this.keys.then(({ token, session }) => {
+    // The code of the room first: a page without it must not take the room.
+    void Promise.all([this.keys, loadRoom()]).then(([{ token, session }]) => {
       this.link ??= new Link({
         room: session.room,
         role: 'host',
         hello: () => ({ t: 'claim', token }),
-        onFrame: (frame) => {
-          this.inbox = this.inbox.then(() => this.receive(frame)).catch((error) => console.warn('Messaggio non valido', error));
-        },
+        onFrame: (frame) => this.receive(frame),
         onDown: () => this.allLeft(),
-        // Nobody can answer: the match must not run to its end on its own.
-        onLimit: () => this.server?.receive(this.self, 'host:setAuto', [{ isAuto: false }, () => {}]),
       });
       this.link.start();
-    });
+    }, (error) => this.reloadLater(error));
     return this;
   }
 
   disconnect() {
     this.link?.stop();
-    this.allLeft();
     return this;
   }
 
@@ -78,10 +76,19 @@ export class LocalHost extends RelaySocket {
     };
   }
 
+  // Something this page cannot do without is missing. There is no match to lose yet.
+  private reloadLater(error: unknown) {
+    console.warn('La stanza non si apre', error);
+    useRelay.setState({ notice: 'down', retry: () => location.reload() });
+    setTimeout(() => !this.link && location.reload(), RELOAD_MS);
+  }
+
   private async receive(frame: Record<string, any>) {
     this.isWaiting = false;
     if ('saving' in frame) useRelay.setState({ isSaving: frame.saving });
     if (frame.t === 'ready') {
+      // Another page went on with the match while this one was away: its save is the truth, not what is remembered here.
+      if (this.server && frame.save && !frame.save.startsWith(this.pageId)) return location.reload();
       this.server ??= await this.openRoom(frame.save);
       for (const id of frame.guests) this.arrived(id);
       this.setConnected(true);
@@ -92,11 +99,7 @@ export class LocalHost extends RelaySocket {
 
   private async openRoom(sealed: string | null) {
     const { save, session } = await this.keys!;
-    const [{ createRoomServer }, { PlayedItems }, { FlaggedItems }] = await Promise.all([
-      import('../../../server/src/room-server'),
-      import('../../../server/src/played-items'),
-      import('../../../server/src/flagged-items'),
-    ]);
+    const [{ createRoomServer }, { PlayedItems }, { FlaggedItems }] = await loadRoom();
     const open = (resumed: Resumed) =>
       createRoomServer((code) => joinUrl(session, code), undefined, new PlayedItems(inBrowser('history')), new FlaggedItems(inBrowser('flagged')), null, {
         resumed,
@@ -106,16 +109,13 @@ export class LocalHost extends RelaySocket {
         },
       });
     const stoppedAt = lastAlive() ?? 0;
-    keepAlive();
+    keepAlive(() => this.connected);
     keepScreenOn();
     if (!sealed) return open(null);
     try {
-      const saved = JSON.parse(await save.open(sealed));
+      const saved = JSON.parse(await save.open(sealed.slice(sealed.indexOf('.') + 1)));
       if (saved.version !== SAVE_VERSION) throw new Error(`versione ${saved.version}`);
-      const resumed = { saved, stoppedAt: Math.max(saved.savedAt, stoppedAt) };
-      const server = open(resumed);
-      report('resumed', { step: saved.quiz?.step ?? 'lobby', awayMs: Date.now() - resumed.stoppedAt });
-      return server;
+      return open({ saved, stoppedAt: Math.max(saved.savedAt, stoppedAt) });
     } catch (error) {
       // After a new version, or a rollback. An empty lobby is better than a TV that never opens.
       console.warn('Partita salvata non utilizzabile', error);
@@ -128,7 +128,7 @@ export class LocalHost extends RelaySocket {
     const peer: Peer = {
       id,
       send: (event, ...args) => this.queueFor(id, [event, args]),
-      close: () => this.link?.send({ kick: id }),
+      close: () => this.link?.send({ replaced: id }),
     };
     this.guests.set(id, peer);
     this.server?.open(peer);
@@ -181,7 +181,7 @@ export class LocalHost extends RelaySocket {
       if (last?.text === text) last.peers.push(peer);
       else to.push({ peers: [peer], text, d: await down.seal(text) });
     }
-    this.link!.send({ to: to.map(({ peers, d }) => ({ peers, d })), ...(snapshot && { save: await save.seal(snapshot) }) });
+    this.link!.send({ to: to.map(({ peers, d }) => ({ peers, d })), ...(snapshot && { save: `${this.pageId}.${await save.seal(snapshot)}` }) });
   }
 
   constructor() {
@@ -200,6 +200,10 @@ export class LocalHost extends RelaySocket {
     }, CHECK_MS);
   }
 }
+
+// The rules and the questions. They are large, and only the host needs them.
+const loadRoom = () =>
+  Promise.all([import('../../../server/src/room-server'), import('../../../server/src/played-items'), import('../../../server/src/flagged-items')]);
 
 const inBrowser = (name: string) => {
   const key = `telequiz:${name}`;

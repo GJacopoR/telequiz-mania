@@ -3,8 +3,10 @@ import { randomBytes, toText } from './crypto';
 const HOST_KEY = 'telequiz:relayHost';
 const GUEST_KEY = 'telequiz:relayGuest';
 const ALIVE_KEY = 'telequiz:relayAlive';
-// Like the relay, which deletes everything after as long.
-const MAX_AGE_MS = 12 * 60 * 60 * 1000;
+// Like the relay, which deletes a room 12 hours after its last use, and in any case after a day.
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_AWAY_MS = 12 * HOUR_MS;
+const MAX_AGE_MS = 24 * HOUR_MS;
 
 export interface HostSession {
   room: string;
@@ -17,8 +19,9 @@ export interface HostSession {
 
 export function hostSession(): HostSession {
   const saved = JSON.parse(localStorage.getItem(HOST_KEY) ?? 'null') as HostSession | null;
-  if (saved && Date.now() - saved.createdAt < MAX_AGE_MS) return saved;
-  const fresh = { room: toText(randomBytes(12)), key: toText(randomBytes(16)), secret: toText(randomBytes(32)), createdAt: Date.now() };
+  const now = Date.now();
+  if (saved && now - (lastAlive() ?? saved.createdAt) < MAX_AWAY_MS && now - saved.createdAt < MAX_AGE_MS) return saved;
+  const fresh = { room: toText(randomBytes(12)), key: toText(randomBytes(16)), secret: toText(randomBytes(32)), createdAt: now };
   localStorage.setItem(HOST_KEY, JSON.stringify(fresh));
   localStorage.removeItem(ALIVE_KEY);
   return fresh;
@@ -29,17 +32,18 @@ export const joinUrl = ({ room, key }: HostSession, code: string) => `${location
 
 // From the link, or from the last one used: a page opened from the home screen has none.
 export function guestSession(): { room: string; key: string } | null {
-  const room = new URLSearchParams(location.search).get('r');
-  const key = new URLSearchParams(location.hash.slice(1)).get('k');
-  if (!room || !key) return JSON.parse(localStorage.getItem(GUEST_KEY) ?? 'null');
+  if (!location.hash) return JSON.parse(localStorage.getItem(GUEST_KEY) ?? 'null');
+  // Exactly as long as they are: a copied link may end with the full stop of its sentence.
+  const room = location.search.match(/[?&]r=([\w-]{16})/)?.[1];
+  const key = location.hash.match(/^#k=([\w-]{22})/)?.[1];
+  if (!room || !key) return null;
   localStorage.setItem(GUEST_KEY, JSON.stringify({ room, key }));
   return { room, key };
 }
 
-// The last moment this page was running, so that the time away does not count.
-export function keepAlive() {
-  const mark = () => localStorage.setItem(ALIVE_KEY, `${Date.now()}`);
-  mark();
+// The last moment this page was running the room, so that the time away does not count.
+export function keepAlive(isRunning: () => boolean) {
+  const mark = () => isRunning() && localStorage.setItem(ALIVE_KEY, `${Date.now()}`);
   setInterval(mark, 500);
   addEventListener('pagehide', mark);
 }

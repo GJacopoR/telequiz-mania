@@ -1,5 +1,6 @@
-import { answer, answers, startMatch } from '../../e2e/fixtures';
-import { expect, expectInSync, note, quizOf, roomOf, seconds, stateOf, test, type Device } from './stage';
+import { answer, answers, button, roomCode, startCatena, startMatch } from '../../e2e/fixtures';
+import { CLOSE } from '../src/codes';
+import { expect, expectInSync, note, notice, quizOf, roomOf, seconds, stateOf, test, type Device } from './stage';
 
 const online = async ({ page }: Device) => (await stateOf(page).catch(() => null))?.online ?? false;
 
@@ -56,6 +57,7 @@ for (const kind of ['chrome', 'safari'] as const) {
 
 test('the Internet connection is down for everyone for 30 seconds', async ({ stage }) => {
   const { host, anna, bruno } = await stage.party();
+  await button(host.page, /Automatico/).click();
   await startMatch(host.page);
   await answer(anna.page, 'right');
   const devices = [host, anna, bruno];
@@ -65,11 +67,14 @@ test('the Internet connection is down for everyone for 30 seconds', async ({ sta
   devices.forEach((d) => d.wire.restore());
   const start = Date.now();
   await expectInSync(host.page, [anna.page, bruno.page]);
-  expect(Date.now() - start).toBeLessThan(15_000);
-  // Meanwhile the match went on in the host's page.
-  expect((await quizOf(host.page)).step).not.toBe('question');
-  expect((await quizOf(host.page)).standings[0]).toMatchObject({ nickname: 'Anna Prova' });
-  note(`Internet spento 30 s per tutti: rientro in ${seconds(Date.now() - start)}`);
+  const backMs = Date.now() - start;
+  expect(backMs).toBeLessThan(15_000);
+  // Meanwhile the question ended in the host's page, but not even the automatic mode goes on without players.
+  const game = await quizOf(host.page);
+  expect(game).toMatchObject({ index: 0, standings: [{ nickname: 'Anna Prova' }, {}] });
+  expect(game.step).not.toBe('question');
+  await expect.poll(async () => (await quizOf(host.page)).index, { timeout: 20_000 }).toBe(1);
+  note(`Internet spento 30 s per tutti: rientro in ${seconds(backMs)}`);
 });
 
 test('the host is a phone, and spends 10 seconds in another app', async ({ stage }) => {
@@ -97,3 +102,116 @@ for (const kind of ['chrome', 'safari'] as const) {
     await expectInSync(host.page, [guest.page]);
   });
 }
+
+test('a line that takes more than three seconds to connect gets in all the same, and keeps what was typed', async ({ stage }) => {
+  const host = await stage.host();
+  const phone = await stage.openPlay(await stage.link(host), 3_500);
+  let reloads = 0;
+  phone.on('load', () => reloads++);
+  await phone.getByLabel('Il tuo nome').fill('Anna Prova');
+  await expect.poll(async () => (await stateOf(phone).catch(() => null))?.online, { timeout: 25_000 }).toBe(true);
+  expect(reloads).toBe(0);
+  await button(phone, 'Entra in gioco').click();
+  await expectInSync(host.page, [phone]);
+});
+
+test('a link with something stuck to its end works, and a broken one is explained', async ({ stage }) => {
+  const host = await stage.host();
+  const link = await stage.link(host);
+  // As when it is copied from a message together with the full stop.
+  await stage.openPlay(`${link}.)`).then((phone) => expect.poll(async () => (await stateOf(phone).catch(() => null))?.online).toBe(true));
+  const broken = await stage.openPlay(link.slice(0, -3));
+  await expect(notice(broken)).toContainText('Inquadra di nuovo il QR');
+});
+
+test('a network that lets no WebSocket through is explained, and tried again', async ({ stage }) => {
+  const host = await stage.host();
+  let isBlocked = true;
+  await host.context.routeWebSocket(/\/relay\//, (ws) => void (isBlocked ? ws.close() : ws.connectToServer()));
+  await host.page.reload();
+  await expect(notice(host.page)).toContainText('Il collegamento non funziona', { timeout: 30_000 });
+  isBlocked = false;
+  await expect(roomCode(host.page)).toBeVisible({ timeout: 20_000 });
+});
+
+const connections = ({ requests }: Device) => requests.filter((r) => r.startsWith('WS')).length;
+
+for (const kind of ['chrome', 'safari'] as const) {
+  test(`the same phone opens the QR code twice, and only the last page plays, ${kind}`, async ({ stage }) => {
+    const host = await stage.host();
+    const link = await stage.link(host);
+    const phone = await stage.guest(kind, link, 'Anna Prova');
+    const { pathname, search, hash } = new URL(link);
+    const second = await phone.context.newPage();
+    await second.goto(phone.wire.url + pathname + search + hash);
+    await expectInSync(host.page, [second]);
+    await expect(notice(phone.page)).toContainText('Il gioco è aperto altrove');
+    // The two pages do not take the place from each other for ever.
+    const before = connections(phone);
+    await second.waitForTimeout(5_000);
+    expect(connections(phone)).toBe(before);
+    expect((await stateOf(second)).online).toBe(true);
+
+    await button(phone.page, 'Continua qui').click();
+    await expectInSync(host.page, [phone.page]);
+    expect((await roomOf(host.page)).players).toHaveLength(1);
+  });
+}
+
+test('the host does not reload by itself on a bad line: it would lose a match of La Catena', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  await startCatena(host.page);
+  await expect.poll(async () => (await roomOf(anna.page)).game?.kind).toBe('catena');
+  let reloads = 0;
+  host.page.on('load', () => reloads++);
+  // HTTP answers at once, while a new WebSocket takes too long to open.
+  await host.page.evaluate(() => {
+    const Real = window.WebSocket;
+    window.WebSocket = new Proxy(Real, { construct: () => ({ readyState: 0, close() {}, send() {} }) });
+    setTimeout(() => (window.WebSocket = Real), 6_000);
+  });
+  host.wire.cut();
+  host.wire.restore();
+  await host.page.waitForTimeout(6_000);
+  await expectInSync(host.page, [anna.page, bruno.page], 20_000);
+  expect(reloads).toBe(0);
+  expect(await roomOf(anna.page)).toMatchObject({ phase: 'playing', game: { kind: 'catena' } });
+});
+
+test('a host page that cannot open the room says so, and gets there by itself', async ({ stage }) => {
+  // The code of the room does not arrive.
+  const one = await stage.host();
+  let isBlocked = true;
+  await one.context.route(/assets\/room-server/, (route) => (isBlocked ? route.abort() : route.continue()));
+  await one.page.reload();
+  await expect(notice(one.page)).toContainText('Il collegamento non funziona');
+  isBlocked = false;
+  await expect(roomCode(one.page)).toBeVisible({ timeout: 20_000 });
+
+  // The relay closes a host that was too slow to say who it is.
+  const two = await stage.host();
+  let attempts = 0;
+  await two.context.routeWebSocket(/\/relay\//, (ws) => void (attempts++ === 0 ? ws.close({ code: CLOSE.notHost }) : ws.connectToServer()));
+  await two.page.reload();
+  await expect(notice(two.page)).toContainText('Il collegamento non funziona');
+  await expect(roomCode(two.page)).toBeVisible({ timeout: 20_000 });
+  await expect(notice(two.page)).toHaveCount(0);
+});
+
+test('a phone that joins while the TV is off is told to look at the TV', async ({ stage }) => {
+  const host = await stage.host();
+  const link = await stage.link(host);
+  await host.page.close();
+  const phone = await stage.openPlay(link);
+  await phone.getByLabel('Il tuo nome').fill('Anna Prova');
+  await button(phone, 'Entra in gioco').click();
+  await expect(phone.getByRole('alert')).toContainText('La TV non risponde');
+});
+
+test('a player who comes back while the TV is off is told to look at the TV', async ({ stage }) => {
+  const host = await stage.host();
+  const phone = await stage.guest('chrome', await stage.link(host), 'Anna Prova');
+  await host.page.close();
+  await phone.page.reload();
+  await expect(phone.page.getByRole('status')).toContainText('controlla che il gioco sia aperto sulla TV');
+});

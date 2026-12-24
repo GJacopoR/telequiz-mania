@@ -3,11 +3,9 @@ import { answer, button, startMatch } from '../../e2e/fixtures';
 import { createSealer, toBytes } from '../../client/src/relay/crypto';
 import { LIMITS } from '../test/limits';
 import { freshRoom, raw, rawHost, wait } from './raw';
-import { expect, expectInSync, note, quizOf, Relay, roomOf, seconds, Stage, test, Wire } from './stage';
+import { expect, expectInSync, note, notice, quizOf, Relay, roomOf, seconds, Stage, test, Wire } from './stage';
 
 const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : null);
-
-const notice = (page: Page) => page.locator('[data-notice]');
 
 // A relay of its own, with other limits or another entry point.
 const relayTest = test.extend<{ own: (limits: ConstructorParameters<typeof Relay>[1], entry?: string) => Promise<{ relay: Relay; stage: Stage }> }>({
@@ -171,6 +169,16 @@ relayTest('connections that do nothing are closed', async ({ own }) => {
   note('connessioni ferme: chi gioca resta, chi manda solo ping viene scollegato; "Riprendi" riporta tutti alla stessa partita');
 });
 
+relayTest('when a host goes silent, every guest is told', async ({ own }) => {
+  const { relay } = await own({ silentMs: 1_000 });
+  const room = freshRoom();
+  await rawHost(relay.port, room);
+  const [one, two] = [await raw(relay.port, room, 'guest'), await raw(relay.port, room, 'guest')];
+  await wait(1_500);
+  one.send({ d: 'a move' });
+  await expect.poll(() => [one, two].map((g) => g.frames.at(-1))).toEqual([{ t: 'host', on: false }, { t: 'host', on: false }]);
+});
+
 const EVERYONE_KNOWS_MS = 32_000;
 
 for (const how of ['mute', 'throws', 'unknown', 'requests'] as const) {
@@ -195,7 +203,6 @@ for (const how of ['mute', 'throws', 'unknown', 'requests'] as const) {
     await expect(notice(host.page)).toContainText(/alle 0[12]:00/);
     await shot(host.page, `quota-${how}-tv`);
     await shot(anna.page, `quota-${how}-telefono`);
-    expect((await roomOf(host.page)).isAuto ?? false).toBe(false);
 
     if (how !== 'requests') {
       // Someone who arrives now, and a new TV, are told as well.

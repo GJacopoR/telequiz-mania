@@ -19,7 +19,7 @@ test('the lobby and the home page say what the beta needs, and what it cannot re
   // A family in front of a TV: every player shows, as in the PC mode.
   for (const name of ['Francesca', 'Alessandro']) await stage.guest('chrome', link, name);
   await expectFits(host.page, 'lobby of six', [[1920, 1080], [1366, 650]]);
-  // A phone as the host. The narrowest size is left out: the lobby is too wide for it in the PC mode too.
+  // A phone as the host: Android phones are at least 360 pixels wide.
   await expectFits(host.page, 'lobby on a phone', PORTRAIT.slice(1));
   await expect(note(host.page)).toBeVisible();
   await host.page.setViewportSize({ width: 1366, height: 650 });

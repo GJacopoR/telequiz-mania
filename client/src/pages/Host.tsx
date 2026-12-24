@@ -131,7 +131,8 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
             ))}
           </div>
           {!isTournament && (
-            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex items-center gap-2">
+            // Online a phone can be the host, and this row may be wider than its screen.
+            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className={`flex items-center gap-2${import.meta.env.MODE === 'relay' ? ' flex-wrap' : ''}`}>
               <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
               {MATCH_LENGTHS[selectedGame].map((count) => (
                 <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>

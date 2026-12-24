@@ -29,7 +29,7 @@ test('the build carries nothing of the online host', () => {
   expect(files.length).toBeGreaterThan(4);
   for (const file of files) {
     const text = readFileSync(join(BUILD, file), 'utf8');
-    expect(text.match(/\/relay\/|telequiz:relay|AES-GCM|Serve Internet/)?.[0], file).toBeUndefined();
+    expect(text.match(/\/relay\/|telequiz:relay|AES-GCM|Serve Internet|isSaving/)?.[0], file).toBeUndefined();
   }
 });
 

@@ -84,8 +84,9 @@ export class Doorman extends DurableObject<Env> {
     const limits = limitsOf(this.env);
     const rooms = (await this.ctx.storage.get<number>('rooms')) ?? 0;
     if (rooms >= limits.roomsPerNetwork) return false;
-    await this.ctx.storage.put('rooms', rooms + 1);
+    // First the alarm: without one, the count would never start again.
     if (rooms === 0) await this.ctx.storage.setAlarm(Date.now() + limits.networkMs);
+    await this.ctx.storage.put('rooms', rooms + 1);
     return true;
   }
 
@@ -102,8 +103,8 @@ export class RelayRoom extends DurableObject<Env> {
   private readonly limits: typeof LIMITS;
   // How many messages each device can still send. After a sleep they would all be full again anyway.
   private readonly budgets = new Map<string, { left: number; at: number }>();
-  // False while the free quota does not allow saves.
-  private isSaving = true;
+  // False while the free quota does not allow saves. Unknown after a sleep: the host is told again.
+  private isSaving?: boolean;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -230,8 +231,8 @@ export class RelayRoom extends DurableObject<Env> {
     if (Array.isArray(frame.to)) {
       for (const { peers, d } of frame.to) for (const peer of peers) send(guests.get(peer), { d });
     }
-    const kicked = guests.get(frame.kick as string);
-    if (kicked) this.dismiss(kicked, CLOSE.kicked, 'KICKED');
+    const replaced = guests.get(frame.replaced as string);
+    if (replaced) this.expel(replaced, CLOSE.replaced, 'REPLACED');
     if (frame.who) {
       this.dropSilent();
       // A sign of life for everyone: it comes from the object itself, unlike the answers to the pings.
@@ -308,7 +309,7 @@ export class RelayRoom extends DurableObject<Env> {
     for (const guest of this.guests()) send(guest, { t: 'host', on: false });
   }
 
-  // Closes a device that misbehaved, and tells the others that it left.
+  // Closes a device, and tells the others that it left.
   private expel(socket: WebSocket, code: number, reason: string) {
     const seat = seatOf(socket);
     this.dismiss(socket, code, reason);
@@ -317,7 +318,7 @@ export class RelayRoom extends DurableObject<Env> {
     else for (const guest of this.guests()) send(guest, { t: 'host', on: false });
   }
 
-  // Closes a device without telling anyone.
+  // Closes a device whose place is taken at once, or when the whole room goes.
   private dismiss(socket: WebSocket, code: number, reason: string) {
     socket.serializeAttachment({ ...seatOf(socket), isReady: false } satisfies Seat);
     socket.close(code, reason);
@@ -334,7 +335,7 @@ export class RelayRoom extends DurableObject<Env> {
   private host() {
     const host = this.ctx.getWebSockets('host').find((h) => seatOf(h).isReady);
     if (!host || !this.isSilent(host)) return host;
-    this.dismiss(host, CLOSE.silent, 'SILENT');
+    this.expel(host, CLOSE.silent, 'SILENT');
     return undefined;
   }
 

@@ -24,7 +24,6 @@ export class Guest extends RelaySocket {
   private readonly acks = new Map<number, { resolve: (result: unknown) => void; event: string; at: number }>();
   // One at a time, so that sealing never changes their order.
   private outbox = Promise.resolve();
-  private inbox = Promise.resolve();
   private readonly session = guestSession();
   private readonly sealers = this.session && {
     up: createSealer(toBytes(this.session.key), `${this.session.room} up`),
@@ -39,9 +38,7 @@ export class Guest extends RelaySocket {
     this.link ??= new Link({
       room: this.session.room,
       role: 'guest',
-      onFrame: (frame) => {
-        this.inbox = this.inbox.then(() => this.receive(frame)).catch((error) => console.warn('Messaggio non valido', error));
-      },
+      onFrame: (frame) => this.receive(frame),
       onDown: () => this.hostIs(false),
     });
     this.link.start();
@@ -50,7 +47,6 @@ export class Guest extends RelaySocket {
 
   disconnect() {
     this.link?.stop();
-    this.hostIs(false);
     return this;
   }
 

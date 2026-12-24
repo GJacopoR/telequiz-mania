@@ -78,7 +78,7 @@ test('nothing readable crosses the relay, or stays on its disk', async ({ stage 
   expect(opened.join('\n')).toContain('Bruno Prova');
   expect(opened.join('\n')).toContain(text);
   // With the QR code's key nobody opens the saves, which hold the answers.
-  const save = JSON.parse(host.received.findLast((f) => f.includes('"t":"ready"'))!).save;
+  const save = JSON.parse(host.received.findLast((f) => f.includes('"t":"ready"'))!).save.split('.')[1];
   for (const use of ['save', 'down', 'up']) await expect((await createSealer(toBytes(key), `${room} ${use}`)).open(save)).rejects.toThrow();
   expect([...anna.received, ...bruno.received].filter((f) => f.includes(save))).toEqual([]);
   expect(link).toContain(`#k=${key}`);

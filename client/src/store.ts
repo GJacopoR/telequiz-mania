@@ -133,8 +133,12 @@ export async function playerJoin(code: string, rawNickname: string) {
       nickname,
     });
   } catch {
-    const where = import.meta.env.MODE === 'relay' ? 'avere Internet' : 'essere sul Wi-Fi di casa';
-    setState({ notice: `Il server non risponde. Controlla di ${where} e riprova.` });
+    setState({
+      notice:
+        import.meta.env.MODE === 'relay'
+          ? 'La TV non risponde. Controlla che il gioco sia aperto sulla TV e di avere Internet, poi riprova.'
+          : 'Il server non risponde. Controlla di essere sul Wi-Fi di casa e riprova.',
+    });
   }
 }
 

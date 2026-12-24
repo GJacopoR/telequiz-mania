@@ -53,7 +53,7 @@ export class Wire {
   private state: 'on' | 'silent' | 'cut' = 'on';
   // Cloudflare refuses the Worker for the rest of the day. The files of the page are still served.
   private isOverQuota = false;
-  // How long the relay takes to answer.
+  // How long a WebSocket takes to open, on a line where HTTP is still quick.
   delayMs = 0;
   private readonly pairs = new Set<Socket[]>();
   private readonly server: Server;
@@ -71,7 +71,7 @@ export class Wire {
       far.on('error', () => near.destroy());
       near.on('data', (chunk) => {
         const isForRelay = /^GET \/relay\//.test(chunk.toString('latin1', 0, 12));
-        if (isForRelay && this.delayMs > 0) return void setTimeout(() => far.write(chunk), this.delayMs);
+        if (this.delayMs > 0 && /^GET \/relay\/[\w-]+\?as=/.test(chunk.toString('latin1', 0, 60))) return void setTimeout(() => far.write(chunk), this.delayMs);
         if (!this.isOverQuota || !isForRelay) return void far.write(chunk);
         near.end('HTTP/1.1 429 Too Many Requests\r\ncontent-type: text/html\r\ncontent-length: 16\r\nconnection: close\r\n\r\nerror code: 1027');
       });
@@ -176,9 +176,10 @@ export class Stage {
     return page;
   }
 
-  async openPlay(link: string) {
+  async openPlay(link: string, delayMs = 0) {
     const { defaultBrowserType: _, ...phone } = devices['Pixel 7'];
     const { page, wire } = await this.device(this.browsers.chrome, phone);
+    wire.delayMs = delayMs;
     const url = new URL(link);
     await page.goto(`${wire.url}${url.pathname}${url.search}${url.hash}`);
     return page;
@@ -248,6 +249,8 @@ declare global {
   }
 }
 
+// The message that covers the page when it cannot play.
+export const notice = (page: Page) => page.locator('[data-notice]');
 export const stateOf = (page: Page) => page.evaluate(() => window.telequiz.getState());
 export const roomOf = async (page: Page) => (await stateOf(page)).room!;
 export const quizOf = async (page: Page) => (await roomOf(page)).game as any;

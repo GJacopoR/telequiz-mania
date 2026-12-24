@@ -18,7 +18,7 @@ test('only the first host owns the room, and guests reach only the host', async 
   await wait(300);
   expect(thief).toMatchObject({ closed: 4003, frames: [] });
 
-  one.send({ d: 'hello', to: [{ peers: [host.frames.at(-1).peer], d: 'forged' }], save: 'forged', who: true, kick: host.frames.at(-1).peer });
+  one.send({ d: 'hello', to: [{ peers: [host.frames.at(-1).peer], d: 'forged' }], save: 'forged', who: true, replaced: host.frames.at(-1).peer });
   await wait(300);
   expect(host.frames.at(-1)).toMatchObject({ t: 'from', d: 'hello' });
   expect(two.frames).toEqual([{ t: 'ready', host: true }]);

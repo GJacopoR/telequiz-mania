@@ -1,5 +1,5 @@
 import { answer, answers, button, startMatch } from '../../e2e/fixtures';
-import { expect, expectInSync, note, quizOf, roomOf, seconds, stateOf, test } from './stage';
+import { expect, expectInSync, note, notice, quizOf, roomOf, seconds, stateOf, test } from './stage';
 
 const left = async (page: Parameters<typeof quizOf>[0]) => page.evaluate(() => (window.telequiz.getState().room!.game as any).endsAt - Date.now());
 
@@ -87,13 +87,53 @@ test('reveal, standings, podium and a tournament survive a reload', async ({ sta
   expect(await roomOf(host.page)).toMatchObject({ game: { step: 'finished', standings: podium.game!.standings }, tournament: podium.tournament });
 });
 
-test('a second host page takes over, and the first one stays quiet', async ({ stage }) => {
+test('a second host page takes over, and the first one takes the match back only with a tap, from where it is', async ({ stage }) => {
   const { host, anna, bruno } = await stage.party();
   await startMatch(host.page);
   const second = await host.context.newPage();
   await second.goto(`${host.wire.url}/host`);
   await expectInSync(second, [anna.page, bruno.page]);
-  await second.waitForTimeout(5_000);
+  await answer(anna.page, 'right');
+  await answer(bruno.page, 'wrong');
+  await button(second, 'Prossima domanda').click();
+  await expect.poll(async () => (await quizOf(second)).index).toBe(1);
+  const { standings } = await quizOf(second);
+  expect(standings[0].score).toBeGreaterThan(0);
+
+  // Looking at the first page again does not take the match away from the second.
+  await host.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await host.page.waitForTimeout(3_000);
   expect((await stateOf(host.page)).online).toBe(false);
   await expectInSync(second, [anna.page, bruno.page]);
+
+  await button(host.page, 'Continua qui').click();
+  await expectInSync(host.page, [anna.page, bruno.page]);
+  expect(await quizOf(host.page)).toMatchObject({ index: 1, standings });
+  await expect(notice(second)).toContainText('Il gioco è aperto altrove');
+});
+
+test('a host page that slept while another one went on does not bring the match back in time', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  await startMatch(host.page);
+  // What was open stays dead, and nothing new opens: this page never hears that it has been replaced.
+  await host.page.evaluate(() => {
+    const Real = window.WebSocket;
+    window.WebSocket = new Proxy(Real, { construct: () => ({ readyState: 0, close() {}, send() {} }) });
+    Object.assign(window, { wakeUp: () => (window.WebSocket = Real) });
+  });
+  host.wire.silence();
+  host.wire.restore();
+  const second = await host.context.newPage();
+  await second.goto(`${host.wire.url}/host`);
+  await expectInSync(second, [anna.page, bruno.page]);
+  await answer(anna.page, 'right');
+  await answer(bruno.page, 'wrong');
+  await button(second, 'Prossima domanda').click();
+  await expect.poll(async () => (await quizOf(second)).index).toBe(1);
+  const { standings } = await quizOf(second);
+
+  await host.page.evaluate(() => void (window as any).wakeUp());
+  await expect(notice(second)).toContainText('Il gioco è aperto altrove', { timeout: 40_000 });
+  await expectInSync(host.page, [anna.page, bruno.page]);
+  expect(await quizOf(host.page)).toMatchObject({ index: 1, standings });
 });
