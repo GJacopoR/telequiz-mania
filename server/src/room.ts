@@ -29,7 +29,7 @@ import { FlaggedItems } from './flagged-items';
 import { PlayedItems } from './played-items';
 import { Quiz } from './quiz';
 import { randomInt } from './random';
-import type { RoomSnapshot } from './room-store';
+import type { LobbySnapshot, RoomSnapshot } from './room-store';
 import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
@@ -85,9 +85,11 @@ export class Room {
     saved: RoomSnapshot | null = null,
     private readonly history = new PlayedItems(),
     private readonly blacklist = new FlaggedItems(),
+    lobby: LobbySnapshot | null = null,
   ) {
-    this.code = saved?.code ?? generateCode();
-    if (!saved) return;
+    this.code = lobby?.code ?? saved?.code ?? generateCode();
+    if (lobby) this.resumeLobby(lobby);
+    if (lobby || !saved) return;
     this.mode = saved.mode;
     this.format = 'torneo';
     this.lineup = saved.tournament.lineup;
@@ -103,6 +105,28 @@ export class Room {
     if (!this.tournament) return null;
     const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
     return { code: this.code, mode: this.mode, isAuto: this.isAuto, players, tournament: this.tournament.toRecord() };
+  }
+
+  toLobbySnapshot(): LobbySnapshot {
+    const { code, mode, format, selectedGame, matchLength, lineup, isAuto, hasOpened } = this;
+    const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
+    const tournament = this.tournament?.toRecord() ?? null;
+    return { version: 1, code, mode, format, selectedGame, matchLength, lineup, isAuto, hasOpened, explained: [...this.explained], players, tournament };
+  }
+
+  private resumeLobby(saved: LobbySnapshot) {
+    this.mode = saved.mode;
+    this.format = saved.format;
+    this.selectedGame = saved.selectedGame;
+    Object.assign(this.matchLength, saved.matchLength);
+    this.lineup = saved.lineup;
+    this.isAuto = saved.isAuto;
+    this.hasOpened = saved.hasOpened;
+    for (const gameId of saved.explained) this.explained.add(gameId);
+    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
+    if (saved.tournament) this.tournament = new Tournament(this.lineup, saved.tournament);
+    // The game in progress is over, and so is the place of whoever had left it.
+    else this.players = this.players.filter((p) => !p.hasLeft);
   }
 
   toState(): RoomState {

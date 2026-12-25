@@ -52,3 +52,33 @@ jobs:
           name: playwright-traces-${{ matrix.shard }}
           path: test-results/
           retention-days: 7
+
+  relay:
+    name: Online host, beta (${{ matrix.shard }}/2)
+    # The relay runs on the machine itself: nothing is published, and this job has no access to Cloudflare.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            relay/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix relay
+      - run: npx playwright install --with-deps chromium webkit
+      # Types, both builds and both deploys, simulated.
+      - run: npm run relay:check
+      - run: npx playwright test -c relay --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-relay-${{ matrix.shard }}
+          path: test-results/
+          retention-days: 7

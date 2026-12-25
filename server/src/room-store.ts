@@ -1,4 +1,4 @@
-import { TEAMS, type GameMode, type TeamId } from '@telequiz/shared';
+import { TEAMS, type GameMode, type LineupEntry, type MatchFormat, type PlayableGameId, type TeamId } from '@telequiz/shared';
 import type { JsonStore } from './json-store';
 import { isLineup, type TournamentRecord } from './tournament';
 
@@ -12,6 +12,22 @@ export interface RoomSnapshot {
   isAuto: boolean;
   players: { id: string; nickname: string; token: string; teamId: TeamId | null; hasLeft: boolean }[];
   tournament: TournamentRecord;
+}
+
+// The lobby and the games already played of a tournament, for a host that lives in a web page. Never a game in progress.
+export interface LobbySnapshot {
+  version: 1;
+  code: string;
+  mode: GameMode;
+  format: MatchFormat;
+  selectedGame: PlayableGameId;
+  matchLength: Record<PlayableGameId, number>;
+  lineup: LineupEntry[];
+  isAuto: boolean;
+  hasOpened: boolean;
+  explained: PlayableGameId[];
+  players: { id: string; nickname: string; token: string; teamId: TeamId | null; hasLeft: boolean }[];
+  tournament: TournamentRecord | null;
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';

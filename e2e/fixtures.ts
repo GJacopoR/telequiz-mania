@@ -13,7 +13,7 @@ export interface Options {
 }
 
 // Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it.
-function fakeVoice() {
+export function fakeVoice() {
   const voice = { name: 'Alice', lang: 'it-IT', localService: true, default: true, voiceURI: 'Alice' };
   const page = window as unknown as { speechMsPerChar?: number };
   type Utterance = { text: string; onstart?: () => void; onend?: () => void; onerror?: (event: { error: string }) => void };
@@ -107,6 +107,8 @@ export class Game {
     private readonly phone: string,
     readonly server: GameServer,
     readonly errors: string[],
+    // Every address that the pages asked for.
+    readonly requests: string[],
   ) {}
 
   private async open(path: string, options: Parameters<Browser['newContext']>[0], init?: () => void) {
@@ -114,6 +116,8 @@ export class Game {
     if (init) await context.addInitScript(init);
     const page = await context.newPage();
     page.on('pageerror', (error) => this.errors.push(error.message));
+    page.on('request', (r) => this.requests.push(r.url()));
+    page.on('websocket', (ws) => this.requests.push(ws.url()));
     await page.goto(this.server.url + path);
     return page;
   }
@@ -143,11 +147,15 @@ export const test = base.extend<Options & { game: Game }>({
   game: async ({ browser, phone }, use, testInfo) => {
     const server = new GameServer(4300 + testInfo.parallelIndex);
     const errors: string[] = [];
+    const requests: string[] = [];
     await server.start();
-    await use(new Game(browser, phone, server, errors));
+    await use(new Game(browser, phone, server, errors, requests));
     await Promise.all(browser.contexts().map((context) => context.close()));
     await server.dispose();
     expect(errors, 'uncaught page errors').toEqual([]);
+    // At home the game works without Internet, in every test: the pages only ever talk to the PC.
+    const isFromPc = (url: string) => /^(data|blob):/.test(url) || (new URL(url).host === new URL(server.url).host && !url.includes('/relay/'));
+    expect(requests.filter((url) => !isFromPc(url)), 'requests to anyone but the PC').toEqual([]);
   },
 });
 

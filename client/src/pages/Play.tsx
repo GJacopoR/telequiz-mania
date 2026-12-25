@@ -38,6 +38,9 @@ function Session({ room }: { room: RoomState | null }) {
   return (
     <p role="status" className="m-auto text-center font-display text-3xl">
       Rientro in studio…
+      {import.meta.env.MODE === 'relay' && (
+        <span className="mt-3 block font-sans text-xl font-bold">Se non succede niente, controlla che il gioco sia aperto sulla TV.</span>
+      )}
     </p>
   );
 }

@@ -7,7 +7,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // Every build gets its own id, which the server compares with the clients'.
 const build = Date.now().toString(36);
 
+// Set only by the `relay:build` scripts, to staging or production: the same pages, for the online host.
+const relayEnv = process.env.VITE_RELAY_ENV;
+
 export default defineConfig({
+  mode: relayEnv && 'relay',
   define: { __BUILD_ID__: JSON.stringify(build) },
   plugins: [
     react(),
@@ -42,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{html,js,css,woff2}'],
-        navigateFallbackDenylist: [/^\/socket\.io/],
+        navigateFallbackDenylist: [/^\/socket\.io/, ...(relayEnv ? [/^\/relay\//] : [])],
       },
     }),
   ],

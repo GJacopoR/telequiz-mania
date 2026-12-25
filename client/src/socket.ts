@@ -1,10 +1,14 @@
 import { useEffect } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { ClientToServerEvents, ServerToClientEvents } from '@telequiz/shared';
+import { createRelaySocket } from './relay/socket';
 
 export const ACK_TIMEOUT = 3000;
 
-export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
+type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+
+// The build for the relay carries the same messages in another way. The PC keeps Socket.IO.
+export const socket: GameSocket = import.meta.env.MODE === 'relay' ? (createRelaySocket() as unknown as GameSocket) : io({
   autoConnect: false,
   // Starts over HTTP: after standby an iPhone's WebSocket can hang for ever (WebKit bug 308073).
   transports: ['polling', 'websocket'],
