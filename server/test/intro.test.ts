@@ -55,7 +55,19 @@ describe('the opening of a single game', () => {
     finish();
     const game = state().game!;
     expect(game.step).toBe('question');
-    if (game.step === 'question') expect(game.endsAt - Date.now()).toBe(game.durationMs);
+    if (game.step === 'question') expect(game.endsAt! - Date.now()).toBe(game.durationMs);
+  });
+
+  it('says whether the quiz has a time limit', () => {
+    room.startGame();
+    expect(intro()).toMatchObject({ isTimed: true });
+    room.backToLobby();
+    room = new Room(() => room.refreshAuto());
+    room.join(room.code, 'Anna', 'anna');
+    room.setPresenter('tv', true);
+    room.setMatchLength(20);
+    room.startGame();
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', isTimed: false });
   });
 
   it('is said once per session: not on a rematch, not after going back to the lobby', () => {

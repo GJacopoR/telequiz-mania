@@ -111,13 +111,20 @@ Every item also has:
 - Each template is a file in `server/content/quiz/wikidata`, written with `reviewed: false`. A template is approved after a sample of its questions has been checked; then its questions are set to `true`. A new fetch keeps approved questions unless their fact has changed.
 - Only facts with one current, undisputed answer are used. Wrong answers are of the same kind, about as well known, and never a value Wikidata also gives. A question that gives its answer away, or that does not fit on a phone, is dropped.
 - How well known a subject is comes from the readers of its Italian Wikipedia article over the last 60 days. It decides which subjects are kept, and how hard their questions are.
-- A match has at most one question per template in 5 questions, two in 10 or 15, and never two questions about the same subject.
+- A match has at most one question per template in 5 questions, two in longer ones, and never two questions about the same subject.
 
 ### Wrong questions
 
 "Segnala" on the host screen, during a question or a chain or at its solution, adds it to `server/content/blacklist.json`, and it is never drawn again. Pressing it again takes the report back. `npm run bank:build` leaves out what is in the list; commit both. Set `BLACKLIST` to keep the list elsewhere.
 
 A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
+
+## Quiz
+
+Every question has four answers, and the first one a player gives counts. The rules are in `server/src/quiz.ts`.
+
+- **5, 10 or 15 questions:** 20 seconds each. A right answer gives 1000 points, and up to 500 more for speed.
+- **20 questions, "Senza tempo":** no time limit, only in a single match. A right answer gives 1 point, whenever it comes, and equal scores share the place. A question ends when everyone present has answered, or when the host presses "Chiudi domanda". A phone that drops keeps the answer it gave. If everyone drops, and only players who had already answered come back, the question ends 3 seconds later. The solution and the leaderboard keep their usual time.
 
 ## Automatic mode
 

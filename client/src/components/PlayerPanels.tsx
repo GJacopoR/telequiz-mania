@@ -1,4 +1,5 @@
 import type { Standing } from '@telequiz/shared';
+import { points } from '../points';
 import { playerLeave, useMyTeam, useScoreboard, useStore } from '../store';
 import { TEAM_COLORS, teamOf } from '../teams';
 import { Button } from './Button';
@@ -92,9 +93,9 @@ export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
       <section className={`flex min-w-0 flex-1 flex-col pop justify-center rounded-3xl px-5 py-6 text-center tight:py-3 short:py-2 ${TEAM_COLORS[team.teamId]}`}>
         <p className="text-lg font-bold short:hidden">{teamOf(team.teamId).name}</p>
         <p className={`font-display leading-none ${isFinished ? 'text-6xl tight:text-5xl short:text-4xl' : 'text-5xl short:text-4xl'}`}>{isFinished ? final : current}</p>
-        <p className="mt-3 font-display text-3xl short:mt-1">{team.score} punti</p>
+        <p className="mt-3 font-display text-3xl short:mt-1">{points(team.score)}</p>
         <p className="text-lg font-bold">
-          {isFinished && me.rank === 1 && me.score > 0 ? `MVP ${isTournament ? 'del torneo' : 'della partita'} con ${me.score} punti!` : `I tuoi punti: ${me.score}`}
+          {isFinished && me.rank === 1 && me.score > 0 ? `MVP ${isTournament ? 'del torneo' : 'della partita'} con ${points(me.score)}!` : `I tuoi punti: ${me.score}`}
         </p>
       </section>
     );
@@ -106,7 +107,7 @@ export function ScoreCard({ me, players, isFinished }: ScoreCardProps) {
       <p className={`font-display leading-none ${isFinished ? 'text-8xl tight:text-7xl short:text-5xl' : 'text-6xl'}`}>
         {me.rank}° <span className="text-2xl text-plum">su {players}</span>
       </p>
-      <p className="mt-3 font-display text-3xl short:mt-1">{me.score} punti</p>
+      <p className="mt-3 font-display text-3xl short:mt-1">{points(me.score)}</p>
     </section>
   );
 }

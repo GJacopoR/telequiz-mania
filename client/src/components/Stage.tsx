@@ -62,7 +62,8 @@ export function FlagButton({ index }: { index: number }) {
 
 interface CountdownProps {
   label: string;
-  endsAt: number;
+  // Null without a time limit: then only the count is shown.
+  endsAt: number | null;
   doneIds: string[];
   players: Player[];
   // Replaces the count of who is done, in a team match.
@@ -72,7 +73,7 @@ interface CountdownProps {
 }
 
 export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = true }: CountdownProps) {
-  const seconds = useSecondsLeft(endsAt);
+  const seconds = useSecondsLeft(endsAt ?? Infinity);
   const progress = (members: Player[]) => {
     const isDone = ({ id }: Player) => doneIds.includes(id);
     return `${members.filter(isDone).length}/${members.filter((p) => p.connected || isDone(p)).length}`;
@@ -91,15 +92,17 @@ export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = t
           <span className="slim:sr-only">{label}:</span> <span className="text-gold">{progress(players)}</span>
         </span>
       )}
-      <span
-        role="timer"
-        aria-label="Secondi rimasti"
-        className={`w-[2em] rounded-xl border-[3px] border-ink text-center text-4xl ${
-          seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'
-        }`}
-      >
-        {seconds}
-      </span>
+      {endsAt !== null && (
+        <span
+          role="timer"
+          aria-label="Secondi rimasti"
+          className={`w-[2em] rounded-xl border-[3px] border-ink text-center text-4xl ${
+            seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'
+          }`}
+        >
+          {seconds}
+        </span>
+      )}
     </>
   );
 }

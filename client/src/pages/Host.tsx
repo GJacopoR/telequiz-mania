@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { GAMES, MATCH_LENGTHS, MATCH_UNITS, canStart, type GameMode, type MatchFormat, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_UNITS, canStart, isUntimed, singleMatchLengths, type GameMode, type MatchFormat, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
@@ -131,17 +131,18 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
             ))}
           </div>
           {!isTournament && (
-            // Online a phone can be the host, and this row may be wider than its screen.
-            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className={`flex items-center gap-2${import.meta.env.MODE === 'relay' ? ' flex-wrap' : ''}`}>
-              <span className="mr-1 text-2xl font-bold capitalize">{MATCH_UNITS[selectedGame]}</span>
-              {MATCH_LENGTHS[selectedGame].map((count) => (
+            // This group may be wider than a phone.
+            <div role="group" aria-label={`Numero di ${MATCH_UNITS[selectedGame]}`} className="flex flex-wrap items-center gap-2">
+              {/* The quiz has one choice more, which says "domande" itself. With this word too, a TV would need another row, and the players would not fit. */}
+              <span className={`mr-1 text-2xl font-bold capitalize ${selectedGame === 'quiz' ? 'wide:hidden' : ''}`}>{MATCH_UNITS[selectedGame]}</span>
+              {singleMatchLengths(selectedGame).map((count) => (
                 <Choice key={count} isChosen={count === matchLength[selectedGame]} onClick={() => setMatchLength(count)}>
-                  {count}
+                  {isUntimed(selectedGame, count) ? <UntimedLabel text={`${count} ${MATCH_UNITS[selectedGame]}`} /> : count}
                 </Choice>
               ))}
             </div>
           )}
-          <Button size="lg" disabled={!online || !isReady} onClick={startGame}>
+          <Button size="lg" className="ml-auto" disabled={!online || !isReady} onClick={startGame}>
             {isTournament ? 'Inizia torneo' : 'Inizia partita'}
           </Button>
         </div>
@@ -163,6 +164,17 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
     </div>
   );
 }
+
+// On two lines, for the same reason.
+const UntimedLabel = ({ text }: { text: string }) => (
+  <span className="block text-xl leading-none">
+    <span className="block">
+      {text}
+      <span className="sr-only"> · </span>
+    </span>
+    Senza tempo
+  </span>
+);
 
 function Choice({ isChosen, onClick, children }: { isChosen: boolean; onClick: () => void; children: ReactNode }) {
   return (

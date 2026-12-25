@@ -50,6 +50,45 @@ test('the question ends by itself when the time runs out', async ({ game }) => {
   await expect(anna.getByRole('heading', { name: 'Tempo scaduto' })).toBeVisible({ timeout: 22_000 });
 });
 
+test('20 questions without a time limit, up to the podium', async ({ game }) => {
+  // One question stays open longer than a normal one lasts.
+  test.slow();
+  const host = await game.openHost();
+  const anna = await game.join(host, 'Anna');
+  const bruno = await game.join(host, 'Bruno');
+  await button(host, '20 domande · Senza tempo').click();
+  await expect(anna.getByText('20 domande · Senza tempo')).toBeVisible();
+  await startMatch(host, 20);
+  await expect(host.getByText('Senza tempo: si va avanti quando avete risposto tutti')).toBeVisible();
+  await expect(anna.getByText('Senza tempo: rispondi con calma')).toBeVisible();
+  for (const page of [host, anna]) await expect(page.getByRole('timer')).toHaveCount(0);
+
+  await answer(anna, 'right');
+  await host.waitForTimeout(21_000);
+  await expect(host.getByText('Risposte: 1/2')).toBeVisible();
+  await answer(bruno, 'right');
+  for (const phone of [anna, bruno]) await expect(phone.getByText('+1 pt')).toBeVisible();
+  await button(host, 'Prossima domanda').click();
+
+  // Nobody answers, and the host closes the question.
+  await expect(host.getByText('Domanda 2/20')).toBeVisible();
+  await expect(answers(anna)).toHaveCount(4);
+  await button(host, 'Chiudi domanda').click();
+  await expect(anna.getByRole('heading', { name: 'Nessuna risposta' })).toBeVisible();
+  await button(host, 'Prossima domanda').click();
+
+  for (let i = 3; i <= 20; i++) {
+    await expect(host.getByText(`Domanda ${i}/20`)).toBeVisible();
+    await Promise.all([answer(anna, i % 2 ? 'right' : 'wrong'), answer(bruno, i % 2 ? 'wrong' : 'right')]);
+    await button(host, i === 20 ? 'Vai al podio' : 'Prossima domanda').click();
+  }
+  await expect(host.getByRole('heading', { name: 'Podio finale' })).toBeVisible();
+  for (const phone of [anna, bruno]) {
+    await expect(phone.getByText('1° su 2')).toBeVisible();
+    await expect(phone.getByText('10 punti')).toBeVisible();
+  }
+});
+
 test('joining reports wrong codes and names already taken', async ({ game }) => {
   const host = await game.openHost();
   await game.join(host, 'Anna');

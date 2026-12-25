@@ -22,6 +22,7 @@ import {
   type TeamStanding,
   type TournamentState,
 } from '@telequiz/shared';
+import { points } from './points';
 import { bestOf, teamOf } from './teams';
 
 const lastPick = new Map<string[], number>();
@@ -115,8 +116,6 @@ function withJoke(used: Set<string>, jokes: string[], [delayMs, screenMs]: [numb
 
 const ORDINALS = ['', 'In testa', 'Al secondo posto', 'Al terzo posto'];
 
-const points = (score: number) => (score === 1 ? '1 punto' : `${score} punti`);
-
 function joinNames(group: Standing[]) {
   const names = group.map((s) => s.nickname);
   if (names.length > 3) return `${names.length} giocatori`;
@@ -149,10 +148,10 @@ function teamWinnerLine([first, second]: TeamStanding[], standings: Standing[]) 
   if (first.score === 0) return 'Partita finita! Nessun punto, ma ci rifacciamo subito!';
   const outcome =
     second.rank === 1
-      ? `Finale in parità, con ${first.score} punti a testa!`
-      : `Partita finita! Vince la ${teamOf(first.teamId).name}, ${first.score} punti a ${second.score}!`;
+      ? `Finale in parità, con ${points(first.score)} a testa!`
+      : `Partita finita! Vince la ${teamOf(first.teamId).name}, ${points(first.score)} a ${second.score}!`;
   const best = bestOf(standings);
-  const mvp = best.length > 0 ? ` MVP della partita: ${joinNames(best)} con ${best[0].score} punti.` : '';
+  const mvp = best.length > 0 ? ` MVP della partita: ${joinNames(best)} con ${points(best[0].score)}.` : '';
   return `${outcome}${mvp} Un bell’applauso!`;
 }
 
@@ -174,8 +173,8 @@ function winnerLine({ standings, teams }: Scoreboard) {
   if (winners.length === 0 || winners[0].score === 0) return 'Partita finita! Nessun punto, ma ci rifacciamo subito!';
   const { score } = winners[0];
   return winners.length === 1
-    ? `Partita finita! Vince ${winners[0].nickname} con ${score} punti! Un bell’applauso!`
-    : `Finale in parità! Vincono ${joinNames(winners)} con ${score} punti! Un bell’applauso!`;
+    ? `Partita finita! Vince ${winners[0].nickname} con ${points(score)}! Un bell’applauso!`
+    : `Finale in parità! Vincono ${joinNames(winners)} con ${points(score)}! Un bell’applauso!`;
 }
 
 const FIRST_WORD = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
@@ -289,6 +288,9 @@ const RULES: Record<PlayableGameId, string> = {
   catena: 'Trovate la parola che unisce le due sullo schermo: ogni errore costa punti, ma regala una lettera. Via!',
   filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate. Via!',
 };
+const UNTIMED_HOW_TO_PLAY =
+  'Oggi si gioca al Quiz a risposta multipla, senza tempo: quattro risposte per ogni domanda, si sceglie sul telefono. Ogni risposta giusta vale un punto.';
+const UNTIMED_RULES = 'Quattro risposte per ogni domanda, senza tempo: ogni risposta giusta vale un punto. Via!';
 const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune' };
 const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune' };
 const COUNTS = ['', 'un', 'due', 'tre', 'quattro', 'cinque'];
@@ -300,10 +302,10 @@ function lineupLine(lineup: PlayableGameId[]) {
   return `Oggi c’è il torneo, in ${COUNTS[lineup.length]} giochi: ${list}. In ogni gioco, più in alto arrivate, più punti in classifica.`;
 }
 
-export function introLine({ kind, gameId, lineup, number }: Intro, mode: GameMode) {
-  if (kind === 'rules') return `${number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`} ${RULES[gameId]}`;
+export function introLine({ kind, gameId, lineup, number, isTimed }: Intro, mode: GameMode) {
+  if (kind === 'rules') return `${number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`} ${isTimed ? RULES[gameId] : UNTIMED_RULES}`;
   const teams = mode === 'squadre' ? ` A squadre: ${TEAMS[0].shortName} contro ${TEAMS[1].shortName}!` : '';
-  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : HOW_TO_PLAY[gameId]} Pronti? Via!`;
+  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY} Pronti? Via!`;
 }
 
 function tournamentLeaders({ standings, teams }: Scoreboard) {

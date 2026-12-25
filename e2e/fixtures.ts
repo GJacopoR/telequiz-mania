@@ -182,7 +182,7 @@ export async function correctIndex(phone: Page) {
 }
 
 export async function startMatch(host: Page, questions = 5) {
-  await button(host, new RegExp(`^${questions}$`)).click();
+  await button(host, questions === 20 ? '20 domande · Senza tempo' : new RegExp(`^${questions}$`)).click();
   await button(host, 'Inizia partita').click();
   await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
 }
