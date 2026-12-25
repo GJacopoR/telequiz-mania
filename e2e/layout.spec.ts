@@ -1,6 +1,9 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test, threadOf } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
@@ -293,6 +296,23 @@ const stretchThread = (page: Page, isReveal = false) =>
     for (const slot of slots.children) slot.textContent = 'M';
   }, isReveal);
 
+// The threads of the bank that fill the solution most: by all their phrases, by one phrase, by one clue.
+const FULLEST = [
+  (t: Thread) => t.clues.map((c) => c.text).join('').length,
+  (t: Thread) => Math.max(...t.clues.map((c) => c.text.length)),
+  (t: Thread) => Math.max(...t.clues.map((c) => c.word.length)),
+].flatMap((size) => [...threads].sort((a, b) => size(b) - size(a)).slice(0, 3));
+type Thread = (typeof threads)[number];
+
+const showSolution = (page: Page, thread: Thread) =>
+  page.evaluate(({ clues }) => {
+    document.querySelectorAll('[data-clue]').forEach((row, i) => {
+      row.children[0].textContent = clues[i].word;
+      row.children[1].firstChild!.textContent = `${clues[i].text} `;
+      row.children[1].lastElementChild!.textContent = `(${clues[i].type})`;
+    });
+  }, thread);
+
 for (const presenter of [false, true]) {
   test(`filo host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
@@ -309,8 +329,13 @@ for (const presenter of [false, true]) {
 
     await button(host, 'Salta').click();
     await expect(button(host, 'Avanti')).toBeVisible();
+    const smallest = [568, 250];
+    for (const thread of new Set(FULLEST)) {
+      await showSolution(host, thread);
+      await expectFits(host, `solution of ${thread.word}`, [smallest]);
+    }
     await stretchThread(host, true);
-    await expectFits(host, 'reveal', HOST_SIZES);
+    await expectFits(host, 'reveal', HOST_SIZES.filter(([width]) => width !== smallest[0]));
     await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
   });
 }
@@ -344,6 +369,50 @@ test('filo player screens fit, even above an open keyboard', { tag: '@layout' },
   await button(host, 'Salta').click();
   await expect(phone.getByRole('heading', { name: /^Era / })).toBeVisible();
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
+});
+
+// What is left of the screen above the keyboard: some phones shrink the page, others leave it as tall as before.
+const KEYBOARD = [[320, 340, 340], [375, 330, 330], [390, 330, 330], [390, 664, 330], [667, 150, 150], [844, 160, 160]];
+
+test('filo shows the longest real clues one per row, on the TV and above the keyboard of a phone', { tag: '@layout' }, async ({ game }) => {
+  const longest = ['paglia', 'balena', 'primavera'];
+  const others = threads.filter((t) => !longest.includes(t.id)).map((t) => t.id);
+  await game.server.stop();
+  writeFileSync(join(game.server.dataDir, 'blacklist.json'), JSON.stringify({ quiz: [], catena: [], filo: others }));
+  await game.server.start();
+  const host = await game.openHost();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await startFilo(host, 3);
+
+  for (let i = 1; i <= longest.length; i++) {
+    await expect(host.getByRole('heading', { name: `Parola ${i}/3` })).toBeVisible();
+    await expect(phone.locator('[data-clue]')).toHaveCount(1);
+    const clues = (await threadOf(phone)).clues.map((c) => c.word);
+    for (let shown = 2; shown <= 5; shown++) {
+      await button(host, 'Aiuto').click();
+      for (const page of [host, phone]) await expect(page.getByLabel('Indizi', { exact: true }).locator('[data-clue]')).toHaveText(clues.slice(0, shown));
+    }
+    await expectFits(host, 'five clues', [[390, 720], ...HOST_SIZES]);
+    await expectFits(phone, 'five clues', [...PORTRAIT, ...ROTATED]);
+
+    await phone.getByLabel('La tua parola').focus();
+    for (const [width, height, visible] of KEYBOARD) {
+      await phone.setViewportSize({ width, height });
+      for (const control of [phone.locator('[data-clue]').last(), phone.getByLabel('La tua parola'), button(phone, 'Invia')]) {
+        const box = (await control.boundingBox())!;
+        expect(box.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(visible);
+      }
+    }
+
+    await host.setViewportSize({ width: 1366, height: 650 });
+    await phone.setViewportSize({ width: 390, height: 720 });
+    await button(host, 'Salta').click();
+    await expect(phone.getByLabel('Indizi', { exact: true }).locator('[data-clue]')).toHaveText(clues);
+    await Promise.all([expectFits(host, 'reveal', HOST_SIZES), expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED])]);
+    await host.setViewportSize({ width: 1366, height: 650 });
+    if (i < longest.length) await button(host, 'Avanti').click();
+  }
 });
 
 test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {

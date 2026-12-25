@@ -260,8 +260,8 @@ export interface ThreadRevealStep extends FiloBase {
   step: 'reveal';
   word: string;
   clues: ThreadClue[];
-  // `shown`: the clues on screen when the player solved it, 0 if they did not.
-  results: { playerId: string; points: number; wrong: number; shown: number }[];
+  // `charged`: the wrong guesses that cost points. `shown`: the clues on screen when the player solved it, 0 if they did not.
+  results: { playerId: string; points: number; wrong: number; charged: number; shown: number }[];
 }
 
 export interface FiloStandingsStep extends FiloBase {
@@ -286,6 +286,10 @@ export interface CatenaOwn {
 export interface FiloOwn {
   kind: 'filo';
   wrong: number;
+  // Those that cost points: all but the first one of each player, also in a team.
+  charged: number;
+  // Those of this player alone.
+  myWrong: number;
   tried: string[];
   isBlocked: boolean;
   // The answer, once guessed.

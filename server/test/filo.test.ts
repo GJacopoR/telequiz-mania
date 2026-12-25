@@ -110,7 +110,60 @@ describe('scoring', () => {
     expect(scoreOf('Anna')).toBe(FILO_CLUE_POINTS[shown - 1]);
   });
 
-  it('takes away 100 points for each wrong guess, but never goes below 200', () => {
+  it('gives the full prize when the first guess is right, or after one wrong guess, which is free', () => {
+    const [anna, bruno] = join('Anna', 'Bruno');
+    start();
+    expect(guess('Anna', answer())).toMatchObject({ outcome: 'right', own: { wrong: 0, charged: 0, myWrong: 0 } });
+    expect(guess('Bruno', 'sbagliata')).toMatchObject({ outcome: 'wrong', own: { wrong: 1, charged: 0, myWrong: 1 } });
+    vi.advanceTimersByTime(500);
+    guess('Bruno', answer());
+    expect([scoreOf('Anna'), scoreOf('Bruno')]).toEqual([FILO_CLUE_POINTS[0], FILO_CLUE_POINTS[0]]);
+    expect(game().step === 'reveal' && game()).toMatchObject({
+      results: expect.arrayContaining([
+        { playerId: anna.id, points: FILO_CLUE_POINTS[0], wrong: 0, charged: 0, shown: 1 },
+        { playerId: bruno.id, points: FILO_CLUE_POINTS[0], wrong: 1, charged: 0, shown: 1 },
+      ]),
+    });
+  });
+
+  it('keeps the free guess after an empty, repeated or too fast one', () => {
+    const [anna] = join('Anna');
+    start();
+    guess('Anna', '');
+    guess('Anna', ' ?! ');
+    expect(own(anna.id)).toMatchObject({ wrong: 0, charged: 0, myWrong: 0 });
+    guess('Anna', 'gatto');
+    expect(guess('Anna', 'cane')).toBe('TOO_FAST');
+    vi.advanceTimersByTime(500);
+    expect(guess('Anna', 'Gatto')).toMatchObject({ outcome: 'repeated' });
+    expect(own(anna.id)).toMatchObject({ wrong: 1, charged: 0, myWrong: 1 });
+    guess('Anna', answer());
+    expect(scoreOf('Anna')).toBe(FILO_CLUE_POINTS[0]);
+  });
+
+  it('gives a new free guess with the next word, not to a player who drops, or leaves and comes back', () => {
+    const [anna] = join('Anna', 'Bruno');
+    start();
+    guessWrong('Anna', 1);
+    room.markOffline('Anna');
+    room.resume(anna.token, 'Anna');
+    guessWrong('Anna', 1);
+    expect(own(anna.id)).toMatchObject({ wrong: 2, charged: 1, myWrong: 2 });
+    room.remove(anna.id);
+    join('Anna');
+    guessWrong('Anna', 1);
+    expect(own(anna.id)).toMatchObject({ wrong: 3, charged: 2, myWrong: 3 });
+
+    room.skipTimer();
+    room.next();
+    guessWrong('Anna', 1);
+    expect(own(anna.id)).toMatchObject({ wrong: 1, charged: 0, myWrong: 1 });
+    guess('Anna', answer());
+    room.skipTimer();
+    expect(scoreOf('Anna')).toBe(FILO_CLUE_POINTS[0]);
+  });
+
+  it('takes away 100 points for each wrong guess after the first, but never goes below 200', () => {
     const [anna, bruno] = join('Anna', 'Bruno');
     start();
     guessWrong('Anna', 2);
@@ -118,11 +171,11 @@ describe('scoring', () => {
     while (room.hint());
     guessWrong('Bruno', 11);
     guess('Bruno', answer());
-    expect(scoreOf('Anna')).toBe(FILO_CLUE_POINTS[0] - 200);
+    expect(scoreOf('Anna')).toBe(FILO_CLUE_POINTS[0] - 100);
     expect(game().step === 'reveal' && game()).toMatchObject({
       results: expect.arrayContaining([
-        { playerId: anna.id, points: FILO_CLUE_POINTS[0] - 200, wrong: 2, shown: 1 },
-        { playerId: bruno.id, points: FILO_MIN_POINTS, wrong: 11, shown: 5 },
+        { playerId: anna.id, points: FILO_CLUE_POINTS[0] - 100, wrong: 2, charged: 1, shown: 1 },
+        { playerId: bruno.id, points: FILO_MIN_POINTS, wrong: 11, charged: 10, shown: 5 },
       ]),
     });
   });
@@ -200,7 +253,7 @@ describe('anti-cheat', () => {
               ['clues', 'durationMs', 'endsAt', 'index', 'kind', 'length', 'letter', 'serverNow', 'solvedIds', 'standings', 'step', 'teamWrong', 'teams', 'total', 'wrongGuesses'],
             );
             expect(clue().clues).toEqual(thread.clues.slice(0, shown).map((c) => c.word));
-            expect(Object.keys(own(anna.id)).sort()).toEqual(['isBlocked', 'kind', 'tried', 'word', 'wrong']);
+            expect(Object.keys(own(anna.id)).sort()).toEqual(['charged', 'isBlocked', 'kind', 'myWrong', 'tried', 'word', 'wrong']);
             const sent = [state(), own(anna.id)];
             expect(leaksWord(JSON.stringify(sent), thread.word)).toBe(false);
             // Only values count, or «Auto» would match «isAuto». Two letters, as in «Tè», are inside «catena» too: the list of clues above covers them.

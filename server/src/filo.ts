@@ -100,6 +100,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
         playerId,
         points: move?.points ?? 0,
         wrong: this.attempts.wrongOf(playerId),
+        charged: this.attempts.afterFirstOf(playerId),
         shown: move?.shown ?? 0,
       }));
       return { ...base, step: 'reveal', word, clues: clues.map(({ word: clue, type, text }) => ({ word: clue, type, text })), results };
@@ -118,6 +119,8 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
     return {
       kind: 'filo',
       wrong,
+      charged: this.attempts.afterFirstOf(playerId),
+      myWrong: this.attempts.madeBy(playerId),
       tried: [...this.attempts.triedBy(this.sideOf(playerId)).values()],
       isBlocked: wrong >= MAX_WRONG_GUESSES,
       word: this.moves.has(playerId) ? this.current.word : null,
@@ -138,7 +141,8 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
 
     const isRight = attempt === 'right';
     if (isRight) {
-      const points = Math.max(FILO_MIN_POINTS, FILO_CLUE_POINTS[this.shown - 1] - wrongGuessPenalty(this.attempts.wrongOf(playerId)));
+      // The first wrong guess of each player on each word is free.
+      const points = Math.max(FILO_MIN_POINTS, FILO_CLUE_POINTS[this.shown - 1] - wrongGuessPenalty(this.attempts.afterFirstOf(playerId)));
       this.moves.set(playerId, { points, shown: this.shown });
     }
     const result = reply(attempt);

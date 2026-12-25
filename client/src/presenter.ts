@@ -55,15 +55,12 @@ const NONE_RIGHT = [
   'Difficile anche per me, e ho le risposte!',
   'Domanda tosta: la teniamo per i campioni!',
 ];
-const CLOSE_RACE = [
-  'Che testa a testa! Qui non si annoia nessuno.',
-  'Distacchi minimi: è tutto ancora aperto!',
-  'Pochi punti: la prossima cambia tutto!',
-];
-const RUNAWAY = [
-  'Bella fuga, ma la partita è ancora lunga!',
+// They say nothing about how far apart the players are.
+const RACE = [
   'Chi insegue non molli: c’è ancora tempo!',
   'Occhio, lassù: dietro si stanno scaldando!',
+  'Qui non si annoia nessuno!',
+  'È ancora tutto da giocare!',
 ];
 const TEAM_RACE = ['Che sfida tra Fucsia e Turchese!', 'Squadre, fate gruppo: si vince insieme!'];
 const ABOUT_TELIO = [
@@ -80,9 +77,7 @@ const PODIUM = [
   'Il vero premio è aver giocato insieme!',
 ];
 const BETWEEN_GAMES = ['Il torneo si scalda!', 'Gioco nuovo, tutto può cambiare!', 'Chi è indietro può ancora rimontare!'];
-export const JOKES = [ALL_RIGHT, SOME_RIGHT, NONE_RIGHT, CLOSE_RACE, RUNAWAY, TEAM_RACE, ABOUT_TELIO, PODIUM, BETWEEN_GAMES].flat();
-// At most this many points between the first two make a close race.
-const CLOSE_RACE_POINTS = 500;
+export const JOKES = [ALL_RIGHT, SOME_RIGHT, NONE_RIGHT, RACE, TEAM_RACE, ABOUT_TELIO, PODIUM, BETWEEN_GAMES].flat();
 
 // Each step is read after its sound.
 export const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };
@@ -131,17 +126,15 @@ function revealLine({ question, correctIndex, picks, results, curiosita }: Revea
 
 function raceJokes({ standings, teams }: Scoreboard) {
   if (teams) return [...TEAM_RACE, ...ABOUT_TELIO];
-  const [first, second] = standings.filter((s) => s.score > 0).map((s) => s.score);
-  if (second === undefined) return ABOUT_TELIO;
-  return [...(first - second <= CLOSE_RACE_POINTS ? CLOSE_RACE : RUNAWAY), ...ABOUT_TELIO];
+  return standings.filter((s) => s.score > 0).length > 1 ? [...RACE, ...ABOUT_TELIO] : ABOUT_TELIO;
 }
 
-
+const NOBODY_AHEAD = 'La classifica è ancora tutta da scrivere!';
 
 function teamLeaderboardLine([first, second]: TeamStanding[]) {
-  if (first.score === 0) return 'Squadre ancora a zero: si può solo salire!';
-  if (second.rank === 1) return `Squadre in perfetta parità, con ${first.score} punti!`;
-  return `In testa la ${teamOf(first.teamId).name} con ${first.score} punti, contro i ${second.score} della ${teamOf(second.teamId).name}.`;
+  if (first.score === 0) return NOBODY_AHEAD;
+  if (second.rank === 1) return 'Squadre in perfetta parità!';
+  return `In testa la ${teamOf(first.teamId).name}. Al secondo posto la ${teamOf(second.teamId).name}.`;
 }
 
 function teamWinnerLine([first, second]: TeamStanding[], standings: Standing[]) {
@@ -155,6 +148,7 @@ function teamWinnerLine([first, second]: TeamStanding[], standings: Standing[]) 
   return `${outcome}${mvp} Un bell’applauso!`;
 }
 
+// During a match or a tournament Telio says only places and names. The points stay on the screen, until the podium.
 function leaderboardLine({ standings, teams }: Scoreboard) {
   if (teams) return teamLeaderboardLine(teams);
   const places = [1, 2, 3]
@@ -162,9 +156,9 @@ function leaderboardLine({ standings, teams }: Scoreboard) {
     .filter((group) => group.length > 0)
     .map((group) => {
       const tie = group.length > 1 ? ', a pari merito,' : '';
-      return `${ORDINALS[group[0].rank]}${tie} ${joinNames(group)} con ${points(group[0].score)}.`;
+      return `${ORDINALS[group[0].rank]}${tie} ${joinNames(group)}.`;
     });
-  return places.length > 0 ? places.join(' ') : 'Tutti ancora a zero: si può solo salire!';
+  return places.length > 0 ? places.join(' ') : NOBODY_AHEAD;
 }
 
 function winnerLine({ standings, teams }: Scoreboard) {
@@ -308,15 +302,6 @@ export function introLine({ kind, gameId, lineup, number, isTimed }: Intro, mode
   return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY} Pronti? Via!`;
 }
 
-function tournamentLeaders({ standings, teams }: Scoreboard) {
-  if (!teams) return leaderboardLine({ standings, teams });
-  const [first, second] = teams;
-  if (first.score === 0) return 'Squadre ancora a zero!';
-  if (second.rank === 1) return 'Squadre in perfetta parità!';
-  if (second.score === first.score) return `Punti pari, ma per un soffio è avanti la ${teamOf(first.teamId).name}!`;
-  return `In testa la ${teamOf(first.teamId).name}, ${first.score} a ${second.score}!`;
-}
-
 function tournamentWinner({ standings, teams }: Scoreboard) {
   const winners = (teams ?? standings).filter((s) => s.rank === 1 && s.score > 0);
   if (winners.length === 0) return 'Il torneo è finito! Nessun punto, ma ci rifacciamo subito!';
@@ -338,6 +323,6 @@ export function tournamentLine(tournament: TournamentState, isAuto = false) {
     usedTournamentJokes.clear();
     return `Benvenuti al torneo! Si parte con ${title}.`;
   }
-  const before = `Classifica del torneo. ${tournamentLeaders(tournament)}`;
+  const before = `Classifica del torneo. ${leaderboardLine(tournament)}`;
   return withJoke(usedTournamentJokes, BETWEEN_GAMES, [STANDINGS_DELAY, AUTO_STANDINGS_MS], before, `Prossimo gioco: ${title}.`, isAuto);
 }
