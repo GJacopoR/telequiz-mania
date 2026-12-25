@@ -165,11 +165,13 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 - **Clues:** a new one every 10 seconds. After the fifth, players have 15 seconds more.
 - **Word:** its length appears with the third clue, its first letter with the fifth.
-- **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess (at most 800), never below 200.
+- **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess after the first (at most 800), never below 200.
+- **Free guess:** the first wrong guess of each player on each word costs nothing. Empty and repeated guesses do not use it up. The next word brings a new one, a reconnection does not.
 - **Wrong guesses:** as in La Catena, 12 at most and repeated guesses are free, but they reveal nothing.
+- **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone the list shrinks while the player types, so that the input stays above the keyboard.
 - **Aiuto:** shows the next clue to everyone at once.
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
-- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds.
+- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. Each member has a free guess of their own, and the other errors of the whole team count.
 - **Tournament:** a hidden word of La Catena or Il Filo Comune never comes back in the same tournament, while there are others to draw.
 
 ## Presenter
@@ -178,6 +180,7 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 - **Opening:** once per session, before the first game, Telio says who he is and how the game is played, in about 15 to 20 seconds. Before a tournament he presents the lineup instead, and explains each game when it first starts. "Salta" skips both. A rematch, or a game already explained, starts at once.
 - **No timers meanwhile:** the game starts only when Telio has finished, so its timers never run while he speaks. Automatic mode waits for him too. If his voice never ends, the game starts after 40 seconds anyway. It also starts at once if the presenter is turned off or the TV disconnects.
+- **Standings:** during a match and between the games of a tournament he says only places and names, never points or gaps. The points are on the screen, and he reads them at the podium.
 - **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. A joke is added only if the whole line ends before the next screen, with a second to spare, and none is repeated in a match. In automatic mode a leaderboard, podium or tournament standings screen with a joke stays 2 seconds longer, once; in manual mode the host decides when to go on.
 
 ## Updates

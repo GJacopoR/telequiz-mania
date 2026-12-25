@@ -9,6 +9,7 @@ export type Attempt = 'right' | 'wrong' | 'repeated' | 'TOO_FAST';
 export class Attempts {
   // By side: what they typed, under its normalized form.
   private wrong = new Map<string, Map<string, string>>();
+  private byPlayer = new Map<string, number>();
   private lastAt = new Map<string, number>();
 
   constructor(private readonly sideOf: (playerId: string) => string) {}
@@ -21,6 +22,17 @@ export class Attempts {
     return this.triedBy(this.sideOf(playerId)).size;
   }
 
+  // Made by this player, whatever the side.
+  madeBy(playerId: string) {
+    return this.byPlayer.get(playerId) ?? 0;
+  }
+
+  // Those of the side, without the first one of each player.
+  afterFirstOf(playerId: string) {
+    const side = this.sideOf(playerId);
+    return [...this.byPlayer].reduce((sum, [id, made]) => sum + (this.sideOf(id) === side ? made - 1 : 0), 0);
+  }
+
   isBlocked(playerId: string) {
     return this.wrongOf(playerId) >= MAX_WRONG_GUESSES;
   }
@@ -31,6 +43,7 @@ export class Attempts {
 
   clear() {
     this.wrong.clear();
+    this.byPlayer.clear();
     this.lastAt.clear();
   }
 
@@ -47,6 +60,7 @@ export class Attempts {
 
     if (answers.some((answer) => normalizeGuess(answer) === guess)) return 'right';
     this.wrong.set(side, new Map(tried).set(guess, text.trim()));
+    this.byPlayer.set(playerId, this.madeBy(playerId) + 1);
     return 'wrong';
   }
 }

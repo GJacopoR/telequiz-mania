@@ -12,10 +12,12 @@ export interface Options {
   phone: string;
 }
 
-// Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it.
+// Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it,
+// and keeps in `spoken` every text it was given.
 export function fakeVoice() {
   const voice = { name: 'Alice', lang: 'it-IT', localService: true, default: true, voiceURI: 'Alice' };
-  const page = window as unknown as { speechMsPerChar?: number };
+  const page = window as unknown as { speechMsPerChar?: number; spoken: string[] };
+  page.spoken = [];
   type Utterance = { text: string; onstart?: () => void; onend?: () => void; onerror?: (event: { error: string }) => void };
   let current: Utterance | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -28,6 +30,7 @@ export function fakeVoice() {
     resume: () => {},
     speak(utterance: Utterance) {
       current = utterance;
+      page.spoken.push(utterance.text);
       synth.speaking = true;
       const ms = utterance.text.length * (page.speechMsPerChar ?? 0);
       timers = [

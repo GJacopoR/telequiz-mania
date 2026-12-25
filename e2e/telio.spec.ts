@@ -136,3 +136,40 @@ test('an automatic screen gets longer only when Telio is on to tell a joke', asy
   await expect(leaderboard).toBeVisible({ timeout: REVEAL_TIMEOUT });
   await expect.poll(() => requests).toBe(1);
 });
+
+for (const { mode, leaders } of [
+  { mode: 'Solo', leaders: 'In testa Anna.' },
+  { mode: 'Squadre', leaders: 'In testa la Squadra Fucsia. Al secondo posto la Squadra Turchese.' },
+]) {
+  test(`the voice gets places and names of the standings, and the points only at the podium, ${mode}`, async ({ game }) => {
+    const host = await game.openHost();
+    await turnOnTelio(host);
+    await button(host, mode).click();
+    await button(host, 'Torneo').click();
+    const anna = await game.join(host, 'Anna');
+    const bruno = await game.join(host, 'Bruno');
+    await button(host, 'Inizia torneo').click();
+    await expect(host.getByText('Domanda 1/5')).toBeVisible({ timeout: 15_000 });
+    const lastSpoken = () => host.evaluate(() => (window as unknown as { spoken: string[] }).spoken.at(-1)!);
+
+    await answer(anna, 'right');
+    await answer(bruno, 'wrong');
+    await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
+    await expect(host.getByRole('listitem').filter({ hasText: 'Anna' }).first()).toContainText(/1[0-5]\d\d/);
+    await expect.poll(lastSpoken).toContain(leaders);
+    expect(await lastSpoken()).not.toMatch(/\d|punt[io]/);
+
+    for (let i = 2; i <= 5; i++) {
+      await button(host, 'Prossima domanda').click();
+      await expect(host.getByText(`Domanda ${i}/5`)).toBeVisible();
+      await button(host, 'Salta il tempo').click();
+    }
+    await button(host, 'Vai al podio').click();
+    await expect.poll(lastSpoken).toMatch(/^Partita finita! Vince .*1[0-5]\d\d punti/);
+
+    await button(host, 'Classifica del torneo').click();
+    await expect.poll(lastSpoken).toContain(`Classifica del torneo. ${leaders}`);
+    expect(await lastSpoken()).toMatch(/Prossimo gioco: La Catena di Parole\.$/);
+    expect(await lastSpoken()).not.toMatch(/\d|punt[io]/);
+  });
+}
