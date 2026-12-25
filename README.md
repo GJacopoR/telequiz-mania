@@ -167,6 +167,7 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 - **Word:** its length appears with the third clue, its first letter with the fifth.
 - **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess (at most 800), never below 200.
 - **Wrong guesses:** as in La Catena, 12 at most and repeated guesses are free, but they reveal nothing.
+- **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone the list shrinks while the player types, so that the input stays above the keyboard.
 - **Aiuto:** shows the next clue to everyone at once.
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
 - **Teams:** as in La Catena, but the solution stays up for the same 10 seconds.
