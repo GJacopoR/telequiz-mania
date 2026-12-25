@@ -103,21 +103,20 @@ describe('curiosity', () => {
 describe('leaderboard', () => {
   it('reads the top three only', () => {
     const list = standings(['Anna', 3000, 1], ['Bruno', 2000, 2], ['Carla', 1000, 3], ['Dino', 500, 4]);
-    expect(presenterLine(ranking('leaderboard', list))).toBe(
-      'In testa Anna con 3000 punti. Al secondo posto Bruno con 2000 punti. Al terzo posto Carla con 1000 punti.',
-    );
+    expect(presenterLine(ranking('leaderboard', list))).toMatch(/^In testa Anna\. Al secondo posto Bruno\. Al terzo posto Carla\.( |$)/);
+    expect(presenterLine(ranking('leaderboard', list))).not.toContain('Dino');
   });
 
   it('groups ties and shortens long lists of names', () => {
     expect(presenterLine(ranking('leaderboard', standings(['Anna', 1500, 1], ['Bruno', 1500, 1])))).toMatch(
-      /^In testa, a pari merito, Anna e Bruno con 1500 punti\./,
+      /^In testa, a pari merito, Anna e Bruno\./,
     );
     const five = standings(...['A1', 'B1', 'C1', 'D1', 'E1'].map((n) => [n, 900, 1] as [string, number, number]));
     expect(presenterLine(ranking('leaderboard', five))).toContain('5 giocatori');
   });
 
   it('copes with nobody having scored', () => {
-    expect(presenterLine(ranking('leaderboard', standings(['Anna', 0, 1])))).toMatch(/a zero/);
+    expect(presenterLine(ranking('leaderboard', standings(['Anna', 0, 1])))).toMatch(/^La classifica è ancora tutta da scrivere!/);
   });
 });
 
@@ -140,11 +139,9 @@ describe('teams', () => {
   } as QuizState);
 
   it('compares the two teams on the leaderboard', () => {
-    expect(presenterLine(teamGame('leaderboard', 900, 1200))).toBe(
-      'In testa la Squadra Turchese con 1200 punti, contro i 900 della Squadra Fucsia.',
-    );
-    expect(presenterLine(teamGame('leaderboard', 900, 900))).toContain('parità');
-    expect(presenterLine(teamGame('leaderboard', 0, 0))).toContain('a zero');
+    expect(presenterLine(teamGame('leaderboard', 900, 1200))).toMatch(/^In testa la Squadra Turchese\. Al secondo posto la Squadra Fucsia\./);
+    expect(presenterLine(teamGame('leaderboard', 900, 900))).toMatch(/^Squadre in perfetta parità!/);
+    expect(presenterLine(teamGame('leaderboard', 0, 0))).toMatch(/^La classifica è ancora tutta da scrivere!/);
   });
 
   it('announces the winning team and the MVP', () => {
@@ -175,15 +172,33 @@ describe('tournament', () => {
 
   it('reads the standings and the next game', () => {
     expect(tournamentLine(after(1, [['Anna', 10, 1], ['Bruno', 1, 2]]))).toMatch(
-      /^Classifica del torneo\. In testa Anna con 10 punti\. Al secondo posto Bruno con 1 punto\. (.+ )?Prossimo gioco: La Catena di Parole\.$/,
+      /^Classifica del torneo\. In testa Anna\. Al secondo posto Bruno\. (.+ )?Prossimo gioco: La Catena di Parole\.$/,
     );
     expect(tournamentLine(after(0, [['Anna', 0, 1]]))).toBe('Benvenuti al torneo! Si parte con Quiz a risposta multipla.');
   });
 
   it('compares the teams, also when a tie is broken', () => {
-    expect(tournamentLine(after(1, [], [0, 2, 3, 1]))).toContain('In testa la Squadra Turchese, 3 a 0!');
-    expect(tournamentLine(after(1, [], [3, 1, 3, 2]))).toContain('per un soffio è avanti la Squadra Fucsia');
+    expect(tournamentLine(after(1, [], [0, 2, 3, 1]))).toContain('In testa la Squadra Turchese. Al secondo posto la Squadra Fucsia.');
+    expect(tournamentLine(after(1, [], [3, 1, 3, 2]))).toContain('In testa la Squadra Fucsia. Al secondo posto la Squadra Turchese.');
     expect(tournamentLine(after(1, [], [1, 1, 1, 1]))).toContain('perfetta parità');
+  });
+
+  it('never says points or gaps before the end, in any kind of match, with any joke', () => {
+    const points = /\d|\bpunt[io]\b|zero|distacc|fuga|soffio|testa a testa/i;
+    const [solo, close, none] = [standings(['Anna', 3000, 1], ['Bruno', 900, 2], ['Carla', 1, 3]), standings(['Anna', 1, 1], ['Bruno', 1, 1]), standings(['Anna', 0, 1])];
+    const teamsOf = (a: number, b: number) =>
+      [{ teamId: 'a', score: a, rank: a >= b ? 1 : 2, gained: 0 }, { teamId: 'b', score: b, rank: b >= a ? 1 : 2, gained: 0 }].sort((x, y) => x.rank - y.rank) as TeamStanding[];
+    const lines = [null, teamsOf(3, 1), teamsOf(900, 1200), teamsOf(1, 1), teamsOf(0, 0)].flatMap((teams) =>
+      [solo, close, none].flatMap((list) =>
+        (['quiz', 'catena', 'filo'] as const).flatMap((kind) => {
+          presenterLine(questionAt(0));
+          const board = { kind, step: 'leaderboard', index: 4, total: 10, standings: list, teams } as QuizState;
+          tournamentLine(after(0, []));
+          return Array.from({ length: 12 }, () => [presenterLine(board), tournamentLine({ ...after(1, []), standings: list.map((s) => ({ ...s, gained: 7 })), teams })]).flat();
+        }),
+      ),
+    );
+    for (const line of new Set(lines)) expect(line).not.toMatch(points);
   });
 
   it('celebrates the winners', () => {
@@ -354,7 +369,7 @@ describe('jokes', () => {
   it('get 2 more seconds in automatic mode, and only then ask for them', () => {
     const extend = vi.fn();
     onExtendScreen(extend);
-    const crowded = board('leaderboard', ['Anna', 3000, 1], ['Bruno', 2900, 2], ['Carla', 2800, 3]);
+    const crowded = board('leaderboard', ['Zia Giuseppina', 3000, 1], ['Nonno Leonardo', 2900, 2], ['Mariacristina', 2800, 3]);
     newMatch();
     const manual = Array.from({ length: 10 }, () => presenterLine(crowded)).filter(jokeOf);
     expect(extend).not.toHaveBeenCalled();
@@ -366,13 +381,13 @@ describe('jokes', () => {
     onExtendScreen(() => {});
   });
 
-  it('suit the race: close, with someone ahead, or between teams', () => {
+  it('talk about who is chasing only when somebody is', () => {
     const jokes = (quiz: QuizState) => {
       newMatch();
       return Array.from({ length: 20 }, () => jokeOf(presenterLine(quiz))).filter(Boolean).join(' ');
     };
-    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 2600, 2]))).not.toMatch(/fuga|insegue|lassù/);
-    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 1000, 2]))).not.toMatch(/testa a testa|Distacchi|Pochi punti/);
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 1000, 2]))).toMatch(/insegue/);
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 0, 2]))).not.toMatch(/insegue|lassù/);
   });
 
   it('are not repeated between the games of a tournament', () => {
