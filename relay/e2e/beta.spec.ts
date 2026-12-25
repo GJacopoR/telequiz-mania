@@ -129,11 +129,11 @@ test('a phone that missed the start of a match does not reload into it', async (
 
 const CLIENT = join(import.meta.dirname, '../../client');
 
+let newer: string;
+
 // A TV and two phones that already have their copy of the pages, and a newer version ready to be published.
 const testDeploy = (title: string, play: (deploy: Deploy) => Promise<void>) =>
   test(title, async ({ relay, browsers }) => {
-    const newer = mkdtempSync(join(tmpdir(), 'telequiz-newer-'));
-    execFileSync(join(CLIENT, '../node_modules/.bin/vite'), ['build', CLIENT, '--outDir', newer], { env: { ...process.env, VITE_RELAY_ENV: 'staging' }, stdio: 'ignore' });
     const site = await new Site(relay.port, join(CLIENT, 'dist-relay/staging')).open();
     const stage = new Stage(relay, browsers, false, site);
     try {
@@ -166,7 +166,6 @@ const testDeploy = (title: string, play: (deploy: Deploy) => Promise<void>) =>
       await Promise.all([browsers.chrome, browsers.safari].flatMap((b) => b.contexts().map((c) => c.close())));
       stage.wires.forEach((wire) => wire.close());
       site.close();
-      rmSync(newer, { recursive: true });
     }
     expect(stage.errors).toEqual([]);
   });
@@ -181,53 +180,63 @@ interface Deploy {
   publish(): Promise<void>;
 }
 
-testDeploy('a page that is open during a deploy finishes its match, then moves to the new version by itself', async (deploy) => {
-  const { site, pages, host, guests } = deploy;
-  const [anna, bruno] = guests;
-  const older = site.entry;
-  expect(await deploy.versions()).toEqual([older, older, older]);
-  await startMatch(host);
-  const { text } = (await quizOf(host)).question;
-  await deploy.publish();
-  expect(site.entry).not.toBe(older);
-  for (const page of pages) {
-    await expect.poll(() => page.evaluate((entry) => caches.match(`/${entry}`).then(Boolean), site.entry)).toBe(true);
-  }
-  await expectInSync(host, guests);
-  // The same match goes on, in the same pages.
-  expect((await quizOf(host)).question.text).toBe(text);
-  await answer(anna, 'right');
-  await answer(bruno, 'wrong');
-  await expect.poll(async () => (await quizOf(host)).step).toBe('reveal');
-  await button(host, 'Prossima domanda').click();
-  await expect(answers(anna)).toHaveCount(4);
-  await wait(3_000);
-  await expectInSync(host, guests);
-  expect((await quizOf(host)).standings[0]).toMatchObject({ nickname: 'Anna Prova', rank: 1 });
-  expect(deploy.loads).toBe(0);
-  expect(await deploy.versions()).toEqual([older, older, older]);
+test.describe('a deploy', () => {
+  // One test after the other: they share the newer version, and Vite refuses two builds at once.
+  test.describe.configure({ mode: 'default' });
+  test.beforeAll(() => {
+    newer = mkdtempSync(join(tmpdir(), 'telequiz-newer-'));
+    execFileSync(join(CLIENT, '../node_modules/.bin/vite'), ['build', CLIENT, '--outDir', newer], { env: { ...process.env, VITE_RELAY_ENV: 'staging' }, stdio: 'pipe' });
+  });
+  test.afterAll(() => rmSync(newer, { recursive: true }));
 
-  await button(host, /^Termina/).click();
-  await expect.poll(() => deploy.loads).toBe(3);
-  await expectInSync(host, guests);
-  expect(await deploy.versions()).toEqual([site.entry, site.entry, site.entry]);
-  expect((await roomOf(host)).players.map((p) => p.nickname).sort()).toEqual(['Anna Prova', 'Bruno Prova']);
-  await wait(2_000);
-  expect(deploy.loads).toBe(3);
-});
+  testDeploy('a page that is open during a deploy finishes its match, then moves to the new version by itself', async (deploy) => {
+    const { site, pages, host, guests } = deploy;
+    const [anna, bruno] = guests;
+    const older = site.entry;
+    expect(await deploy.versions()).toEqual([older, older, older]);
+    await startMatch(host);
+    const { text } = (await quizOf(host)).question;
+    await deploy.publish();
+    expect(site.entry).not.toBe(older);
+    for (const page of pages) {
+      await expect.poll(() => page.evaluate((entry) => caches.match(`/${entry}`).then(Boolean), site.entry)).toBe(true);
+    }
+    await expectInSync(host, guests);
+    // The same match goes on, in the same pages.
+    expect((await quizOf(host)).question.text).toBe(text);
+    await answer(anna, 'right');
+    await answer(bruno, 'wrong');
+    await expect.poll(async () => (await quizOf(host)).step).toBe('reveal');
+    await button(host, 'Prossima domanda').click();
+    await expect(answers(anna)).toHaveCount(4);
+    await wait(3_000);
+    await expectInSync(host, guests);
+    expect((await quizOf(host)).standings[0]).toMatchObject({ nickname: 'Anna Prova', rank: 1 });
+    expect(deploy.loads).toBe(0);
+    expect(await deploy.versions()).toEqual([older, older, older]);
 
-testDeploy('on a bad line the lobby waits for the whole new version, tries again if a part is missing, and reloads once', async (deploy) => {
-  const { site, host, guests } = deploy;
-  // The browser downloads the scripts one after the other: about 10 seconds in all.
-  site.delayMs = 700;
-  await deploy.publish();
-  await wait(4_000);
-  site.isBroken = true;
-  await wait(2_000);
-  site.isBroken = false;
-  await expect.poll(deploy.versions, { timeout: 60_000 }).toEqual([site.entry, site.entry, site.entry]);
-  await expectInSync(host, guests);
-  expect(deploy.loads).toBe(3);
+    await button(host, /^Termina/).click();
+    await expect.poll(() => deploy.loads).toBe(3);
+    await expectInSync(host, guests);
+    expect(await deploy.versions()).toEqual([site.entry, site.entry, site.entry]);
+    expect((await roomOf(host)).players.map((p) => p.nickname).sort()).toEqual(['Anna Prova', 'Bruno Prova']);
+    await wait(2_000);
+    expect(deploy.loads).toBe(3);
+  });
+
+  testDeploy('on a bad line the lobby waits for the whole new version, tries again if a part is missing, and reloads once', async (deploy) => {
+    const { site, host, guests } = deploy;
+    // The browser downloads the scripts one after the other: about 10 seconds in all.
+    site.delayMs = 700;
+    await deploy.publish();
+    await wait(4_000);
+    site.isBroken = true;
+    await wait(2_000);
+    site.isBroken = false;
+    await expect.poll(deploy.versions, { timeout: 60_000 }).toEqual([site.entry, site.entry, site.entry]);
+    await expectInSync(host, guests);
+    expect(deploy.loads).toBe(3);
+  });
 });
 
 test('a page that opens while its scripts are being replaced loads again by itself, once', async ({ stage }) => {
