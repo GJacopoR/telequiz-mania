@@ -109,14 +109,19 @@ export const extendAuto = () => socket.emit('host:extendAuto', ignoreAck);
 export const setPresenter = (isOn: boolean) => socket.emit('host:setPresenter', { isOn }, ignoreAck);
 export const endIntro = (id: number, isSkipped: boolean) => socket.emit('host:endIntro', { id, isSkipped }, ignoreAck);
 
+let lastResume = 0;
+
 export async function playerResume() {
   const { playerToken, playerId } = getState();
   if (!playerToken) return;
   // The question on the screen may be over: its buttons wait until the room says how things are now.
   if (playerId) setState({ online: false });
+  const request = ++lastResume;
   await new Promise<void>((resolve, reject) => {
     // Used as soon as it comes: after an `await`, the reply would replace the newer states that can arrive together with it.
     socket.timeout(ACK_TIMEOUT).emit('player:resume', { playerToken }, (error, res) => {
+      // An older request says nothing about now: not how the room is, and not that the line is dead.
+      if (request !== lastResume) return resolve();
       if (error) return reject(error);
       setState({ online: socket.connected });
       if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });

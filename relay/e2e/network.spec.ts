@@ -50,6 +50,26 @@ for (const kind of ['chrome', 'safari'] as const) {
     expect(reloads).toBe(1);
     note(`WebSocket bloccato, ${kind}: una ricarica automatica, rientro in ${seconds(backMs)} con lo stesso posto`);
   });
+
+  test(`a phone that is back stays on line when its request on the dead line expires, ${kind}`, async ({ stage }) => {
+    const { host, anna, bruno } = await stage.party();
+    const phone = kind === 'chrome' ? anna : bruno;
+    await startMatch(host.page);
+    await expect(answers(phone.page).first()).toBeEnabled();
+    phone.wire.silence();
+    await phone.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    const asked = Date.now();
+    await expect.poll(() => online(phone)).toBe(false);
+    phone.wire.cut();
+    phone.wire.restore();
+    await expect.poll(() => online(phone), { intervals: [50] }).toBe(true);
+    const connections = () => phone.requests.filter((r) => r.startsWith('WS')).length;
+    const before = connections();
+    // The page waits 3 seconds for each reply.
+    await phone.page.waitForTimeout(Math.max(500, 4_000 - (Date.now() - asked)));
+    expect(connections()).toBe(before);
+    expect(await online(phone)).toBe(true);
+  });
 }
 
 for (const [kind, how] of [['chrome', 'comes back after a drop'], ['safari', 'comes back after a drop'], ['chrome', 'wakes up'], ['safari', 'wakes up']] as const) {
