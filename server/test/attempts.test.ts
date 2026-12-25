@@ -52,6 +52,18 @@ describe('attempts', () => {
     expect(attempts.check('anna', 'tre', ANSWERS)).toBe('wrong');
   });
 
+  it('counts the errors after the first one of each player, for their side', () => {
+    guessWrong('anna', 1);
+    guessWrong('bruno', 1);
+    expect([attempts.wrongOf('anna'), attempts.afterFirstOf('anna')]).toEqual([2, 0]);
+    guessWrong('anna', 2);
+    expect([attempts.madeBy('anna'), attempts.madeBy('bruno')]).toEqual([3, 1]);
+    expect([attempts.afterFirstOf('anna'), attempts.afterFirstOf('bruno'), attempts.afterFirstOf('carla')]).toEqual([2, 2, 0]);
+    attempts.clear();
+    guessWrong('anna', 1);
+    expect(attempts.afterFirstOf('anna')).toBe(0);
+  });
+
   it(`blocks a side after ${MAX_WRONG_GUESSES} wrong guesses, until cleared`, () => {
     guessWrong('anna', MAX_WRONG_GUESSES - 1);
     expect(attempts.isBlocked('bruno')).toBe(false);

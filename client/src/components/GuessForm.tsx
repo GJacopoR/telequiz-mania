@@ -14,9 +14,13 @@ interface Props {
   extraEffect?: (own: Own) => string | false;
 }
 
+// The wrong guesses that cost points. In Il Filo Comune the first one of each player is free.
+const chargedOf = (own: Own) => (own.kind === 'filo' ? own.charged : own.wrong);
+
 function describeMiss(text: string, own: Own, extra: string | false) {
-  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(own.wrong - 1);
-  const effects = [lost > 0 && `−${lost} punti`, extra].filter(Boolean);
+  const isFree = own.kind === 'filo' && own.myWrong === 1;
+  const lost = isFree ? 0 : wrongGuessPenalty(chargedOf(own)) - wrongGuessPenalty(chargedOf(own) - 1);
+  const effects = [isFree && 'il primo errore non costa punti', lost > 0 && `−${lost} punti`, extra].filter(Boolean);
   const left = MAX_WRONG_GUESSES - own.wrong;
   const warning = left > 3 ? '' : left === 1 ? ' Ultimo tentativo!' : ` Restano ${left} tentativi.`;
   return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
@@ -31,6 +35,7 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
   const isTeamGame = useMyTeam() !== null;
   const tried = own?.tried ?? [];
   const wrong = own?.wrong ?? 0;
+  const penalty = own ? wrongGuessPenalty(chargedOf(own)) : 0;
   const isBlocked = own?.isBlocked ?? false;
 
   async function submit(event: FormEvent) {
@@ -78,7 +83,7 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
         </p>
         {wrong > 0 && (
           <p className="shrink-0 rounded-xl border-[3px] border-ink bg-cream px-2 text-ink">
-            {`Errori ${wrong}/${MAX_WRONG_GUESSES} · −${wrongGuessPenalty(wrong)}`}
+            {`Errori ${wrong}/${MAX_WRONG_GUESSES}${penalty > 0 ? ` · −${penalty}` : ''}`}
           </p>
         )}
       </div>

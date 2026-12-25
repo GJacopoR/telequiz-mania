@@ -267,7 +267,7 @@ describe('filo', () => {
   const revealWithSolved = (solved: number): FiloState => ({
     ...base, step: 'reveal', index: 0, word: 'Luna',
     clues: CLUES.map((word) => ({ word, type: 'frase', text: `${word.toLowerCase()} luna` })),
-    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0, shown: i < solved ? 1 : 0 })),
+    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0, charged: 0, shown: i < solved ? 1 : 0 })),
   });
 
   it('opens each word with its first clue, and names only the first and the last thread', () => {

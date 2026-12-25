@@ -68,7 +68,8 @@ export function FiloFeedback({ game, me }: { game: ThreadRevealStep; me: Standin
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima parola." />;
   if (team) return <TeamFeedback game={game} me={me} team={team} />;
   if (result.points === 0) return <Missed game={game} />;
-  const errors = result.wrong === 0 ? '' : ` · ${result.wrong} ${result.wrong === 1 ? 'errore' : 'errori'}: −${wrongGuessPenalty(result.wrong)}`;
+  const penalty = wrongGuessPenalty(result.charged);
+  const errors = result.wrong === 0 ? '' : ` · ${result.wrong} ${result.wrong === 1 ? 'errore' : 'errori'}${penalty > 0 ? `: −${penalty}` : ', senza penalità'}`;
   const shown = result.shown === 1 ? 'con 1 indizio' : `con ${result.shown} indizi`;
   return <Panel color="bg-emerald text-white" title={`${game.word}!`} text={`+${result.points} pt`} note={`${shown}${errors}`} big />;
 }

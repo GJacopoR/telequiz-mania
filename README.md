@@ -165,12 +165,13 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 - **Clues:** a new one every 10 seconds. After the fifth, players have 15 seconds more.
 - **Word:** its length appears with the third clue, its first letter with the fifth.
-- **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess (at most 800), never below 200.
+- **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess after the first (at most 800), never below 200.
+- **Free guess:** the first wrong guess of each player on each word costs nothing. Empty and repeated guesses do not use it up. The next word brings a new one, a reconnection does not.
 - **Wrong guesses:** as in La Catena, 12 at most and repeated guesses are free, but they reveal nothing.
 - **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone the list shrinks while the player types, so that the input stays above the keyboard.
 - **Aiuto:** shows the next clue to everyone at once.
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
-- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds.
+- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. Each member has a free guess of their own, and the other errors of the whole team count.
 - **Tournament:** a hidden word of La Catena or Il Filo Comune never comes back in the same tournament, while there are others to draw.
 
 ## Presenter
