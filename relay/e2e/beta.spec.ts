@@ -106,6 +106,27 @@ test('after an update the pages reload once, and only in the lobby', async ({ st
   expect((await roomOf(host.page)).players).toHaveLength(2);
 });
 
+test('a phone that missed the start of a match does not reload into it', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  const phones = [anna, bruno];
+  let loads = 0;
+  for (const { page, context, wire } of phones) {
+    page.on('load', () => loads++);
+    await context.route('**/version.json', (route) => route.fulfill({ json: { build: 'newer' } }));
+    wire.cut();
+  }
+  await expect.poll(async () => (await roomOf(host.page)).players.some((p) => p.connected)).toBe(false);
+  await startMatch(host.page);
+  // They still believe to be in the lobby.
+  for (const { page } of phones) expect((await roomOf(page)).phase).toBe('lobby');
+  phones.forEach(({ wire }) => wire.restore());
+  await expectInSync(host.page, phones.map((d) => d.page));
+  await wait(2_000);
+  expect(loads).toBe(0);
+  await button(host.page, /^Termina/).click();
+  await expect.poll(() => loads).toBe(2);
+});
+
 const CLIENT = join(import.meta.dirname, '../../client');
 
 // A TV and two phones that already have their copy of the pages, and a newer version ready to be published.
