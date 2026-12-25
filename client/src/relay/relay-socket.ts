@@ -19,15 +19,19 @@ export abstract class RelaySocket {
   }
 
   timeout(ms: number) {
+    // Here the acknowledgement takes the error first.
+    const emit = (event: string, ...args: unknown[]) => {
+      const ack = args.pop() as (error: Error | null, result?: unknown) => void;
+      const timer = setTimeout(() => ack(new Error('operation has timed out')), ms);
+      this.emit(event, ...args, (result: unknown) => {
+        clearTimeout(timer);
+        ack(null, result);
+      });
+    };
     return {
+      emit,
       emitWithAck: (event: string, ...args: unknown[]) =>
-        new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('operation has timed out')), ms);
-          this.emit(event, ...args, (result: unknown) => {
-            clearTimeout(timer);
-            resolve(result);
-          });
-        }),
+        new Promise((resolve, reject) => emit(event, ...args, (error: Error | null, result: unknown) => (error ? reject(error) : resolve(result)))),
     };
   }
 

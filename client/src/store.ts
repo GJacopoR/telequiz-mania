@@ -13,7 +13,6 @@ import {
   type PlayerAnswerResult,
   type PlayerGuessResult,
   type PlayerJoinResult,
-  type PlayerResumeResult,
   type Result,
   type RoomState,
   type TeamId,
@@ -115,10 +114,16 @@ export async function playerResume() {
   if (!playerToken) return;
   // The question on the screen may be over: its buttons wait until the room says how things are now.
   if (playerId) setState({ online: false });
-  const res: PlayerResumeResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:resume', { playerToken });
-  setState({ online: socket.connected });
-  if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });
-  else endSession(ERROR_MESSAGES[res.error]);
+  await new Promise<void>((resolve, reject) => {
+    // Used as soon as it comes: after an `await`, the reply would replace the newer states that can arrive together with it.
+    socket.timeout(ACK_TIMEOUT).emit('player:resume', { playerToken }, (error, res) => {
+      if (error) return reject(error);
+      setState({ online: socket.connected });
+      if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });
+      else endSession(ERROR_MESSAGES[res.error]);
+      resolve();
+    });
+  });
 }
 
 export async function playerJoin(code: string, rawNickname: string) {
