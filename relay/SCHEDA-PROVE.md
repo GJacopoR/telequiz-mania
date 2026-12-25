@@ -8,12 +8,16 @@ Tre cose da sapere prima di giocare:
 - **La partita vive nella scheda che ospita.** Se perde la rete ma resta aperta, la partita continua. Se si ricarica o si chiude, la partita si perde e si torna alla lobby con gli stessi giocatori; in un torneo restano i giochi finiti e quello interrotto ricomincia.
 - **Dopo una ricarica l'audio e Telio tacciono** finché qualcuno non tocca lo schermo dell'host. Vale anche per la modalità PC.
 
+**Stato al 25/12/2026:** il commit `b23640d` è pubblicato nell'ambiente di prova e, con l'OK esplicito del proprietario, in produzione. Le righe "Non provato" restano tali anche se la produzione è online.
+
 ## Dispositivi veri
 
 | Dispositivo | Modello, sistema e browser | Ruolo | Prove svolte ed esito |
 |---|---|---|---|
 | Smartphone del proprietario | Da inserire | Ospite | Riferite positive il 24/12/2026. Da inserire quali: fino ad allora valgono come non provate |
 | Smartphone del proprietario | Da inserire | Host | Riferite positive il 24/12/2026. Da inserire quali: fino ad allora valgono come non provate |
+| Beta pubblicata, prova del proprietario | Da inserire | Da inserire | Riferita riuscita il 25/12/2026. Da inserire dispositivi e prove: fino ad allora le righe qui sotto valgono come non provate |
+| Produzione, controllo finale del proprietario da telefono | Da inserire | Da inserire | Riferito riuscito il 25/12/2026, dopo la pubblicazione. Da inserire dispositivo e prove |
 | iPhone | Nessuno disponibile | Ospite | Non provato |
 | iPhone | Nessuno disponibile | **Host** | **Non verificato: nessun via libera** |
 
@@ -34,11 +38,11 @@ In basso a sinistra l'ambiente di prova mostra i numeri da copiare: tempi delle 
 | 9 | Telefono da Wi-Fi a rete mobile | 3 | Rientra entro 10 s | Non provato |
 | 10 | Internet spento per 30 s | 2 | Tutti rientrano entro 15 s dal ritorno | Non provato |
 | 11 | Pausa di 30 minuti | 1 | La partita riprende | Non provato |
-| 12 | Consumo sul pannello di Cloudflare: richieste, righe scritte e tempo di attività | Alla fine | Ognuno sotto il 10% del limite giornaliero | Non provato |
+| 12 | Consumo sul pannello di Cloudflare: richieste, righe scritte e tempo di attività | Alla fine | Ognuno sotto il 10% del limite giornaliero | **Superata il 25/12/2026**, letta dal proprietario sul pannello: tutte le voci sotto il 10%. Valori non annotati |
 | 13 | Android come host, 45 minuti di partita | 1 | Lo schermo resta acceso, Telio si sente, batteria giù al massimo del 15% | Non provato |
 | 14 | Android come host, 10 s in un'altra app a metà domanda | 5 | Tutti di nuovo in gioco entro 5 s, con gli stessi punti | Non provato |
 | 15 | iPhone come host, le prove 13 e 14 | 1 e 5 | Come la 13 e la 14 | Non provato |
-| 16 | Ritorno alla versione precedente (rollback) nell'ambiente di prova | 1 | `/version.json` mostra la versione di prima, un Quiz arriva al podio | Non provato |
+| 16 | Ritorno alla versione precedente (rollback) nell'ambiente di prova | 1 | `/version.json` mostra la versione di prima, un Quiz arriva al podio | **Superata il 25/12/2026**, dal Mac con telefoni emulati: versione di prima online in circa 2 s, Quiz da 5 al podio. Le due versioni avevano lo stesso codice |
 | 17 | Un ospite inquadra il QR due volte | 2 | Gioca l'ultima pagina aperta, l'altra dice "Il gioco è aperto altrove" | Non provato |
 | 18 | Android come host: durante una partita si riapre il gioco in una seconda scheda, poi si torna alla prima | 2 | La seconda dice che il gioco è aperto in un'altra scheda. La partita continua nella prima | Non provato |
 
@@ -53,9 +57,24 @@ I test automatici girano su un computer, con telefoni emulati e un relay locale.
 - la linea che cade, la quota gratuita finita;
 - l'host aperto in due schede, solo in Chrome.
 
+## Provato sul servizio vero con telefoni emulati (25/12/2026)
+
+Fatto dal Mac con il commit `b23640d`. I telefoni sono un Pixel 7 emulato in Chrome e un iPhone 13 emulato in WebKit: **non valgono come esito delle righe sui dispositivi veri, e non verificano iOS.**
+
+| Controllo | Ambiente di prova | Produzione |
+|---|---|---|
+| Pagina in HTTPS, scritta "Beta", versione attesa | Sì | Sì |
+| Aperta con `http://`, passa da sola a HTTPS | Sì | Sì |
+| Riga dei numeri di prova in basso | Presente, come previsto | Assente su TV e telefoni |
+| Ingresso dal link | 0,7-1,2 s | 0,9 s e 1,2 s |
+| TV ricaricata in lobby | Stessi giocatori, entro 0,9 s | Stessi giocatori, in 0,9 s |
+| Quiz da 5 con due ospiti, fino al podio | 2 partite su 2, stessi punti ovunque | 1 su 1, stessi punti ovunque |
+| TV senza rete per qualche secondo alla domanda 3 | Stessa domanda, tutti rientrati in 1,7 s | Stessa domanda, tutti rientrati in 1,3 s |
+| Tempo tra tocco e conferma | 0,04-0,05 s | Non misurato: i numeri ci sono solo in prova |
+
 ## Provato sul servizio vero con telefoni emulati (23/12/2026)
 
-Fatto con il prototipo, dal Mac. Il prototipo è stato cancellato il 24/12/2026, e questa versione non è ancora stata pubblicata.
+Fatto con il prototipo, dal Mac. Il prototipo è stato cancellato il 24/12/2026.
 
 | Controllo | Esito |
 |---|---|
