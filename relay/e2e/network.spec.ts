@@ -52,6 +52,60 @@ for (const kind of ['chrome', 'safari'] as const) {
   });
 }
 
+for (const [kind, how] of [['chrome', 'comes back after a drop'], ['safari', 'comes back after a drop'], ['chrome', 'wakes up'], ['safari', 'wakes up']] as const) {
+  test(`a tap on the question of an old match does not count in the new one, when a phone ${how}: ${kind}`, async ({ stage }) => {
+    const { host, anna, bruno } = await stage.party();
+    const phone = kind === 'chrome' ? anna : bruno;
+    const { playerId } = await stateOf(phone.page);
+    // From here on, what the room says can be late.
+    const late: (() => void)[] = [];
+    let isLate = false;
+    await phone.page.routeWebSocket(/\/relay\//, (ws) => {
+      const relay = ws.connectToServer();
+      relay.onMessage((message) => void (isLate && `${message}`.includes('"d"') ? late.push(() => ws.send(message)) : ws.send(message)));
+    });
+    phone.wire.cut();
+    await expect.poll(async () => (await stateOf(phone.page)).online).toBe(false);
+    phone.wire.restore();
+    await expectInSync(host.page, [anna.page, bruno.page]);
+
+    await startMatch(host.page);
+    await expect(answers(phone.page).first()).toBeEnabled();
+    const old = (await quizOf(phone.page)).question.text;
+    if (how === 'wakes up') {
+      isLate = true;
+      await button(host.page, /^Termina/).click();
+      await startMatch(host.page);
+      await phone.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    } else {
+      phone.wire.cut();
+      await expect.poll(async () => (await stateOf(phone.page)).online).toBe(false);
+      await host.page.reload();
+      await expect(button(host.page, 'Inizia partita')).toBeEnabled();
+      await startMatch(host.page);
+      isLate = true;
+      phone.wire.restore();
+      await expect.poll(async () => (await roomOf(host.page)).players.find((p) => p.id === playerId)!.connected, { timeout: 15_000 }).toBe(true);
+    }
+
+    expect((await quizOf(phone.page)).question.text).toBe(old);
+    await answers(phone.page).first().dispatchEvent('click');
+    await phone.page.waitForTimeout(500);
+    expect((await quizOf(host.page)).answeredIds).toEqual([]);
+    // The buttons are off for this reason, and not because the time is over.
+    await expect(phone.page.getByText('Riconnessione…')).toBeVisible();
+
+    isLate = false;
+    for (const arrive of late) arrive();
+    await expect.poll(async () => (await quizOf(phone.page))?.question.text).toBe((await quizOf(host.page)).question.text);
+    await answer(phone.page, 'right');
+    await expect.poll(async () => (await quizOf(host.page)).answeredIds).toEqual([playerId]);
+    await button(host.page, 'Salta il tempo').click();
+    await expect.poll(async () => (await quizOf(host.page)).step).toBe('reveal');
+    expect((await quizOf(host.page)).results.find((r: any) => r.playerId === playerId).points).toBeGreaterThan(0);
+  });
+}
+
 test('the Internet connection is down for everyone for 30 seconds', async ({ stage }) => {
   const { host, anna, bruno } = await stage.party();
   await button(host.page, /Automatico/).click();

@@ -111,9 +111,12 @@ export const setPresenter = (isOn: boolean) => socket.emit('host:setPresenter', 
 export const endIntro = (id: number, isSkipped: boolean) => socket.emit('host:endIntro', { id, isSkipped }, ignoreAck);
 
 export async function playerResume() {
-  const { playerToken } = getState();
+  const { playerToken, playerId } = getState();
   if (!playerToken) return;
+  // The question on the screen may be over: its buttons wait until the room says how things are now.
+  if (playerId) setState({ online: false });
   const res: PlayerResumeResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:resume', { playerToken });
+  setState({ online: socket.connected });
   if (res.ok) receiveRoom(res.room, { playerId: res.playerId, own: res.own });
   else endSession(ERROR_MESSAGES[res.error]);
 }
