@@ -1,8 +1,12 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { DESKTOP, expectFits, PORTRAIT } from '../../e2e/fit';
 import { answer, answers, button, readCode, roomCode, startMatch } from '../../e2e/fixtures';
 import { wait } from './raw';
-import { expect, expectInSync, Relay, roomOf, Stage, test, type Device } from './stage';
+import { entryOf, expect, expectInSync, quizOf, Relay, roomOf, Site, Stage, test, type Device } from './stage';
 
 const note = (page: Page) => page.getByRole('note');
 
@@ -100,4 +104,159 @@ test('after an update the pages reload once, and only in the lobby', async ({ st
   await wait(3_000);
   expect([...loads.values()]).toEqual([1, 1, 1]);
   expect((await roomOf(host.page)).players).toHaveLength(2);
+});
+
+test('a phone that missed the start of a match does not reload into it', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  const phones = [anna, bruno];
+  let loads = 0;
+  for (const { page, context, wire } of phones) {
+    page.on('load', () => loads++);
+    await context.route('**/version.json', (route) => route.fulfill({ json: { build: 'newer' } }));
+    wire.cut();
+  }
+  await expect.poll(async () => (await roomOf(host.page)).players.some((p) => p.connected)).toBe(false);
+  await startMatch(host.page);
+  // They still believe to be in the lobby.
+  for (const { page } of phones) expect((await roomOf(page)).phase).toBe('lobby');
+  phones.forEach(({ wire }) => wire.restore());
+  await expectInSync(host.page, phones.map((d) => d.page));
+  await wait(2_000);
+  expect(loads).toBe(0);
+  await button(host.page, /^Termina/).click();
+  await expect.poll(() => loads).toBe(2);
+});
+
+const CLIENT = join(import.meta.dirname, '../../client');
+
+let newer: string;
+
+// A TV and two phones that already have their copy of the pages, and a newer version ready to be published.
+const testDeploy = (title: string, play: (deploy: Deploy) => Promise<void>) =>
+  test(title, async ({ relay, browsers }) => {
+    const site = await new Site(relay.port, join(CLIENT, 'dist-relay/staging')).open();
+    const stage = new Stage(relay, browsers, false, site);
+    try {
+      const party = await stage.party();
+      const devices = [party.host, party.anna, party.bruno];
+      const pages = devices.map((d) => d.page);
+      const [host, ...guests] = pages;
+      // From the second visit on, a page comes from the copy in the browser.
+      for (const page of pages) {
+        await page.evaluate(() => navigator.serviceWorker.ready);
+        await page.reload();
+        await page.waitForFunction(() => navigator.serviceWorker.controller && window.telequiz);
+      }
+      await expectInSync(host, guests);
+      const deploy: Deploy = {
+        site, pages, host, guests, loads: 0,
+        // Empty while a page is reloading.
+        versions: () => Promise.all(pages.map((page) => page.content().then(entryOf).catch(() => ''))),
+        // Each page looks for a new version whenever it connects.
+        async publish() {
+          site.dir = newer;
+          devices.forEach((d) => d.wire.cut());
+          await wait(1_000);
+          devices.forEach((d) => d.wire.restore());
+        },
+      };
+      for (const page of pages) page.on('load', () => deploy.loads++);
+      await play(deploy);
+    } finally {
+      await Promise.all([browsers.chrome, browsers.safari].flatMap((b) => b.contexts().map((c) => c.close())));
+      stage.wires.forEach((wire) => wire.close());
+      site.close();
+    }
+    expect(stage.errors).toEqual([]);
+  });
+
+interface Deploy {
+  site: Site;
+  pages: Page[];
+  host: Page;
+  guests: Page[];
+  loads: number;
+  versions(): Promise<string[]>;
+  publish(): Promise<void>;
+}
+
+test.describe('a deploy', () => {
+  // One test after the other: they share the newer version, and Vite refuses two builds at once.
+  test.describe.configure({ mode: 'default' });
+  test.beforeAll(() => {
+    newer = mkdtempSync(join(tmpdir(), 'telequiz-newer-'));
+    execFileSync(join(CLIENT, '../node_modules/.bin/vite'), ['build', CLIENT, '--outDir', newer], { env: { ...process.env, VITE_RELAY_ENV: 'staging' }, stdio: 'pipe' });
+  });
+  test.afterAll(() => rmSync(newer, { recursive: true }));
+
+  testDeploy('a page that is open during a deploy finishes its match, then moves to the new version by itself', async (deploy) => {
+    const { site, pages, host, guests } = deploy;
+    const [anna, bruno] = guests;
+    const older = site.entry;
+    expect(await deploy.versions()).toEqual([older, older, older]);
+    await startMatch(host);
+    const { text } = (await quizOf(host)).question;
+    await deploy.publish();
+    expect(site.entry).not.toBe(older);
+    for (const page of pages) {
+      await expect.poll(() => page.evaluate((entry) => caches.match(`/${entry}`).then(Boolean), site.entry)).toBe(true);
+    }
+    await expectInSync(host, guests);
+    // The same match goes on, in the same pages.
+    expect((await quizOf(host)).question.text).toBe(text);
+    await answer(anna, 'right');
+    await answer(bruno, 'wrong');
+    await expect.poll(async () => (await quizOf(host)).step).toBe('reveal');
+    await button(host, 'Prossima domanda').click();
+    await expect(answers(anna)).toHaveCount(4);
+    await wait(3_000);
+    await expectInSync(host, guests);
+    expect((await quizOf(host)).standings[0]).toMatchObject({ nickname: 'Anna Prova', rank: 1 });
+    expect(deploy.loads).toBe(0);
+    expect(await deploy.versions()).toEqual([older, older, older]);
+
+    await button(host, /^Termina/).click();
+    await expect.poll(() => deploy.loads).toBe(3);
+    await expectInSync(host, guests);
+    expect(await deploy.versions()).toEqual([site.entry, site.entry, site.entry]);
+    expect((await roomOf(host)).players.map((p) => p.nickname).sort()).toEqual(['Anna Prova', 'Bruno Prova']);
+    await wait(2_000);
+    expect(deploy.loads).toBe(3);
+  });
+
+  testDeploy('on a bad line the lobby waits for the whole new version, tries again if a part is missing, and reloads once', async (deploy) => {
+    const { site, host, guests } = deploy;
+    // The browser downloads the scripts one after the other: about 10 seconds in all.
+    site.delayMs = 700;
+    await deploy.publish();
+    await wait(4_000);
+    site.isBroken = true;
+    await wait(2_000);
+    site.isBroken = false;
+    await expect.poll(deploy.versions, { timeout: 60_000 }).toEqual([site.entry, site.entry, site.entry]);
+    await expectInSync(host, guests);
+    expect(deploy.loads).toBe(3);
+  });
+});
+
+test('a page that opens while its scripts are being replaced loads again by itself, once', async ({ stage }) => {
+  const host = await stage.host();
+  const link = await stage.link(host);
+  const anna = await stage.guest('chrome', link, 'Anna Prova');
+  for (const [device, script] of [[host, 'Host'], [anna, 'Play']] as const) {
+    let asked = 0;
+    // What the site answers for a script that is not there any more.
+    await device.context.route(`**/assets/${script}-*.js`, (route) => (++asked === 1 ? route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }) : route.continue()));
+    await device.page.reload();
+    await expect.poll(() => asked).toBe(2);
+  }
+  await expectInSync(host.page, [anna.page]);
+
+  // Not again for the same version: when a script never comes back, it would go on for ever.
+  let asked = 0;
+  await anna.context.route('**/assets/Play-*.js', (route) => (asked++, route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })));
+  await anna.page.reload();
+  await wait(3_000);
+  expect(asked).toBe(1);
+  for (const error of stage.errors.splice(0)) expect(error).toContain('dynamically imported module');
 });

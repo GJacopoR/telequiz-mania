@@ -1,8 +1,9 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { test as base, chromium, devices, expect, webkit, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import type { RoomState } from '@telequiz/shared';
 import { button, fakeVoice, roomCode } from '../../e2e/fixtures';
@@ -47,6 +48,58 @@ export class Relay {
     return files(this.stateDir).map((f) => readFileSync(f, 'latin1')).join('\n');
   }
 }
+
+// The public site in front of the relay. Its files can be replaced while the pages are open, as a deploy does.
+export class Site {
+  // How much later each script arrives, on a slow line.
+  delayMs = 0;
+  // The scripts do not arrive, while everything else does.
+  isBroken = false;
+  private readonly server = createHttpServer(async (req, res) => {
+    const path = new URL(req.url!, 'http://site').pathname;
+    const file = join(this.dir, path);
+    // Like Cloudflare: a file that is not there, or not any more, gives the page.
+    const found = path !== '/' && existsSync(file) ? file : join(this.dir, 'index.html');
+    if (path.startsWith('/assets/')) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
+    if (path.startsWith('/assets/') && this.isBroken) return void res.writeHead(503).end();
+    res.writeHead(200, { 'content-type': TYPES[extname(found)] ?? 'application/octet-stream', 'cache-control': 'public, max-age=0, must-revalidate' });
+    res.end(readFileSync(found));
+  });
+
+  constructor(private readonly relayPort: number, public dir: string) {
+    this.server.on('upgrade', (req, near: Socket, head) => {
+      const far = connect(this.relayPort, 'localhost', () => {
+        const headers = req.rawHeaders.map((text, i) => text + (i % 2 ? '\r\n' : ': ')).join('');
+        far.write(`GET ${req.url} HTTP/1.1\r\n${headers}\r\n`);
+        far.write(head);
+        far.pipe(near).pipe(far);
+      });
+      for (const [one, other] of [[near, far], [far, near]]) one.on('error', () => one.destroy()).on('close', () => other.destroy());
+    });
+  }
+
+  async open() {
+    await new Promise<void>((resolve) => this.server.listen(0, resolve));
+    return this;
+  }
+
+  get port() {
+    return (this.server.address() as AddressInfo).port;
+  }
+
+  // The script that a page of this version starts from: its name changes with every build.
+  get entry() {
+    return entryOf(readFileSync(join(this.dir, 'index.html'), 'utf8'));
+  }
+
+  close() {
+    this.server.close();
+    this.server.closeAllConnections();
+  }
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+export const entryOf = (html: string) => /assets\/index-[\w-]+\.js/.exec(html)![0];
 
 // The network of one device, which can be cut, or go silent as when a phone sleeps.
 export class Wire {
@@ -138,12 +191,14 @@ export class Stage {
     private readonly browsers: { chrome: Browser; safari: Browser },
     // The production pages do not show their state to the tests.
     private readonly isProduction = false,
+    // With a site, the browsers also keep their own copy of the pages, as at home.
+    private readonly site?: Site,
   ) {}
 
   private async device(browser: Browser, options: Parameters<Browser['newContext']>[0], init?: () => void): Promise<Device> {
-    const wire = await new Wire(this.relay.port).open();
+    const wire = await new Wire((this.site ?? this.relay).port).open();
     this.wires.push(wire);
-    const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'Europe/Rome', ...options });
+    const context = await browser.newContext({ serviceWorkers: this.site ? 'allow' : 'block', timezoneId: 'Europe/Rome', ...options });
     if (init) await context.addInitScript(init);
     const device: Device = { page: null!, context, wire, sent: [], received: [], requests: [] };
     context.on('page', (page) => this.watch(page, device));

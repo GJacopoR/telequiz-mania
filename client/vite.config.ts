@@ -45,6 +45,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // The plugin sets these only for its own way to register. Without them a new version waits until every page is closed.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{html,js,css,woff2}'],
         navigateFallbackDenylist: [/^\/socket\.io/, ...(relayEnv ? [/^\/relay\//] : [])],
       },
