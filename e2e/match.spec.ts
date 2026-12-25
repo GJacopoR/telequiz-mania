@@ -1,4 +1,4 @@
-import { answer, answers, button, expect, readCode, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, expectSameQuestion, readCode, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
 
 test('a full match, from the lobby to a second game', async ({ game }) => {
   const host = await game.openHost();
@@ -79,6 +79,7 @@ test('20 questions without a time limit, up to the podium', async ({ game }) => 
 
   for (let i = 3; i <= 20; i++) {
     await expect(host.getByText(`Domanda ${i}/20`)).toBeVisible();
+    await expectSameQuestion(host, [anna, bruno]);
     await Promise.all([answer(anna, i % 2 ? 'right' : 'wrong'), answer(bruno, i % 2 ? 'wrong' : 'right')]);
     await button(host, i === 20 ? 'Vai al podio' : 'Prossima domanda').click();
   }

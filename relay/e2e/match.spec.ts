@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, correctIndex, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, threadOf } from '../../e2e/fixtures';
+import { answer, answers, button, correctIndex, expectSameQuestion, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, threadOf } from '../../e2e/fixtures';
 import { createSealer, toBytes } from '../../client/src/relay/crypto';
 import { expect, expectInSync, note, quizOf, roomOf, stateOf, test } from './stage';
 
@@ -66,6 +66,7 @@ test('20 questions without a time limit, hosted by a page, up to the podium', as
 
   for (let i = 3; i <= 20; i++) {
     await expect(host.page.getByText(`Domanda ${i}/20`)).toBeVisible();
+    await expectSameQuestion(host.page, [anna.page, bruno.page]);
     await Promise.all([answer(anna.page, 'right'), answer(bruno.page, i % 2 ? 'wrong' : 'right')]);
     await button(host.page, i === 20 ? 'Vai al podio' : 'Prossima domanda').click();
   }
