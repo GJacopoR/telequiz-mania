@@ -58,10 +58,13 @@ test('nothing readable crosses the relay, or stays on its disk', async ({ stage 
   const { key, secret, room } = await host.page.evaluate(() => JSON.parse(localStorage['telequiz:relayHost']));
   const tokens = await Promise.all([anna, bruno].map(async ({ page }) => (await stateOf(page)).playerToken!));
   const ids = (await roomOf(host.page)).players.map((p) => p.id);
-  const secrets = ['Anna', 'Bruno', 'Prova', text, ...options, key, secret, ...tokens, ...ids, 'player:join', 'room:state', 'correctIndex'];
+  const secrets = ['Anna Prova', 'Bruno', 'Prova', text, ...options, key, secret, ...tokens, ...ids, 'player:join', 'room:state', 'correctIndex'];
+  // A few letters in a row, as in the answer "Up", come up by chance in sealed text. A short word is looked for between quotes,
+  // as it would be in readable messages: sealed text has none.
+  const foundIn = (place: string) => secrets.filter((s) => (/^[\w-]{1,4}$/.test(s) ? new RegExp(`"${s}\\\\*"`).test(place) : place.includes(s)));
   for (const place of [frames.join('\n'), stage.relay.stored(), stage.relay.output, requests.filter((r) => r.startsWith('WS')).join('\n')]) {
     expect(place.length).toBeGreaterThan(0);
-    expect(secrets.filter((s) => place.includes(s))).toEqual([]);
+    expect(foundIn(place)).toEqual([]);
   }
   expect([key, secret, ...tokens, 'Anna'].filter((s) => requests.join('\n').includes(s))).toEqual([]);
   // Letters of the code could come up by chance in sealed text, so it is looked for as a word.
@@ -74,8 +77,8 @@ test('nothing readable crosses the relay, or stays on its disk', async ({ stage 
   // The search works: with the key, the same frames do say all this.
   const down = await createSealer(toBytes(key), `${room} down`);
   const opened = await Promise.all(anna.received.map((f) => JSON.parse(f === 'pong' ? '{}' : f)).filter((f) => f.d).map((f) => down.open(f.d)));
-  expect(opened.join('\n')).toContain('Bruno Prova');
-  expect(opened.join('\n')).toContain(text);
+  const readable = JSON.stringify(opened);
+  expect(foundIn(readable)).toEqual(expect.arrayContaining(['Anna Prova', 'Bruno', 'Prova', text, ...options, ...ids, 'room:state', 'correctIndex']));
   expect(link).toContain(`#k=${key}`);
   note(`in chiaro: niente in ${frames.length} messaggi, ${requests.length} richieste e ${Math.round(stage.relay.stored().length / 1024)} KB su disco; controprova con la chiave riuscita`);
 });
