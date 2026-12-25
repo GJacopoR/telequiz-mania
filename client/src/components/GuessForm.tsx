@@ -24,7 +24,8 @@ function describeMiss(text: string, own: Own, extra: string | false) {
 
 export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
   const online = useStore((s) => s.online);
-  const [text, setText] = useState('');
+  // The word lives only here. A copy in the state would be written back over a letter that arrives together with news of the room.
+  const field = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState(prompt);
   const isSending = useRef(false);
   const isTeamGame = useMyTeam() !== null;
@@ -34,7 +35,8 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const guess = text.trim();
+    const input = field.current!;
+    const guess = input.value.trim();
     if (isSending.current || !guess) return;
     isSending.current = true;
     const reply = await playerGuess(index, guess);
@@ -46,18 +48,17 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
         ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.`
         : describeMiss(guess, reply.own, extraEffect?.(reply.own) ?? false),
     );
-    setText('');
+    input.value = '';
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2 short:gap-1">
       <div className="flex gap-2">
         <input
+          ref={field}
           aria-label="La tua parola"
           name="guess"
           className="h-14 min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 font-display text-2xl text-ink disabled:bg-lilac short:h-12"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
           disabled={isBlocked}
           maxLength={GUESS_MAX}
           autoCapitalize="none"

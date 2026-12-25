@@ -100,3 +100,25 @@ for (const [title, selectedGame, start, wordOf] of [
     expect(await roomOf(anna.page)).toMatchObject({ phase: 'lobby', selectedGame });
   });
 }
+
+for (const [title, start] of [['La Catena', startCatena], ['Il Filo Comune', startFilo]] as const) {
+  test(`${title}: a word stays in the field when the room changes while it is typed`, async ({ stage }) => {
+    const { host, anna, bruno } = await stage.party();
+    await start(host.page);
+    for (const { page } of [anna, bruno]) {
+      const field = page.getByLabel('La tua parola');
+      await expect(field).toBeVisible();
+      // The new state of the room lands in the same instant as the letter, before the page has read it.
+      await page.evaluate(() => {
+        const store = window.telequiz as unknown as { setState(change: object): void };
+        document.addEventListener('input', () => store.setState({ room: { ...window.telequiz.getState().room } }), true);
+      });
+      await field.pressSequentially('sbagliata');
+      await expect(field).toHaveValue('sbagliata');
+      await button(page, 'Invia').click();
+      await expect(page.getByRole('status')).toContainText('“sbagliata” non è giusta');
+      await expect(field).toHaveValue('');
+      await expect(field).toBeFocused();
+    }
+  });
+}
