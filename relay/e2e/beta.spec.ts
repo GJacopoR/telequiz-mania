@@ -64,6 +64,9 @@ test('the lobby still fits while a team has nobody, and with two long names in o
   const ettore = await stage.guest('chrome', link, 'Nonno Ettore');
   await joinTeam(ettore.page, 'Squadra Fucsia');
   await expectFits(host.page, 'two long names in a team', DESKTOP);
+  // The font of the system changes from a device to another, and some are much wider than on a Mac.
+  await host.page.addStyleTag({ content: 'body { font-family: Verdana, "DejaVu Sans", sans-serif }' });
+  await expectFits(host.page, 'two long names in a team, with a wide font', DESKTOP);
 });
 
 test('the production pages play a match, without anything of the trial environment', async ({ browsers }, info) => {
