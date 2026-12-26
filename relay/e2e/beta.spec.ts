@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { DESKTOP, expectFits, PORTRAIT } from '../../e2e/fit';
-import { answer, answers, button, readCode, roomCode, startMatch } from '../../e2e/fixtures';
+import { DESKTOP, expectFits, PORTRAIT, ROTATED } from '../../e2e/fit';
+import { answer, answers, button, joinTeam, readCode, roomCode, startMatch } from '../../e2e/fixtures';
 import { wait } from './raw';
 import { entryOf, expect, expectInSync, quizOf, Relay, roomOf, Site, Stage, test, type Device } from './stage';
 
@@ -35,6 +35,32 @@ test('the lobby and the home page say what the beta needs, and what it cannot re
 
   await host.page.goto(host.wire.url);
   await expect(note(host.page)).toContainText('Serve Internet');
+});
+
+test('the lobby still fits while a team has nobody', async ({ stage }) => {
+  const host = await stage.host();
+  const link = await stage.link(host);
+  await button(host.page, 'Squadre').click();
+  const anna = await stage.guest('chrome', link, 'Zia Giuseppina');
+  const notice = host.page.getByText('Serve almeno un giocatore in linea per squadra.');
+  for (const format of ['Torneo', 'Partita']) {
+    await button(host.page, format).click();
+    await expect(notice).toBeVisible();
+    await expectFits(host.page, `${format}, one team only`, DESKTOP);
+    await expect(host.page.getByRole('region', { name: 'Squadra Turchese' })).toBeInViewport({ ratio: 0.95 });
+  }
+  // On a phone on its side the page scrolls down, never sideways.
+  for (const [width, height] of ROTATED) {
+    await host.page.setViewportSize({ width, height });
+    expect(await host.page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+  await host.page.setViewportSize({ width: 1366, height: 650 });
+  // The note comes back with the second team.
+  await expect(note(host.page).filter({ visible: true })).toHaveCount(0);
+  await joinTeam(anna.page, 'Squadra Fucsia');
+  await stage.guest('chrome', link, 'Marco');
+  await expect(notice).toHaveCount(0);
+  await expect(note(host.page).filter({ visible: true })).toHaveCount(1);
 });
 
 test('the production pages play a match, without anything of the trial environment', async ({ browsers }, info) => {

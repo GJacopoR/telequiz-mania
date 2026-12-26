@@ -94,10 +94,11 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
   const { players, mode, format, lineup, selectedGame, matchLength, code } = room;
   const isTournament = format === 'torneo';
   const isReady = canStart(mode, players);
+  const isTeamMissing = players.length > 0 && !isReady;
   const title = (
     <h2 className="pop-text font-display text-3xl">
       Giocatori <span className="text-gold">{players.length}</span>
-      {players.length > 0 && !isReady && (
+      {isTeamMissing && (
         <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
       )}
     </h2>
@@ -148,10 +149,10 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
           {import.meta.env.MODE === 'relay' ? (
-            // Beside the title on a TV: a row of its own would push the players off the screen.
+            // Beside the title on a TV: a row of its own would push the players off the screen. There is no room for it next to the notice.
             <div className="flex items-center gap-5">
               {title}
-              <BetaNote className="hidden min-w-0 flex-1 wide:block" />
+              {!isTeamMissing && <BetaNote className="hidden min-w-0 flex-1 wide:block" />}
             </div>
           ) : (
             title
