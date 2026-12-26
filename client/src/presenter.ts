@@ -35,18 +35,53 @@ function pick(lines: string[]): string {
   return lines[i];
 }
 
-const FIRST = ['Si comincia! Ecco la prima domanda.', 'Benvenuti in studio! Prima domanda.'];
-const NEXT = ['Ecco la prossima domanda!', 'Si continua!', 'Andiamo avanti!', 'Pronti? Si riparte!', 'Occhio a questa!'];
-const LAST = ['Attenzione, ultima domanda della partita!', 'Ci siamo, è l’ultima domanda!'];
+const FIRST = [
+  'Si comincia! Ecco la prima domanda.',
+  'Benvenuti in studio! Prima domanda.',
+  'Divano comodo? Ecco la prima domanda.',
+  'Telefoni alla mano: prima domanda!',
+];
+const NEXT = [
+  'Ecco la prossima domanda!',
+  'Si continua!',
+  'Andiamo avanti!',
+  'Pronti? Si riparte!',
+  'Occhio a questa!',
+  'Sotto con la prossima!',
+  'Ne arriva un’altra!',
+  'Orecchie aperte!',
+  'Pronti con i telefoni!',
+  'Questa mi piace!',
+];
+const LAST = [
+  'Attenzione, ultima domanda della partita!',
+  'Ci siamo, è l’ultima domanda!',
+  'Gran finale: ecco l’ultima domanda!',
+  'Ultima domanda: diamo il massimo!',
+];
 
 // Jokes: each one at most once per match, and only if the whole line fits before the next screen.
-const ALL_RIGHT = ['Nessun errore, complimenti!', 'En plein! Che spettacolo!', 'Tutti giusti! Che cervelloni!', 'Risposta perfetta per tutti!'];
+const ALL_RIGHT = [
+  'Nessun errore, complimenti!',
+  'En plein! Che spettacolo!',
+  'Tutti giusti! Che cervelloni!',
+  'Risposta perfetta per tutti!',
+  'Siete in gran forma!',
+  'Promozione sul campo!',
+  'Da dieci e lode!',
+  'Qui ci vuole un applauso!',
+];
 const SOME_RIGHT = [
   'Complimenti a chi l’ha presa!',
   'Questa era insidiosa!',
   'Non era facile!',
   'Bel colpo per chi l’ha indovinata!',
   'Domanda furbetta, eh?',
+  'Che intuito, complimenti!',
+  'Qui c’è del talento!',
+  'Questa era da esperti!',
+  'Inchino a chi la sapeva!',
+  'Memoria di ferro!',
 ];
 const NONE_RIGHT = [
   'Ahi ahi, stavolta nessuno!',
@@ -54,6 +89,11 @@ const NONE_RIGHT = [
   'Ci rifacciamo alla prossima!',
   'Difficile anche per me, e ho le risposte!',
   'Domanda tosta: la teniamo per i campioni!',
+  'Capita anche ai campioni!',
+  'Si impara giocando!',
+  'Da oggi la sappiamo!',
+  'Roba da professori!',
+  'Questa era tremenda!',
 ];
 // They say nothing about how far apart the players are.
 const RACE = [
@@ -61,22 +101,47 @@ const RACE = [
   'Occhio, lassù: dietro si stanno scaldando!',
   'Qui non si annoia nessuno!',
   'È ancora tutto da giocare!',
+  'Tenetevi forte, può succedere di tutto!',
+  'Che ritmo, mi gira la testa!',
+  'Si sente il rumore dei cervelli in moto!',
+  'Bella gara, avanti così!',
 ];
-const TEAM_RACE = ['Che sfida tra Fucsia e Turchese!', 'Squadre, fate gruppo: si vince insieme!'];
+const TEAM_RACE = [
+  'Che sfida tra Fucsia e Turchese!',
+  'Squadre, fate gruppo: si vince insieme!',
+  'Squadre, un bel grido di battaglia!',
+  'Datevi il cinque, squadre: ve lo meritate!',
+];
 const ABOUT_TELIO = [
   'Io intanto mi sistemo la cravatta.',
   'Che emozione, mi tremano le sopracciglia!',
   'Faccio il tifo per tutti, giuro!',
   'Un sorso d’acqua e si riparte!',
   'Se giocassi anch’io, sarei ultimo!',
+  'Io prendo appunti, non si sa mai.',
+  'Mi sono emozionato: chi ha un fazzoletto?',
+  'Quasi quasi faccio la ola da solo!',
+  'Qualcuno mi tiene da parte una fetta di torta?',
+  'Che bella compagnia, resto volentieri!',
 ];
 const PODIUM = [
   'Che partita! Sono senza parole… quasi.',
   'Applausi anche a chi tifava dal divano!',
   'Grazie, siete un pubblico fantastico!',
   'Il vero premio è aver giocato insieme!',
+  'E adesso la foto ricordo: un bel sorriso!',
+  'Che bella sfida, la racconterò ai nipoti!',
+  'Io non mi muovo: vi aspetto per la prossima!',
+  'Ora, chi porta i pasticcini?',
 ];
-const BETWEEN_GAMES = ['Il torneo si scalda!', 'Gioco nuovo, tutto può cambiare!', 'Chi è indietro può ancora rimontare!'];
+const BETWEEN_GAMES = [
+  'Il torneo si scalda!',
+  'Gioco nuovo, tutto può cambiare!',
+  'Chi è indietro può ancora rimontare!',
+  'Sgranchitevi le dita, si ricomincia!',
+  'Un bel respiro, e si continua!',
+  'Il bello deve ancora venire!',
+];
 export const JOKES = [ALL_RIGHT, SOME_RIGHT, NONE_RIGHT, RACE, TEAM_RACE, ABOUT_TELIO, PODIUM, BETWEEN_GAMES].flat();
 
 // Each step is read after its sound.
@@ -171,15 +236,60 @@ function winnerLine({ standings, teams }: Scoreboard) {
     : `Finale in parità! Vincono ${joinNames(winners)} con ${points(score)}! Un bell’applauso!`;
 }
 
-const FIRST_WORD = ['Si comincia! Ecco la prima catena.', 'Benvenuti in studio! Prima catena.'];
-const NEXT_WORD = ['Nuova catena!', 'Andiamo avanti!', 'Prossimo anello!', 'E adesso?'];
-const LAST_WORD = ['Attenzione, ultima catena!', 'Ci siamo, è l’ultima catena!'];
-const HINT = ['Un aiuto per tutti!', 'Ecco una lettera in regalo!', 'Forza, un’altra lettera!'];
+const FIRST_WORD = [
+  'Si comincia! Ecco la prima catena.',
+  'Benvenuti in studio! Prima catena.',
+  'Telefoni pronti? Prima catena!',
+  'Si parte con la prima catena!',
+];
+const NEXT_WORD = [
+  'Nuova catena!',
+  'Andiamo avanti!',
+  'Prossimo anello!',
+  'E adesso?',
+  'Eccone un’altra!',
+  'Avanti con la prossima!',
+  'Colleghiamo le parole!',
+  'Vediamo questa!',
+];
+const LAST_WORD = [
+  'Attenzione, ultima catena!',
+  'Ci siamo, è l’ultima catena!',
+  'Gran finale con l’ultima catena!',
+  'Ultima catena: diamo il massimo!',
+];
+const HINT = [
+  'Un aiuto per tutti!',
+  'Ecco una lettera in regalo!',
+  'Forza, un’altra lettera!',
+  'Vi do una mano io!',
+  'Ehi, guardate lo schermo!',
+  'Questa lettera la offro io!',
+];
 
-const FIRST_THREAD = ['Si comincia! Primo filo.', 'Benvenuti in studio! Ecco il primo filo.'];
-const NEXT_THREAD = ['Nuovo filo!', 'Andiamo avanti!', 'Un altro filo da tirare!', 'E adesso?'];
-const LAST_THREAD = ['Attenzione, ultimo filo!', 'Ci siamo, è l’ultimo filo!'];
-const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!'];
+const FIRST_THREAD = [
+  'Si comincia! Primo filo.',
+  'Benvenuti in studio! Ecco il primo filo.',
+  'Divano comodo? Ecco il primo filo.',
+  'Si parte con il primo filo!',
+];
+const NEXT_THREAD = [
+  'Nuovo filo!',
+  'Andiamo avanti!',
+  'Un altro filo da tirare!',
+  'E adesso?',
+  'Riprendiamo il filo!',
+  'Avanti col prossimo!',
+  'Occhi aperti!',
+  'Vediamo questo!',
+];
+const LAST_THREAD = [
+  'Attenzione, ultimo filo!',
+  'Ci siamo, è l’ultimo filo!',
+  'Gran finale con l’ultimo filo!',
+  'Ultimo filo: diamo il massimo!',
+];
+const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!', 'Vi passo un indizio!', 'Un indizio in regalo!'];
 
 function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
