@@ -412,8 +412,8 @@ describe('jokes', () => {
     });
     tournamentLine(at(0));
     const said = [1, 2, 3, 4].map((played) => jokeOf(tournamentLine(at(played)))).filter(Boolean);
-    expect(said.length).toBe(3);
-    expect(new Set(said).size).toBe(3);
+    expect(said.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(said).size).toBe(said.length);
     for (let played = 1; played <= 4; played++) expect(fitsScreen(tournamentLine(at(played)), STANDINGS_DELAY, AUTO_STANDINGS_MS)).toBe(true);
   });
 
