@@ -32,9 +32,9 @@ describe('the presenter is only called Telio', () => {
     const lines = [...JOKES];
     for (const gameId of ids) {
       for (const mode of ['solo', 'squadre'] as GameMode[]) {
-        lines.push(introLine({ id: 1, kind: 'opening', gameId, lineup: null, number: null }, mode));
-        lines.push(introLine({ id: 1, kind: 'opening', gameId, lineup: ids, number: null }, mode));
-        lines.push(introLine({ id: 1, kind: 'rules', gameId, lineup: null, number: 2 }, mode));
+        lines.push(introLine({ id: 1, kind: 'opening', gameId, lineup: null, number: null, isTimed: true }, mode));
+        lines.push(introLine({ id: 1, kind: 'opening', gameId, lineup: ids, number: null, isTimed: true }, mode));
+        lines.push(introLine({ id: 1, kind: 'rules', gameId, lineup: null, number: 2, isTimed: true }, mode));
       }
     }
     expect(lines.filter((line) => OLD_NAME.test(line))).toEqual([]);

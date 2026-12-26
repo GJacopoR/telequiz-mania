@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, correctIndex, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, threadOf } from '../../e2e/fixtures';
+import { answer, answers, button, correctIndex, expectSameQuestion, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, threadOf } from '../../e2e/fixtures';
 import { createSealer, toBytes } from '../../client/src/relay/crypto';
 import { expect, expectInSync, note, quizOf, roomOf, stateOf, test } from './stage';
 
@@ -39,6 +39,41 @@ for (const [round, questions] of [5, 5, 10].entries()) {
     note(`quiz da ${questions}: messaggi al relay ${frames.reduce((a, b) => a + b)} (host ${frames[0]})`);
   });
 }
+
+test('20 questions without a time limit, hosted by a page, up to the podium', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  await startMatch(host.page, 20);
+  await expect(host.page.getByText('Senza tempo: si va avanti quando avete risposto tutti')).toBeVisible();
+  await expect(bruno.page.getByText('Senza tempo: rispondi con calma')).toBeVisible();
+
+  // Longer than a normal question lasts. Meanwhile a phone that has answered loses its line, and its answer stays.
+  await answer(anna.page, 'right');
+  await expect.poll(async () => (await quizOf(host.page)).answeredIds).toHaveLength(1);
+  anna.wire.cut();
+  await host.page.waitForTimeout(21_000);
+  expect(await quizOf(host.page)).toMatchObject({ step: 'question', index: 0, isTimed: false, endsAt: null });
+  anna.wire.restore();
+  await expectInSync(host.page, [anna.page, bruno.page], 30_000);
+  await answer(bruno.page, 'right');
+  await expect.poll(async () => (await quizOf(host.page)).results?.map((r: any) => r.points)).toEqual([1, 1]);
+  await button(host.page, 'Prossima domanda').click();
+
+  // Nobody answers, and the host closes the question.
+  await expect(host.page.getByText('Domanda 2/20')).toBeVisible();
+  await button(host.page, 'Chiudi domanda').click();
+  await expect(anna.page.getByRole('heading', { name: 'Nessuna risposta' })).toBeVisible();
+  await button(host.page, 'Prossima domanda').click();
+
+  for (let i = 3; i <= 20; i++) {
+    await expect(host.page.getByText(`Domanda ${i}/20`)).toBeVisible();
+    await expectSameQuestion(host.page, [anna.page, bruno.page]);
+    await Promise.all([answer(anna.page, 'right'), answer(bruno.page, i % 2 ? 'wrong' : 'right')]);
+    await button(host.page, i === 20 ? 'Vai al podio' : 'Prossima domanda').click();
+  }
+  await expect.poll(async () => (await quizOf(host.page)).step).toBe('finished');
+  await expectInSync(host.page, [anna.page, bruno.page]);
+  expect((await quizOf(anna.page)).standings.map((s: any) => [s.nickname, s.score, s.rank])).toEqual([['Anna Prova', 19, 1], ['Bruno Prova', 10, 2]]);
+});
 
 test('nothing readable crosses the relay, or stays on its disk', async ({ stage }) => {
   const { host, link, anna, bruno } = await stage.party();

@@ -1,4 +1,4 @@
-import { CURIOSITY, QUIZ_REVEAL_MS, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
+import { CURIOSITY, QUIZ_REVEAL_MS, isUntimed, type OwnMove, type Question, type QuizState } from '@telequiz/shared';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/quiz.json';
 import { drawFresh, interleave, pickVaried, shuffle } from './draw';
@@ -25,6 +25,7 @@ function shuffleOptions(question: BankQuestion): BankQuestion {
 }
 
 export class Quiz extends BaseGame<{ choice: number; points: number }> {
+  readonly isTimed: boolean;
   private index = -1;
   private readonly questions: BankQuestion[];
 
@@ -36,6 +37,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
     onTimer: () => void,
   ) {
     super(getPlayers, onTimer);
+    this.isTimed = !isUntimed('quiz', count);
     const available = (bank as BankQuestion[]).filter(({ id }) => !blacklist.has('quiz', id));
     const played = history.of('quiz');
     // Half of the match is Curiosità, as long as there are enough of them.
@@ -58,6 +60,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   toState(): QuizState {
     const base = {
       kind: 'quiz' as const,
+      isTimed: this.isTimed,
       index: this.index,
       total: this.questions.length,
       standings: this.standings(),
@@ -67,7 +70,8 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
     const question = { category, text, options };
 
     if (this.step === 'round') {
-      return { ...base, step: 'question', question, ...this.timing(), answeredIds: [...this.moves.keys()] };
+      const timing = this.isTimed ? this.timing() : { endsAt: null, durationMs: null, serverNow: Date.now() };
+      return { ...base, step: 'question', question, ...timing, answeredIds: [...this.moves.keys()] };
     }
     if (this.step === 'reveal') {
       const results = this.results.map(({ playerId, move }) => ({
@@ -99,7 +103,8 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
 
     const locked = this.moves.get(playerId);
     if (locked) return locked.choice;
-    this.moves.set(playerId, { choice, points: choice === correctIndex ? this.speedPoints() : 0 });
+    const prize = this.isTimed ? this.speedPoints() : 1;
+    this.moves.set(playerId, { choice, points: choice === correctIndex ? prize : 0 });
     this.revealIfComplete();
     return choice;
   }
@@ -123,7 +128,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   private startQuestion() {
     this.index++;
     this.history.mark('quiz', this.questions[this.index].id);
-    this.startRound(QUESTION_MS);
+    this.startRound(this.isTimed ? QUESTION_MS : null);
   }
 
   private isLast() {

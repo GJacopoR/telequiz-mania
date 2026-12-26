@@ -184,8 +184,14 @@ export async function correctIndex(phone: Page) {
   return options.indexOf(question.options[question.correctIndex]);
 }
 
+// A phone that lags behind still shows the old question: its answer would be worked out from that one, and tapped on the new one.
+export async function expectSameQuestion(host: Page, phones: Page[]) {
+  const question = (await host.getByRole('heading', { level: 1 }).textContent())!;
+  for (const phone of phones) await expect(phone.getByRole('heading', { level: 1 })).toHaveText(question);
+}
+
 export async function startMatch(host: Page, questions = 5) {
-  await button(host, new RegExp(`^${questions}$`)).click();
+  await button(host, questions === 20 ? '20 domande · Senza tempo' : new RegExp(`^${questions}$`)).click();
   await button(host, 'Inizia partita').click();
   await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
 }

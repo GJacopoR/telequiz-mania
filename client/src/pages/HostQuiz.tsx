@@ -5,7 +5,7 @@ import { OPTIONS, OptionBadge } from '../components/options';
 import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
 import { TeamChips } from '../components/TeamChips';
-import { TimerBar } from '../components/Timer';
+import { NoTimeLimit, TimerBar } from '../components/Timer';
 import { usePresenter } from '../speech';
 import { nextStep, skipTimer, useStore } from '../store';
 
@@ -67,15 +67,17 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
         ) : (
           <>
             <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
-              Salta il tempo
+              {quiz.isTimed ? 'Salta il tempo' : 'Chiudi domanda'}
             </Button>
             <FlagButton index={index} />
           </>
         )
       }
     >
-      {quiz.step === 'question' ? (
+      {quiz.step === 'question' && quiz.endsAt !== null && quiz.durationMs !== null ? (
         <TimerBar endsAt={quiz.endsAt} durationMs={quiz.durationMs} />
+      ) : quiz.step === 'question' ? (
+        <NoTimeLimit>Senza tempo: si va avanti quando avete risposto tutti</NoTimeLimit>
       ) : (
         <div className="h-4 shrink-0 short:h-3" />
       )}

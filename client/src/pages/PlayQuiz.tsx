@@ -1,21 +1,21 @@
 import type { QuestionStep, RevealStep, Standing } from '@telequiz/shared';
 import { OPTIONS, OptionBadge } from '../components/options';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
-import { TimerBar, useSecondsLeft } from '../components/Timer';
+import { NoTimeLimit, TimerBar, useSecondsLeft } from '../components/Timer';
 import { playerAnswer, useMyTeam, useStore } from '../store';
 
 export function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
   const { question, index, endsAt, durationMs } = quiz;
   const choice = useStore((s) => (s.own?.kind === 'quiz' ? s.own.choice : null));
   const online = useStore((s) => s.online);
-  const seconds = useSecondsLeft(endsAt);
+  const seconds = useSecondsLeft(endsAt ?? Infinity);
   const isOpen = choice === null && seconds > 0;
   const message = choice !== null ? 'Risposta inviata — in attesa…' : isOpen ? 'Scegli la risposta' : 'Tempo scaduto';
 
   return (
     <div className="-mx-2 flex min-h-0 flex-1 flex-col gap-3 tight:gap-2 short:mx-0 short:gap-1.5">
-      <PlayerBar me={me} seconds={seconds} message={message} />
-      <TimerBar endsAt={endsAt} durationMs={durationMs} />
+      <PlayerBar me={me} seconds={endsAt === null ? undefined : seconds} message={message} />
+      {endsAt !== null && durationMs !== null ? <TimerBar endsAt={endsAt} durationMs={durationMs} /> : <NoTimeLimit>Senza tempo: rispondi con calma</NoTimeLimit>}
       <h1
         className={`shrink-0 animate-rise rounded-2xl border-[3px] border-ink bg-cream px-3 py-2 text-center font-extrabold leading-tight text-ink short:py-1 short:text-base short:leading-tight ${
           question.text.length > 50 ? 'text-lg tight:text-base tight:leading-tight' : 'text-xl tight:text-lg tight:leading-tight'
@@ -63,5 +63,5 @@ export function QuizFeedback({ quiz, me }: { quiz: RevealStep; me: Standing }) {
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima domanda." />;
   if (result.points > 0) return <Panel color="bg-emerald text-white" title="Risposta esatta!" text={`+${result.points} pt`} note={note} detail={quiz.curiosita} big />;
   if (result.choice !== null) return <Panel color="bg-red text-white" title="Risposta errata" text={`Era ${solution}`} note={note} detail={quiz.curiosita} />;
-  return <Panel color="bg-amber text-ink" title="Tempo scaduto" text={`Era ${solution}`} note={note} detail={quiz.curiosita} />;
+  return <Panel color="bg-amber text-ink" title={quiz.isTimed ? 'Tempo scaduto' : 'Nessuna risposta'} text={`Era ${solution}`} note={note} detail={quiz.curiosita} />;
 }

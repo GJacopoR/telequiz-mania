@@ -4,12 +4,13 @@ import {
   AUTO_STANDINGS_MS,
   GAMES,
   JOKE_EXTRA_MS,
-  MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
   TEAMS,
   canStart,
+  isUntimed,
   isValidNickname,
   normalizeNickname,
+  singleMatchLengths,
   type GameId,
   type GameMode,
   type Intro,
@@ -161,6 +162,7 @@ export class Room {
     if (existing) {
       // The new token locks out the device that held this nickname before.
       Object.assign(existing, { nickname, socketId, token: crypto.randomUUID(), hasLeft: false });
+      this.checkUntimed();
       return { ok: true, player: existing };
     }
 
@@ -175,7 +177,21 @@ export class Room {
     if (!player) return null;
     const previousSocketId = player.socketId;
     player.socketId = socketId;
+    this.checkUntimed();
     return { player, previousSocketId };
+  }
+
+  // Everyone dropped, and only those who had already answered come back: without a time limit nothing else would end the question.
+  // The others get the usual time to come back too.
+  private checkUntimed() {
+    if (this.game instanceof Quiz && !this.game.isTimed) this.checkAfterGrace();
+  }
+
+  private checkAfterGrace() {
+    setTimeout(() => {
+      this.game?.revealIfComplete();
+      this.onTimer();
+    }, DROP_GRACE_MS + 50);
   }
 
   markOffline(socketId: string): boolean {
@@ -183,10 +199,7 @@ export class Room {
     if (!player) return false;
     player.socketId = null;
     player.droppedAt = Date.now();
-    setTimeout(() => {
-      this.game?.revealIfComplete();
-      this.onTimer();
-    }, DROP_GRACE_MS + 50);
+    this.checkAfterGrace();
     return true;
   }
 
@@ -232,7 +245,7 @@ export class Room {
   }
 
   setMatchLength(length: number): boolean {
-    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.isPlaying) return false;
+    if (!singleMatchLengths(this.selectedGame).includes(length) || this.isPlaying) return false;
     this.matchLength[this.selectedGame] = length;
     return true;
   }
@@ -432,19 +445,19 @@ export class Room {
     this.intro = { state: { ...intro, id: ++this.introCount }, entry, timer };
   }
 
-  private opening({ gameId }: LineupEntry): Omit<Intro, 'id'> {
+  private opening({ gameId, length }: LineupEntry): Omit<Intro, 'id'> {
     this.hasOpened = true;
     // In a tournament each game explains itself when it starts.
     if (!this.tournament) this.explained.add(gameId);
     const lineup = this.tournament ? this.lineup.map((e) => e.gameId) : null;
-    return { kind: 'opening', gameId, lineup, number: null };
+    return { kind: 'opening', gameId, lineup, number: null, isTimed: !isUntimed(gameId, length) };
   }
 
-  private rules({ gameId }: LineupEntry): Omit<Intro, 'id'> | null {
+  private rules({ gameId, length }: LineupEntry): Omit<Intro, 'id'> | null {
     if (this.explained.has(gameId)) return null;
     this.explained.add(gameId);
     const number = this.tournament ? this.tournament.toRecord().played + 1 : null;
-    return { kind: 'rules', gameId, lineup: null, number };
+    return { kind: 'rules', gameId, lineup: null, number, isTimed: !isUntimed(gameId, length) };
   }
 
   // A skip also skips the rules of the game that follows.

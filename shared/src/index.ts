@@ -65,14 +65,25 @@ export interface Intro {
   lineup: PlayableGameId[] | null;
   // The game's place in the tournament, for its rules.
   number: number | null;
+  // False for the quiz without a time limit.
+  isTimed: boolean;
 }
 
-// Choices offered in the lobby: questions for the quiz, words for the catena.
+// Lengths of a game, in a single match or in a tournament: questions for the quiz, words for the others.
 export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
   quiz: [5, 10, 15],
   catena: [5, 10, 15],
   filo: [3, 5, 8],
 };
+
+// A quiz of this many questions has no time limit, and a right answer is worth one point. Only for a single match.
+export const UNTIMED_QUIZ_LENGTH = 20;
+
+// Choices offered in the lobby for a single match.
+export const singleMatchLengths = (gameId: PlayableGameId): readonly number[] =>
+  gameId === 'quiz' ? [...MATCH_LENGTHS.quiz, UNTIMED_QUIZ_LENGTH] : MATCH_LENGTHS[gameId];
+
+export const isUntimed = (gameId: PlayableGameId, length: number) => gameId === 'quiz' && length === UNTIMED_QUIZ_LENGTH;
 
 export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole', filo: 'parole' };
 
@@ -138,12 +149,17 @@ export interface Timing {
 
 interface QuizBase extends Scoreboard {
   kind: 'quiz';
+  // Without a time limit, a question ends when everyone present has answered, or when the host closes it.
+  isTimed: boolean;
   index: number;
   total: number;
 }
 
-export interface QuestionStep extends QuizBase, Timing {
+export interface QuestionStep extends QuizBase, Omit<Timing, 'endsAt' | 'durationMs'> {
   step: 'question';
+  // Null without a time limit.
+  endsAt: number | null;
+  durationMs: number | null;
   question: Question;
   answeredIds: string[];
 }

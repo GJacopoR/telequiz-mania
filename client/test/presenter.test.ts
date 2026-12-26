@@ -34,15 +34,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', isTimed: true, step: 'question', index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
+  kind: 'quiz', isTimed: true, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list, teams: null });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', isTimed: true, step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState | CatenaState | FiloState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
@@ -126,6 +126,7 @@ describe('podium', () => {
     expect(presenterLine(ranking('finished', standings(['Anna', 3000, 1], ['Bruno', 3000, 1])))).toContain('Vincono Anna e Bruno');
     expect(presenterLine(ranking('finished', standings(['Anna', 0, 1])))).toContain('Nessun punto');
     expect(presenterLine(ranking('finished', []))).toContain('Partita finita');
+    expect(presenterLine(ranking('finished', standings(['Anna', 1, 1], ['Bruno', 0, 2])))).toContain('Vince Anna con 1 punto!');
   });
 });
 
@@ -298,7 +299,7 @@ describe('filo', () => {
 
 describe('opening', () => {
   const seconds = (line: string) => line.length / 14;
-  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null });
+  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true });
   const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
 
   it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
@@ -314,6 +315,17 @@ describe('opening', () => {
     expect(introLine(opening('filo'), 'solo')).toContain('cinque indizi');
   });
 
+  it('never says that speed counts when the quiz has no time limit', () => {
+    for (const mode of ['solo', 'squadre'] as const) {
+      const line = introLine({ ...opening('quiz'), isTimed: false }, mode);
+      expect(line).toContain('senza tempo');
+      expect(line).toContain('Ogni risposta giusta vale un punto.');
+      expect(line).not.toMatch(/veloc/);
+      expect(seconds(line)).toBeLessThanOrEqual(20);
+    }
+    expect(introLine({ ...opening('quiz'), kind: 'rules', isTimed: false }, 'solo')).toMatch(/senza tempo.* vale un punto\. Via!$/);
+  });
+
   it('presents the tournament lineup, and leaves the rules to each game', () => {
     expect(introLine(opening('quiz', ['quiz', 'catena', 'quiz']), 'solo')).toContain('in tre giochi: il Quiz, la Catena e ancora il Quiz.');
     for (const lineup of LINEUPS) {
@@ -327,7 +339,7 @@ describe('opening', () => {
   });
 
   it('gives the rules of a game at its start, with its number in a tournament', () => {
-    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number });
+    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true });
     expect(introLine(rules('filo', 2), 'solo')).toMatch(/^Gioco 2: il Filo Comune\. Cinque indizi.* Via!$/);
     expect(introLine(rules('catena', null), 'solo')).toMatch(/^Si cambia gioco: la Catena di Parole\. /);
   });

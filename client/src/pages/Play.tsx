@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { GAMES, MATCH_UNITS, NICKNAME_MAX, ROOM_CODE_LENGTH, type Intro, type RoomState } from '@telequiz/shared';
+import { GAMES, MATCH_UNITS, NICKNAME_MAX, ROOM_CODE_LENGTH, isUntimed, type Intro, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
 import { GameIcon } from '../components/GameIcon';
 import { Logo } from '../components/Logo';
@@ -131,6 +131,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
   const game = GAMES.find((g) => g.id === room.selectedGame)!;
   const isTeamGame = room.mode === 'squadre';
   const isTournament = room.format === 'torneo';
+  const length = room.matchLength[room.selectedGame];
   const icons = isTournament ? room.lineup.map((entry) => entry.gameId) : [game.id];
 
   return (
@@ -156,7 +157,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
           </div>
           <p className={`text-lg leading-tight text-plum ${isTeamGame ? 'short:hidden' : ''}`}>Gioco scelto</p>
           <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{isTournament ? 'Torneo' : game.title}</p>
-          <p className="text-lg leading-tight text-plum">{isTournament ? `${room.lineup.length} giochi` : `${room.matchLength[room.selectedGame]} ${MATCH_UNITS[room.selectedGame]}`}</p>
+          <p className="text-lg leading-tight text-plum">{isTournament ? `${room.lineup.length} giochi` : `${length} ${MATCH_UNITS[room.selectedGame]}${isUntimed(room.selectedGame, length) ? ' · Senza tempo' : ''}`}</p>
         </section>
         {!isTeamGame && (
           <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>

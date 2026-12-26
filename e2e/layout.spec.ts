@@ -39,6 +39,23 @@ for (const presenter of [false, true]) {
   });
 }
 
+test('screens without a time limit fit', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await expectFits(host, 'lobby', [[390, 720], ...DESKTOP]);
+  await host.setViewportSize({ width: 1366, height: 650 });
+  await button(host, 'Presentatore: OFF').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await button(host, '20 domande · Senza tempo').click();
+  await expect(phone.getByText('20 domande · Senza tempo')).toBeVisible();
+  await expectFits(phone, 'lobby', [...PORTRAIT, ...ROTATED]);
+  await startMatch(host, 20);
+  await expect(answers(phone)).toHaveCount(4);
+  for (const page of [host, phone]) await page.getByRole('heading', { level: 1 }).evaluate((el, text) => (el.textContent = text), LONG_QUESTION);
+  await answers(phone).locator('span:last-child').evaluateAll((els, texts) => els.forEach((el, i) => (el.textContent = texts[i])), LONG_OPTIONS);
+  await expectFits(host, 'question', [[390, 720], ...HOST_SIZES]);
+  await expectFits(phone, 'question', [...PORTRAIT, ...ROTATED]);
+});
+
 test('player match screens fit in both orientations', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
   const phone = await game.join(host, 'Zia Giuseppina');
@@ -425,6 +442,7 @@ test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
 
 for (const { name, start, length } of [
   { name: 'quiz', start: startMatch, length: 15 },
+  { name: 'untimed quiz', start: startMatch, length: 20 },
   { name: 'catena', start: startCatena, length: 15 },
   { name: 'filo', start: startFilo, length: 8 },
 ]) {
