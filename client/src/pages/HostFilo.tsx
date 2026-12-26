@@ -7,6 +7,7 @@ import { TeamChips } from '../components/TeamChips';
 import { Telio } from '../components/Telio';
 import { TimerBar } from '../components/Timer';
 import { WordSlots } from '../components/WordSlots';
+import { raceWinner } from '../race';
 import { usePresenter } from '../speech';
 import { askHint, nextStep, skipTimer, useStore } from '../store';
 
@@ -32,7 +33,8 @@ function ThreadView({ game, players }: { game: ClueStep | ThreadRevealStep; play
   const reveal = game.step === 'reveal' ? game : null;
   const shown = reveal ? FILO_CLUES : game.step === 'clue' ? game.clues.length : 0;
   const solved = reveal ? reveal.results.filter((r) => r.points > 0).length : 0;
-  const mood = !reveal ? 'neutral' : solved * 2 >= reveal.results.length || (game.teams && solved > 0) ? 'happy' : 'surprised';
+  const winner = reveal?.isRace && raceWinner(reveal);
+  const mood = !reveal ? 'neutral' : solved * 2 >= reveal.results.length || winner ? 'happy' : 'surprised';
 
   return (
     <Stage
@@ -56,6 +58,8 @@ function ThreadView({ game, players }: { game: ClueStep | ThreadRevealStep; play
               </>
             ) : game.teams ? (
               <TeamChips>{(teamId) => `+${game.teams!.find((t) => t.teamId === teamId)!.gained}`}</TeamChips>
+            ) : winner ? (
+              <span>{`Primo: ${winner.nickname}`}</span>
             ) : (
               <span>{solved === 0 ? 'Nessuno ha indovinato' : `Indovinata da ${solved}`}</span>
             )}

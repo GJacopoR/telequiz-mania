@@ -119,6 +119,15 @@ Every item also has:
 
 A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
 
+## Settings
+
+"Impostazioni" in the lobby opens two choices, which hold for every game of a match or a tournament and cannot change while one is in progress. The button says what is chosen.
+
+- **Chi fa punti:**
+  - "Rispondono tutti", the usual one: everyone can answer until the round ends, and speed gives more points. A team scores the average of its members.
+  - "Vince il primo", a race: the first right answer takes the points, all of them for the team, and ends the round. In the quiz a wrong answer leaves out only the player who gave it, until the next question.
+- **Aspetta Telio:** only in the quiz, and only with the presenter on. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
+
 ## Quiz
 
 Every question has four answers, and the first one a player gives counts. The rules are in `server/src/quiz.ts`.
@@ -138,9 +147,9 @@ They do not change until the next round, whoever comes or goes. A player who lea
 
 "Squadre" in the lobby splits the players into two fixed teams, Squadra Fucsia and Squadra Turchese. Players can switch on their phones until the match starts, and late ones join the smaller team. Each team needs at least one connected player to start.
 
-- **Quiz:** a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-question, count only if they answered.
+- **Score:** in every game a team scores the average of its members' points. Connected members who do not answer count as 0. Members who are offline, or came in mid-round, count only if they answered.
+- **In a race** ("Vince il primo", see Settings) the first right answer scores for the whole team, and the other one gets nothing.
 - **MVP:** the player with the most personal points, shown on the podium.
-- **La Catena di Parole** and **Il Filo Comune:** teams race for each word. See below.
 
 ## Tournament
 
@@ -163,7 +172,7 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 - **Score:** `max(200, 1000 + 500 × time left − min(800, 100 × wrong guesses))`, or 0 if not solved.
 - **Wrong guesses:** each new one shows one more letter, only on that player's phone, up to 75% of the word. Repeated guesses are free. After 12, the player waits for the solution.
 - **Aiuto:** gives everyone one more letter for free, within the same limit.
-- **Teams:** wrong guesses, the limit of 12 and the letters they reveal are shared by the team, and only its phones show them, with the words already tried. The first right guess scores for that team only and ends the word. The solution stays up for 4 seconds instead of 6.
+- **Teams:** everyone plays alone, with their own errors and letters, and the team scores the average. In a race between teams, instead, wrong guesses, the limit of 12 and the letters they reveal are shared by the team, and only its phones show them, with the words already tried. Then the solution stays up for 4 seconds instead of 6.
 - **Length:** never shown or sent before the reveal.
 
 ## Il Filo Comune
@@ -178,7 +187,7 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 - **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone the list shrinks while the player types, so that the input stays above the keyboard.
 - **Aiuto:** shows the next clue to everyone at once.
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
-- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. Each member has a free guess of their own, and the other errors of the whole team count.
+- **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. In a race between teams each member has a free guess of their own, and the other errors of the whole team count.
 - **Tournament:** a hidden word of La Catena or Il Filo Comune never comes back in the same tournament, while there are others to draw.
 
 ## Presenter

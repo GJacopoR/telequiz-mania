@@ -250,7 +250,7 @@ describe('anti-cheat', () => {
           guessWrong('Anna', 3);
           for (let shown = 1; shown <= 5; shown++) {
             expect(Object.keys(clue()).sort()).toEqual(
-              ['clues', 'durationMs', 'endsAt', 'index', 'kind', 'length', 'letter', 'serverNow', 'solvedIds', 'standings', 'step', 'teamWrong', 'teams', 'total', 'wrongGuesses'],
+              ['clues', 'durationMs', 'endsAt', 'index', 'isRace', 'kind', 'length', 'letter', 'serverNow', 'solvedIds', 'standings', 'step', 'teamWrong', 'teams', 'total', 'wrongGuesses'],
             );
             expect(clue().clues).toEqual(thread.clues.slice(0, shown).map((c) => c.word));
             expect(Object.keys(own(anna.id)).sort()).toEqual(['charged', 'isBlocked', 'kind', 'myWrong', 'tried', 'word', 'wrong']);

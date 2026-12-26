@@ -20,9 +20,12 @@ import {
   type Scoreboard,
   type Standing,
   type TeamStanding,
+  type ThreadRevealStep,
   type TournamentState,
+  type WordRevealStep,
 } from '@telequiz/shared';
 import { points } from './points';
+import { raceTeam, raceWinner } from './race';
 import { bestOf, teamOf } from './teams';
 
 const lastPick = new Map<string[], number>();
@@ -182,11 +185,27 @@ function joinNames(group: Standing[]) {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}` : names[0];
 }
 
-function revealLine({ question, correctIndex, picks, results, curiosita }: RevealStep) {
+// Who was first, or their team. Null when nobody was.
+function raceAward(game: RevealStep | WordRevealStep | ThreadRevealStep) {
+  const team = raceTeam(game);
+  if (team) return `Punto alla ${teamOf(team.teamId).name}!`;
+  const winner = raceWinner(game);
+  return winner ? `La prende ${winner.nickname}!` : null;
+}
+
+const raceLine = (game: WordRevealStep | ThreadRevealStep, word: string) => {
+  const award = raceAward(game);
+  return award ? `${word}! ${award}` : `Nessuno! Era ${word}.`;
+};
+
+function revealLine(quiz: RevealStep) {
+  const { question, correctIndex, picks, results, curiosita, isRace } = quiz;
   if (curiosita) return `${question.options[correctIndex]}! ${curiosita}`;
   const right = picks[correctIndex];
   const quips = right === 0 ? NONE_RIGHT : right === results.length ? ALL_RIGHT : SOME_RIGHT;
-  return withJoke(usedJokes, quips, [SPEECH_DELAY.reveal, QUIZ_REVEAL_MS], `La risposta giusta è: ${question.options[correctIndex]}.`);
+  const award = isRace && raceAward(quiz);
+  const answer = award ? `${question.options[correctIndex]}! ${award}` : `La risposta giusta è: ${question.options[correctIndex]}.`;
+  return withJoke(usedJokes, quips, [SPEECH_DELAY.reveal, QUIZ_REVEAL_MS], answer);
 }
 
 function raceJokes({ standings, teams }: Scoreboard) {
@@ -313,11 +332,8 @@ function catenaLine(game: CatenaState): string {
       return `${pick(intro)} Che parola unisce ${game.before} e ${game.after}? Inizia per ${game.prefix[0]}.`;
     }
     case 'reveal': {
-      // Short, because in a team match the next word comes sooner.
-      if (game.teams) {
-        const winner = game.teams.find((t) => t.gained > 0);
-        return winner ? `${game.words[1]}! Punto alla ${teamOf(winner.teamId).name}!` : `Nessuno! Era ${game.words[1]}.`;
-      }
+      // Short, because in a race between teams the next word comes sooner.
+      if (game.isRace) return raceLine(game, game.words[1]);
       const solved = game.results.filter((r) => r.points > 0).length;
       const reaction = solved === 0 ? 'Nessuno! ' : solved === game.results.length ? 'Perfetto! ' : '';
       return `${reaction}Era ${game.words[1]}: ${game.links[0].text}, e poi ${game.links[1].text}.`;
@@ -337,10 +353,7 @@ function filoLine(game: FiloState): string {
     }
     case 'reveal': {
       // The five phrases stay on screen: reading them would take longer than the reveal.
-      if (game.teams) {
-        const winner = game.teams.find((t) => t.gained > 0);
-        return winner ? `${game.word}! Punto alla ${teamOf(winner.teamId).name}!` : `Nessuno! Era ${game.word}.`;
-      }
+      if (game.isRace) return raceLine(game, game.word);
       const solved = game.results.filter((r) => r.points > 0).length;
       if (solved === 0) return `Nessuno! Era ${game.word}.`;
       return `${solved === game.results.length ? 'Perfetto! ' : ''}Era ${game.word}! Indovinata da ${solved}.`;
@@ -388,13 +401,15 @@ const HOW_TO_PLAY: Record<PlayableGameId, string> = {
   filo: 'Oggi si gioca al Filo Comune: cinque indizi, uno alla volta, e una sola parola che li lega tutti. Meno indizi vi servono, più punti fate.',
 };
 const RULES: Record<PlayableGameId, string> = {
-  quiz: 'Quattro risposte per ogni domanda: giusto e veloce vale di più. Via!',
-  catena: 'Trovate la parola che unisce le due sullo schermo: ogni errore costa punti, ma regala una lettera. Via!',
-  filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate. Via!',
+  quiz: 'Quattro risposte per ogni domanda: giusto e veloce vale di più.',
+  catena: 'Trovate la parola che unisce le due sullo schermo: ogni errore costa punti, ma regala una lettera.',
+  filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate.',
 };
 const UNTIMED_HOW_TO_PLAY =
   'Oggi si gioca al Quiz a risposta multipla, senza tempo: quattro risposte per ogni domanda, si sceglie sul telefono. Ogni risposta giusta vale un punto.';
-const UNTIMED_RULES = 'Quattro risposte per ogni domanda, senza tempo: ogni risposta giusta vale un punto. Via!';
+const UNTIMED_RULES = 'Quattro risposte per ogni domanda, senza tempo: ogni risposta giusta vale un punto.';
+// After the rules of any game.
+const RACE_RULE = ' Attenzione: i punti vanno solo al primo che indovina!';
 const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune' };
 const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune' };
 const COUNTS = ['', 'un', 'due', 'tre', 'quattro', 'cinque'];
@@ -406,10 +421,14 @@ function lineupLine(lineup: PlayableGameId[]) {
   return `Oggi c’è il torneo, in ${COUNTS[lineup.length]} giochi: ${list}. In ogni gioco, più in alto arrivate, più punti in classifica.`;
 }
 
-export function introLine({ kind, gameId, lineup, number, isTimed }: Intro, mode: GameMode) {
-  if (kind === 'rules') return `${number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`} ${isTimed ? RULES[gameId] : UNTIMED_RULES}`;
+export function introLine({ kind, gameId, lineup, number, isTimed, isRace }: Intro, mode: GameMode) {
+  const race = isRace ? RACE_RULE : '';
+  if (kind === 'rules') {
+    const title = number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`;
+    return `${title} ${isTimed ? RULES[gameId] : UNTIMED_RULES}${race} Via!`;
+  }
   const teams = mode === 'squadre' ? ` A squadre: ${TEAMS[0].shortName} contro ${TEAMS[1].shortName}!` : '';
-  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY} Pronti? Via!`;
+  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY}${race} Pronti? Via!`;
 }
 
 function tournamentWinner({ standings, teams }: Scoreboard) {

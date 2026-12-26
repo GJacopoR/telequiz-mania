@@ -37,7 +37,7 @@ test('the lobby and the home page say what the beta needs, and what it cannot re
   await expect(note(host.page)).toContainText('Serve Internet');
 });
 
-test('the lobby still fits while a team has nobody', async ({ stage }) => {
+test('the lobby still fits while a team has nobody, and with two long names in one team', async ({ stage }) => {
   const host = await stage.host();
   const link = await stage.link(host);
   await button(host.page, 'Squadre').click();
@@ -61,6 +61,9 @@ test('the lobby still fits while a team has nobody', async ({ stage }) => {
   await stage.guest('chrome', link, 'Marco');
   await expect(notice).toHaveCount(0);
   await expect(note(host.page).filter({ visible: true })).toHaveCount(1);
+  const ettore = await stage.guest('chrome', link, 'Nonno Ettore');
+  await joinTeam(ettore.page, 'Squadra Fucsia');
+  await expectFits(host.page, 'two long names in a team', DESKTOP);
 });
 
 test('the production pages play a match, without anything of the trial environment', async ({ browsers }, info) => {

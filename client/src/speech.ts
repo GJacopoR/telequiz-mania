@@ -9,6 +9,8 @@ const SETTLE_MS = 200;
 // A hung voice never fires `error`, so give up on it if it has not started by then.
 const START_TIMEOUT_MS = 1500;
 const VOICES_TIMEOUT_MS = 1000;
+// A line that has not started by then, retry included, never will.
+const SILENCE_MS = 4_000;
 
 export const usePresenter = create(() => ({
   enabled: localStorage.getItem(PRESENTER_KEY) === '1',
@@ -127,6 +129,20 @@ export function useSpeech(cue: string, getLine: () => string, delayMs: number) {
     speak(getLine(), delayMs);
     return stopSpeaking;
   }, [cue]);
+}
+
+// Call it right after `speak`: tells when that line is over, or that nobody will hear it.
+export function onSpeechEnd(delayMs: number, onEnd: (wasHeard: boolean) => void) {
+  let hasStarted = false;
+  const unsubscribe = usePresenter.subscribe(({ speaking }) => {
+    if (speaking) hasStarted = true;
+    else if (hasStarted) onEnd(true);
+  });
+  const silence = setTimeout(() => hasStarted || onEnd(false), delayMs + SILENCE_MS);
+  return () => {
+    unsubscribe();
+    clearTimeout(silence);
+  };
 }
 
 export function primeSpeech() {

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from '@telequiz/shared';
 import { Room } from '../src/room';
 
 beforeEach(() => void vi.useFakeTimers());
@@ -26,6 +27,7 @@ test('the lobby comes back, with its players, teams and settings', () => {
   const { room, tokens } = open((r) => {
     r.setMode('squadre');
     r.setAuto(true);
+    r.setSettings({ isRace: true, waitsForVoice: true });
     r.selectGame('filo');
     r.setMatchLength(8);
   });
@@ -33,6 +35,13 @@ test('the lobby comes back, with its players, teams and settings', () => {
   expect(next.toState()).toEqual(room.toState());
   // Also what does not show: which games Telio has already explained.
   expect(next.toLobbySnapshot()).toEqual(room.toLobbySnapshot());
+});
+
+test.each([undefined, null, { isRace: 'yes' }])('a lobby saved before the settings, or with wrong ones, gets the usual ones: %j', (settings) => {
+  const { room } = open();
+  const saved = JSON.parse(JSON.stringify({ ...room.toLobbySnapshot(), settings }));
+  const next = new Room(() => {}, null, undefined, undefined, saved);
+  expect(next.toState()).toMatchObject({ settings: DEFAULT_SETTINGS, players: [{ nickname: 'Anna' }, { nickname: 'Bruno' }] });
 });
 
 test('Telio does not introduce himself twice in an evening', () => {

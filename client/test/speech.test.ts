@@ -181,6 +181,25 @@ describe('speaking', () => {
     expect(usePresenter.getState().speaking).toBe(false);
   });
 
+  it.each<[string, Behaviour, boolean, number]>([
+    ['is over', 'speak', true, 2_000],
+    ['will never be heard', 'hang', false, 4_600],
+  ])('tells when a line %s', async (_name, behaviour, wasHeard, within) => {
+    const { speak, onSpeechEnd } = await load();
+    synth.behaviour = () => behaviour;
+    speak('Una domanda', 600);
+    const onEnd = vi.fn();
+    const stop = onSpeechEnd(600, onEnd);
+    vi.advanceTimersByTime(600);
+    expect(onEnd).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(within - 600);
+    expect(onEnd.mock.calls).toEqual([[wasHeard]]);
+    stop();
+    speak('Un’altra', 0);
+    vi.advanceTimersByTime(10_000);
+    expect(onEnd).toHaveBeenCalledOnce();
+  });
+
   it('replaces the current line without overlapping or losing the new one', async () => {
     const { speak } = await load();
     speak('Prima', 0);

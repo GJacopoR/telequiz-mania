@@ -32,7 +32,9 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState(prompt);
   const isSending = useRef(false);
-  const isTeamGame = useMyTeam() !== null;
+  // In a race teammates share their wrong guesses.
+  const isRace = useStore((s) => s.room?.game?.isRace ?? false);
+  const isShared = useMyTeam() !== null && isRace;
   const tried = own?.tried ?? [];
   const wrong = own?.wrong ?? 0;
   const penalty = own ? wrongGuessPenalty(chargedOf(own)) : 0;
@@ -50,7 +52,7 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
     if (reply.outcome === 'right') return;
     setMessage(
       reply.outcome === 'repeated'
-        ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.`
+        ? `“${guess}”: ${isShared ? 'l’avete' : 'l’hai'} già provata.`
         : describeMiss(guess, reply.own, extraEffect?.(reply.own) ?? false),
     );
     input.value = '';
@@ -87,7 +89,7 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
           </p>
         )}
       </div>
-      {isTeamGame && tried.length > 0 && (
+      {isShared && tried.length > 0 && (
         <p className="line-clamp-3 break-words text-lg leading-tight short:line-clamp-1 short:text-base short:leading-tight">
           <span className="font-bold">Già provate:</span> {[...tried].reverse().join(', ')}
         </p>

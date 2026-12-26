@@ -1,10 +1,10 @@
-import { wrongGuessPenalty, type ClueStep, type Standing, type TeamStanding, type ThreadRevealStep } from '@telequiz/shared';
+import { wrongGuessPenalty, type ClueStep, type Standing, type ThreadRevealStep } from '@telequiz/shared';
 import { GuessForm } from '../components/GuessForm';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
 import { TimerBar, useSecondsLeft } from '../components/Timer';
 import { WordSlots } from '../components/WordSlots';
+import { raceNote } from '../race';
 import { useMyTeam, useStore } from '../store';
-import { teamOf } from '../teams';
 
 export function FiloPad({ game, me }: { game: ClueStep; me: Standing }) {
   const own = useStore((s) => (s.own?.kind === 'filo' ? s.own : null));
@@ -66,24 +66,14 @@ export function FiloFeedback({ game, me }: { game: ThreadRevealStep; me: Standin
   const team = useMyTeam();
 
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima parola." />;
-  if (team) return <TeamFeedback game={game} me={me} team={team} />;
-  if (result.points === 0) return <Missed game={game} />;
+  const gained = game.isRace && team ? team.gained : result.points;
+  const squad = game.isRace ? raceNote(game, me, team) : team ? `Squadra: +${team.gained} pt` : undefined;
+  if (gained === 0) return <Missed game={game} note={squad} />;
   const penalty = wrongGuessPenalty(result.charged);
   const errors = result.wrong === 0 ? '' : ` · ${result.wrong} ${result.wrong === 1 ? 'errore' : 'errori'}${penalty > 0 ? `: −${penalty}` : ', senza penalità'}`;
   const shown = result.shown === 1 ? 'con 1 indizio' : `con ${result.shown} indizi`;
-  return <Panel color="bg-emerald text-white" title={`${game.word}!`} text={`+${result.points} pt`} note={`${shown}${errors}`} big />;
-}
-
-function TeamFeedback({ game, me, team }: { game: ThreadRevealStep; me: Standing; team: TeamStanding }) {
-  const solverId = game.results.find((r) => r.points > 0)?.playerId;
-  const solver = game.standings.find((s) => s.playerId === solverId);
-  const winner = game.teams?.find((t) => t.gained > 0);
-
-  if (team.gained > 0) {
-    const author = solverId === me.playerId ? 'L’hai indovinata tu!' : solver && `L’ha indovinata ${solver.nickname}!`;
-    return <Panel color="bg-emerald text-white" title={`${game.word}!`} text={`+${team.gained} pt`} note={author} big />;
-  }
-  return <Missed game={game} note={winner ? `Punto alla ${teamOf(winner.teamId).name}` : 'Nessuna squadra ha indovinato'} />;
+  const how = `${shown}${errors}`;
+  return <Panel color="bg-emerald text-white" title={`${game.word}!`} text={`+${gained} pt`} note={squad ?? how} detail={!game.isRace && team ? how : undefined} big />;
 }
 
 // The word that nobody found on this phone, with its clues.

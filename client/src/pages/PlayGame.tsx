@@ -11,7 +11,7 @@ export function PlayGame({ game }: { game: GameState }) {
   const me = game.standings.find((s) => s.playerId === playerId);
   if (!me) return <Newcomer />;
 
-  if (game.step === 'question') return <AnswerPad key={game.endsAt ?? game.index} quiz={game} me={me} />;
+  if (game.step === 'question') return <AnswerPad key={game.question.text} quiz={game} me={me} />;
   if (game.step === 'word') return <GuessPad key={game.endsAt} game={game} me={me} />;
   if (game.step === 'clue') return <FiloPad key={game.index} game={game} me={me} />;
 

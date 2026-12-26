@@ -4,12 +4,10 @@ import { Button } from '../components/Button';
 import { ACTION, Stage } from '../components/Stage';
 import { Telio } from '../components/Telio';
 import { introLine, markRulesSpoken } from '../presenter';
-import { speak, stopSpeaking, usePresenter } from '../speech';
+import { onSpeechEnd, speak, stopSpeaking } from '../speech';
 import { endIntro, useStore } from '../store';
 
 const SPEECH_DELAY = 600;
-// A voice that has not started by then never will, and the game starts without it.
-const START_TIMEOUT_MS = 4_000;
 
 // Telio speaks before the game, whose timers have not started yet.
 export function HostIntro({ intro, mode }: { intro: Intro; mode: GameMode }) {
@@ -19,19 +17,14 @@ export function HostIntro({ intro, mode }: { intro: Intro; mode: GameMode }) {
   const heading = intro.kind === 'opening' ? (intro.lineup ? 'Benvenuti al torneo!' : 'Benvenuti!') : intro.number ? `Gioco ${intro.number}: ${title}` : title;
 
   useEffect(() => {
-    let hasStarted = false;
     speak(text, SPEECH_DELAY);
-    const unsubscribe = usePresenter.subscribe(({ speaking }) => {
-      if (speaking) hasStarted = true;
-      else if (hasStarted) {
-        if (intro.kind === 'rules') markRulesSpoken();
-        endIntro(intro.id, false);
-      }
+    // Without a voice the game starts anyway.
+    const stopWaiting = onSpeechEnd(SPEECH_DELAY, (wasHeard) => {
+      if (wasHeard && intro.kind === 'rules') markRulesSpoken();
+      endIntro(intro.id, false);
     });
-    const timer = setTimeout(() => hasStarted || endIntro(intro.id, false), SPEECH_DELAY + START_TIMEOUT_MS);
     return () => {
-      unsubscribe();
-      clearTimeout(timer);
+      stopWaiting();
       stopSpeaking();
     };
   }, [intro.id]);
