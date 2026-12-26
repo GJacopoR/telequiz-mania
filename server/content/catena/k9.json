@@ -1,7 +1,7 @@
 [
   {"id": "film", "words": ["Orrore", "Film", "Azione"], "links": [{"type": "frase", "text": "film dell’orrore"}, {"type": "frase", "text": "film d’azione"}], "accept": [], "source": "manuale", "reviewed": true},
   {"id": "applauso", "words": ["Scroscio", "Applauso", "Scena"], "links": [{"type": "frase", "text": "uno scroscio di applausi"}, {"type": "frase", "text": "applauso a scena aperta"}], "accept": ["applausi"], "source": "manuale", "reviewed": true},
-  {"id": "circo", "words": ["Tendone", "Circo", "Pagliaccio"], "links": [{"type": "frase", "text": "il tendone del circo"}, {"type": "frase", "text": "il pagliaccio del circo"}], "accept": ["circhi"], "source": "manuale", "reviewed": true},
+  {"id": "circo", "words": ["Tendone", "Circo", "Massimo"], "links": [{"type": "frase", "text": "il tendone del circo"}, {"type": "frase", "text": "il Circo Massimo"}], "accept": ["circhi"], "source": "manuale", "reviewed": true},
   {"id": "giostra", "words": ["Giro", "Giostra", "Cavallo"], "links": [{"type": "frase", "text": "un giro di giostra"}, {"type": "frase", "text": "i cavalli della giostra"}], "accept": ["giostre"], "source": "manuale", "reviewed": true},
   {"id": "pedina", "words": ["Muovere", "Pedina", "Dama"], "links": [{"type": "modo di dire", "text": "muovere una pedina"}, {"type": "frase", "text": "le pedine della dama"}], "accept": ["pedine"], "source": "manuale", "reviewed": true},
   {"id": "mazzo", "words": ["Chiavi", "Mazzo", "Carte"], "links": [{"type": "frase", "text": "mazzo di chiavi"}, {"type": "frase", "text": "mazzo di carte"}], "accept": ["mazzi"], "source": "manuale", "reviewed": true},
