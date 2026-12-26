@@ -2,6 +2,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DEFAULT_SETTINGS } from '@telequiz/shared';
 import { Blacklist } from '../src/blacklist';
 import { History } from '../src/history';
 import { Room } from '../src/room';
@@ -57,7 +58,7 @@ it('reads the reported questions, and keeps them all when it writes', () => {
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ ...saved, filo: [] });
 });
 
-it('reads a tournament, brings the room back and writes it back identically', () => {
+it('reads a tournament, brings the room back and writes back all it had', () => {
   const path = copyOf('tournament.json');
   const { savedAt, room } = JSON.parse(original('tournament.json'));
   vi.setSystemTime(savedAt);
@@ -65,10 +66,12 @@ it('reads a tournament, brings the room back and writes it back identically', ()
   expect(loaded).toEqual(room);
 
   const snapshot = new Room(() => {}, loaded).toSnapshot();
-  expect(snapshot).toEqual(room);
+  // This file is older than the settings, which are added.
+  const complete = { ...room, settings: DEFAULT_SETTINGS };
+  expect(snapshot).toEqual(complete);
   rmSync(path);
   new SavedRoom(path).save(snapshot);
-  expect(readFileSync(path, 'utf8')).toBe(original('tournament.json'));
+  expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ savedAt, room: complete });
 });
 
 it('brings a tournament back until 12 hours after it was saved, and not from then on', () => {

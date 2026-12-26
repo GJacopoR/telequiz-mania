@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test, threadOf } from './fixtures';
+import { answer, answers, button, chooseSetting, expect, guess, hiddenWord, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test, threadOf } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
@@ -232,8 +232,9 @@ for (const presenter of [false, true]) {
   });
 }
 
-test('catena team screens fit', { tag: '@layout' }, async ({ game }) => {
+test('catena team screens fit in a race', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
+  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
   await joinTeam(phone, 'Squadra Turchese');
@@ -415,8 +416,9 @@ test('filo shows the longest real clues one per row, on the TV and above the key
   }
 });
 
-test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
+test('filo team screens fit in a race', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
+  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
   await joinTeam(phone, 'Squadra Turchese');
@@ -458,8 +460,36 @@ for (const { name, start, length } of [
   });
 }
 
+for (const { name, start, wordOf } of [
+  { name: 'catena', start: startCatena, wordOf: hiddenWord },
+  { name: 'filo', start: startFilo, wordOf: async (phone: Page) => (await threadOf(phone)).word },
+]) {
+  test(`${name} team feedback fits when everyone answers`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    await button(host, 'Squadre').click();
+    const phone = await game.join(host, 'Zia Giuseppina');
+    await joinTeam(phone, 'Squadra Turchese');
+    const other = await game.join(host, 'Marco');
+    await joinTeam(other, 'Squadra Fucsia');
+    await start(host);
+    for (const word of ['prima', 'seconda', await wordOf(phone)]) {
+      await guess(phone, word);
+      // The server refuses faster guesses.
+      await phone.waitForTimeout(600);
+    }
+    await button(host, 'Salta').click();
+    // The next word would come by itself: the screens stay as they are.
+    for (const page of [phone, other]) await page.context().setOffline(true);
+    await expect(phone.getByText(/2 errori: −[12]00$/)).toBeVisible();
+    await expect(other.getByText('Squadra: +0 pt')).toBeVisible();
+    await expectFits(phone, 'found', [...PORTRAIT, ...ROTATED]);
+    await expectFits(other, 'missed', [[320, 460], [390, 720], ...ROTATED]);
+  });
+}
+
 test('telio intro screens fit, with the longest opening', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
+  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
   await button(host, 'Presentatore: OFF').click();
   await button(host, 'Torneo').click();
   for (let i = 0; i < 2; i++) await button(host, 'Aggiungi gioco').click();

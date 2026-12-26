@@ -15,6 +15,7 @@ import {
   type PlayerJoinResult,
   type Result,
   type RoomState,
+  type Settings,
   type TeamId,
   type TeamStanding,
 } from '@telequiz/shared';
@@ -92,6 +93,7 @@ export const setMode = (mode: GameMode) => socket.emit('host:setMode', { mode },
 export const setFormat = (format: MatchFormat) => socket.emit('host:setFormat', { format }, ignoreAck);
 export const setLineup = (lineup: LineupEntry[]) => socket.emit('host:setLineup', { lineup }, ignoreAck);
 export const setAuto = (isAuto: boolean) => socket.emit('host:setAuto', { isAuto }, ignoreAck);
+export const setSettings = (settings: Settings) => socket.emit('host:setSettings', settings, ignoreAck);
 export const flagItem = (index: number, isWrong: boolean) => socket.emit('host:flag', { index, isWrong }, ignoreAck);
 export const setMatchLength = (length: number) => socket.emit('host:setMatchLength', { length }, ignoreAck);
 export const startGame = () => socket.emit('host:startGame', ignoreAck);
@@ -108,6 +110,7 @@ export const removePlayer = (playerId: string) => socket.emit('host:removePlayer
 export const extendAuto = () => socket.emit('host:extendAuto', ignoreAck);
 export const setPresenter = (isOn: boolean) => socket.emit('host:setPresenter', { isOn }, ignoreAck);
 export const endIntro = (id: number, isSkipped: boolean) => socket.emit('host:endIntro', { id, isSkipped }, ignoreAck);
+export const endReading = (index: number) => socket.emit('host:endReading', { index }, ignoreAck);
 
 let lastResume = 0;
 

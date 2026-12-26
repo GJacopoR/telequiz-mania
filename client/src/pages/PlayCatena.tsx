@@ -1,7 +1,6 @@
 import {
   wrongGuessPenalty,
   type Standing,
-  type TeamStanding,
   type WordRevealStep,
   type WordStep,
 } from '@telequiz/shared';
@@ -9,8 +8,8 @@ import { GuessForm } from '../components/GuessForm';
 import { LetterTiles } from '../components/LetterTiles';
 import { Panel, PlayerBar } from '../components/PlayerPanels';
 import { TimerBar, useSecondsLeft } from '../components/Timer';
+import { raceNote } from '../race';
 import { useMyTeam, useStore } from '../store';
-import { teamOf } from '../teams';
 
 export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
   const own = useStore((s) => (s.own?.kind === 'catena' ? s.own : null));
@@ -59,36 +58,11 @@ export function CatenaFeedback({ game, me }: { game: WordRevealStep; me: Standin
   const team = useMyTeam();
 
   if (!result) return <Panel color="bg-cream text-ink" title="Ci sei!" text="Giochi dalla prossima parola." />;
-  if (team) return <TeamFeedback game={game} me={me} team={team} word={word} />;
-  if (result.points === 0) {
-    return <Panel color="bg-amber text-ink" title={`Era ${word}`} text={game.links.map((l) => l.text).join(' · ')} />;
+  const gained = game.isRace && team ? team.gained : result.points;
+  const squad = game.isRace ? raceNote(game, me, team) : team ? `Squadra: +${team.gained} pt` : undefined;
+  if (gained === 0) {
+    return <Panel color="bg-amber text-ink" title={`Era ${word}`} text={game.links.map((l) => l.text).join(' · ')} note={squad} />;
   }
   const errors = result.wrong === 0 ? 'Nessun errore!' : `${result.wrong} ${result.wrong === 1 ? 'errore' : 'errori'}: −${wrongGuessPenalty(result.wrong)}`;
-  return <Panel color="bg-emerald text-white" title={`${word}!`} text={`+${result.points} pt`} note={errors} big />;
-}
-
-interface TeamFeedbackProps {
-  game: WordRevealStep;
-  me: Standing;
-  team: TeamStanding;
-  word: string;
-}
-
-function TeamFeedback({ game, me, team, word }: TeamFeedbackProps) {
-  const solverId = game.results.find((r) => r.points > 0)?.playerId;
-  const solver = game.standings.find((s) => s.playerId === solverId);
-  const winner = game.teams?.find((t) => t.gained > 0);
-
-  if (team.gained > 0) {
-    const author = solverId === me.playerId ? 'L’hai indovinata tu!' : solver && `L’ha indovinata ${solver.nickname}!`;
-    return <Panel color="bg-emerald text-white" title={`${word}!`} text={`+${team.gained} pt`} note={author} big />;
-  }
-  return (
-    <Panel
-      color="bg-amber text-ink"
-      title={`Era ${word}`}
-      text={game.links.map((l) => l.text).join(' · ')}
-      note={winner ? `Punto alla ${teamOf(winner.teamId).name}` : 'Nessuna squadra ha indovinato'}
-    />
-  );
+  return <Panel color="bg-emerald text-white" title={`${word}!`} text={`+${gained} pt`} note={squad ?? errors} detail={!game.isRace && team ? errors : undefined} big />;
 }

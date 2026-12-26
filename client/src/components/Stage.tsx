@@ -70,9 +70,13 @@ interface CountdownProps {
   teamText?: (teamId: TeamId) => string;
   // Off while the countdown only leads to the next clue.
   ticks?: boolean;
+  // Keeps the place of a timer about to start, so that nothing moves when it does.
+  isTimerNext?: boolean;
 }
 
-export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = true }: CountdownProps) {
+const TIMER = 'w-[2em] rounded-xl border-[3px] border-ink text-center text-4xl';
+
+export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = true, isTimerNext = false }: CountdownProps) {
   const seconds = useSecondsLeft(endsAt ?? Infinity);
   const progress = (members: Player[]) => {
     const isDone = ({ id }: Player) => doneIds.includes(id);
@@ -96,11 +100,14 @@ export function Countdown({ label, endsAt, doneIds, players, teamText, ticks = t
         <span
           role="timer"
           aria-label="Secondi rimasti"
-          className={`w-[2em] rounded-xl border-[3px] border-ink text-center text-4xl ${
-            seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'
-          }`}
+          className={`${TIMER} ${seconds <= 5 ? 'bg-red text-white' : 'bg-white text-ink'}`}
         >
           {seconds}
+        </span>
+      )}
+      {isTimerNext && (
+        <span aria-hidden className={`invisible ${TIMER}`}>
+          0
         </span>
       )}
     </>

@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect } from 'react';
 import { GAMES, MATCH_UNITS, canStart, isUntimed, singleMatchLengths, type GameMode, type MatchFormat, type RoomState } from '@telequiz/shared';
 import { Button } from '../components/Button';
+import { Choice } from '../components/Choice';
 import { GameCard } from '../components/GameCard';
 import { HostHeader } from '../components/HostHeader';
 import { LineupEditor } from '../components/LineupEditor';
@@ -8,6 +9,7 @@ import { Logo } from '../components/Logo';
 import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
 import { RoomCode } from '../components/RoomCode';
+import { SettingsButton } from '../components/SettingsPanel';
 import { onExtendScreen } from '../presenter';
 import { BetaNote } from '../relay/BetaNote';
 import { useConnection } from '../socket';
@@ -91,13 +93,14 @@ const MODES: { id: GameMode; label: string }[] = [
 ];
 
 function Lobby({ room, online }: { room: RoomState; online: boolean }) {
-  const { players, mode, format, lineup, selectedGame, matchLength, code } = room;
+  const { players, mode, format, lineup, selectedGame, matchLength, settings, code } = room;
   const isTournament = format === 'torneo';
   const isReady = canStart(mode, players);
+  const isTeamMissing = players.length > 0 && !isReady;
   const title = (
     <h2 className="pop-text font-display text-3xl">
       Giocatori <span className="text-gold">{players.length}</span>
-      {players.length > 0 && !isReady && (
+      {isTeamMissing && (
         <span className="ml-4 font-sans text-2xl font-bold">Serve almeno un giocatore in linea per squadra.</span>
       )}
     </h2>
@@ -147,15 +150,13 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
           </Button>
         </div>
         <section className="flex min-h-0 flex-1 flex-col gap-3 pt-1">
-          {import.meta.env.MODE === 'relay' ? (
-            // Beside the title on a TV: a row of its own would push the players off the screen.
-            <div className="flex items-center gap-5">
-              {title}
-              <BetaNote className="hidden min-w-0 flex-1 wide:block" />
-            </div>
-          ) : (
-            title
-          )}
+          {/* All beside the title: on a TV one more row would push the players off the screen. */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 wide:flex-nowrap">
+            {title}
+            {/* There is no room for it next to the notice. */}
+            {import.meta.env.MODE === 'relay' && !isTeamMissing && <BetaNote isShort className="hidden min-w-0 flex-1 wide:block" />}
+            <SettingsButton settings={settings} />
+          </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             <PlayerList players={players} onRemove={removePlayer} />
           </div>
@@ -175,21 +176,6 @@ const UntimedLabel = ({ text }: { text: string }) => (
     Senza tempo
   </span>
 );
-
-function Choice({ isChosen, onClick, children }: { isChosen: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={isChosen}
-      onClick={onClick}
-      className={`h-[max(3.5rem,48px)] min-w-[max(4rem,48px)] pop pop-press rounded-2xl px-3 font-display text-3xl text-ink ${
-        isChosen ? 'bg-gold' : 'bg-cream'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 function JoinPanel({ code }: { code: string }) {
   const joinUrl = useStore((s) => s.joinUrl);

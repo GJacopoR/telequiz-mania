@@ -1,4 +1,4 @@
-import { TEAMS, type GameMode, type LineupEntry, type MatchFormat, type PlayableGameId, type TeamId } from '@telequiz/shared';
+import { TEAMS, type GameMode, type LineupEntry, type MatchFormat, type PlayableGameId, type Settings, type TeamId } from '@telequiz/shared';
 import type { JsonStore } from './json-store';
 import { isLineup, type TournamentRecord } from './tournament';
 
@@ -10,6 +10,8 @@ export interface RoomSnapshot {
   code: string;
   mode: GameMode;
   isAuto: boolean;
+  // Missing in tournaments saved before them.
+  settings?: Settings;
   players: { id: string; nickname: string; token: string; teamId: TeamId | null; hasLeft: boolean }[];
   tournament: TournamentRecord;
 }
@@ -23,6 +25,8 @@ export interface LobbySnapshot {
   selectedGame: PlayableGameId;
   matchLength: Record<PlayableGameId, number>;
   lineup: LineupEntry[];
+  // Missing in lobbies saved before them.
+  settings?: Settings;
   isAuto: boolean;
   hasOpened: boolean;
   explained: PlayableGameId[];
@@ -33,13 +37,16 @@ export interface LobbySnapshot {
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 const isAmount = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
+export const isSettings = (value: any): value is Settings => typeof value?.isRace === 'boolean' && typeof value.waitsForVoice === 'boolean';
+
 function isSnapshot(value: any): value is RoomSnapshot {
-  const { code, mode, isAuto, players, tournament } = value ?? {};
+  const { code, mode, isAuto, settings, players, tournament } = value ?? {};
   const isTeam = (teamId: unknown) => (mode === 'solo' ? teamId === null : TEAMS.some((t) => t.id === teamId));
   return (
     /^[A-Z]{4}$/.test(code) &&
     (mode === 'solo' || mode === 'squadre') &&
     typeof isAuto === 'boolean' &&
+    (settings === undefined || isSettings(settings)) &&
     Array.isArray(players) &&
     players.every((p) => isText(p?.id) && isText(p.nickname) && isText(p.token) && isTeam(p.teamId) && typeof p.hasLeft === 'boolean') &&
     isLineup(tournament?.lineup) &&

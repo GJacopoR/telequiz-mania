@@ -28,6 +28,8 @@ export abstract class BaseGame<Move extends { points: number }> {
   constructor(
     private readonly getPlayers: () => GamePlayer[],
     private readonly onTimer: () => void,
+    // Only the first right answer scores, and it ends the round.
+    protected readonly isRace: boolean,
   ) {
     const hasTeams = getPlayers().some((p) => p.teamId !== null);
     this.teams = hasTeams ? TEAMS.map(({ id }) => ({ id, score: 0, gained: 0 })) : null;
@@ -65,6 +67,12 @@ export abstract class BaseGame<Move extends { points: number }> {
   revealIfComplete() {
     const present = this.getPlayers().filter((p) => p.present);
     if (present.length > 0 && present.every((p) => this.isDone(p.id))) this.skipTimer();
+  }
+
+  // After a move: in a race the first right one ends the round, otherwise the last one of those present does.
+  protected endIfOver(isRight: boolean) {
+    if (isRight && this.isRace) this.skipTimer();
+    else this.revealIfComplete();
   }
 
   protected isDone(playerId: string) {
@@ -125,15 +133,17 @@ export abstract class BaseGame<Move extends { points: number }> {
     return this.teams && ranked(this.teams.map(({ id, score, gained }) => ({ teamId: id, score, gained })), byScore);
   }
 
-  // Whoever competes for points: a team, or a player in solo mode.
+  // Whoever shares wrong guesses: a team that races against the other one. Otherwise everyone plays alone.
   protected sideOf(playerId: string): string {
-    return this.getPlayers().find((p) => p.id === playerId)?.teamId ?? playerId;
+    return (this.isRace && this.getPlayers().find((p) => p.id === playerId)?.teamId) || playerId;
   }
 
-  // The average of the members. Whoever is offline, or came in mid-round, counts only if they made a move.
-  protected teamPoints(members: GamePlayer[]) {
+  // In a race, the points of the only member who can have scored.
+  // Otherwise the average of the members. Whoever is offline, or came in mid-round, counts only if they made a move.
+  private teamPoints(members: GamePlayer[]) {
     const counted = members.filter(({ id, present }) => this.moves.has(id) || (present && this.starters.has(id)));
     const total = counted.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
+    if (this.isRace) return total;
     return counted.length > 0 ? Math.round(total / counted.length) : 0;
   }
 

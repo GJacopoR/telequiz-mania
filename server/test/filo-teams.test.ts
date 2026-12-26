@@ -12,6 +12,7 @@ beforeEach(() => {
   room = new Room(() => {});
   room.selectGame('filo');
   room.setMode('squadre');
+  room.setSettings({ isRace: true, waitsForVoice: false });
   for (const [nickname, teamId] of [['Anna', 'a'], ['Aldo', 'a'], ['Bruno', 'b'], ['Bea', 'b']] as const) {
     const joined = room.join(room.code, nickname, nickname);
     if (!joined.ok) throw new Error(joined.error);

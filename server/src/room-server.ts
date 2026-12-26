@@ -26,10 +26,12 @@ const PAYLOAD_EVENTS = new Set([
   'host:setLineup',
   'host:setAuto',
   'host:flag',
+  'host:setSettings',
   'host:setMatchLength',
   'host:removePlayer',
   'host:setPresenter',
   'host:endIntro',
+  'host:endReading',
   'player:join',
   'player:resume',
   'player:chooseTeam',
@@ -110,6 +112,11 @@ export function createRoomServer(
       broadcast();
     },
 
+    'host:setSettings'(_, payload, ack) {
+      ack(result(room.setSettings(payload)));
+      broadcast();
+    },
+
     'host:setMatchLength'(_, payload, ack) {
       ack(result(room.setMatchLength(payload.length)));
       broadcast();
@@ -169,6 +176,11 @@ export function createRoomServer(
 
     'host:endIntro'(_, payload, ack) {
       ack(result(room.endIntro(payload.id, payload.isSkipped)));
+      broadcast();
+    },
+
+    'host:endReading'(_, payload, ack) {
+      ack(result(room.endReading(payload.index)));
       broadcast();
     },
 

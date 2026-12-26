@@ -49,10 +49,11 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
     blacklist: FlaggedItems,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
+    isRace: boolean,
     // Hidden words already drawn in the same tournament.
     avoid: ReadonlySet<string> = new Set(),
   ) {
-    super(getPlayers, onTimer);
+    super(getPlayers, onTimer, isRace);
     this.threads = drawAvoiding(
       (bank as Thread[]).filter(({ id }) => !blacklist.has('filo', id)),
       count,
@@ -78,6 +79,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
       kind: 'filo' as const,
       index: this.index,
       total: this.threads.length,
+      isRace: this.isRace,
       standings: this.standings(),
       teams: this.teamStandings(),
     };
@@ -92,7 +94,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
         letter: this.shown >= FILO_LETTER_AT_CLUE ? word[0].toUpperCase() : null,
         solvedIds: [...this.moves.keys()],
         wrongGuesses: this.attempts.total,
-        teamWrong: this.teams && (Object.fromEntries(TEAMS.map(({ id }) => [id, this.attempts.triedBy(id).size])) as Record<TeamId, number>),
+        teamWrong: this.isRace && this.teams ? (Object.fromEntries(TEAMS.map(({ id }) => [id, this.attempts.triedBy(id).size])) as Record<TeamId, number>) : null,
       };
     }
     if (this.step === 'reveal') {
@@ -146,8 +148,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
       this.moves.set(playerId, { points, shown: this.shown });
     }
     const result = reply(attempt);
-    if (isRight && this.teams) this.skipTimer();
-    else this.revealIfComplete();
+    this.endIfOver(isRight);
     return result;
   }
 
@@ -180,11 +181,6 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
   // A player out of guesses has nothing left to do, so nobody waits for them.
   protected isDone(playerId: string) {
     return super.isDone(playerId) || this.attempts.isBlocked(playerId);
-  }
-
-  // Only the first right guess scores, for the whole team.
-  protected teamPoints(members: GamePlayer[]) {
-    return members.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
   }
 
   private get current() {

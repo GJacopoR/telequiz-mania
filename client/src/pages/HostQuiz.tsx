@@ -6,8 +6,9 @@ import { ACTION, Countdown, FlagButton, Stage } from '../components/Stage';
 import { Leaderboard, Podium } from '../components/Standings';
 import { TeamChips } from '../components/TeamChips';
 import { NoTimeLimit, TimerBar } from '../components/Timer';
+import { raceWinner } from '../race';
 import { usePresenter } from '../speech';
-import { nextStep, skipTimer, useStore } from '../store';
+import { endReading, nextStep, skipTimer, useStore } from '../store';
 
 export function HostQuiz({ quiz, players }: { quiz: QuizState; players: Player[] }) {
   switch (quiz.step) {
@@ -32,8 +33,10 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
   const hasPresenter = usePresenter((s) => s.enabled);
   const { index, total, question } = quiz;
   const reveal = quiz.step === 'reveal' ? quiz : null;
+  const isReading = quiz.step === 'question' && quiz.isReading;
   const correctCount = reveal ? reveal.picks[reveal.correctIndex] : 0;
-  const mood = !reveal ? 'neutral' : correctCount * 2 >= reveal.results.length ? 'happy' : 'surprised';
+  const winner = reveal?.isRace && raceWinner(reveal);
+  const mood = !reveal ? 'neutral' : winner || correctCount * 2 >= reveal.results.length ? 'happy' : 'surprised';
   const isLong = question.text.length > 50;
 
   return (
@@ -46,9 +49,11 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
           <span className="text-2xl short:hidden">{question.category}</span>
           <span className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 short:flex-nowrap">
             {quiz.step === 'question' ? (
-              <Countdown label="Risposte" endsAt={quiz.endsAt} doneIds={quiz.answeredIds} players={players} />
+              <Countdown label="Risposte" endsAt={quiz.endsAt} doneIds={quiz.answeredIds} players={players} isTimerNext={isReading && quiz.isTimed} />
             ) : quiz.teams ? (
               <TeamChips>{(teamId) => `+${quiz.teams!.find((t) => t.teamId === teamId)!.gained}`}</TeamChips>
+            ) : winner ? (
+              <span>{`Primo: ${winner.nickname}`}</span>
             ) : (
               <span>{correctCount === 1 ? '1 risposta esatta' : `${correctCount} risposte esatte`}</span>
             )}
@@ -64,6 +69,14 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
               {index === total - 1 ? 'Vai al podio' : 'Prossima domanda'}
             </Button>
           </>
+        ) : isReading ? (
+          // Where no other step has a button: a double click must not skip the reading, nor close the question after it.
+          <>
+            <FlagButton index={index} />
+            <Button variant="secondary" className={`mx-auto short:order-first short:mx-0 ${ACTION}`} disabled={!online} onClick={() => endReading(index)}>
+              Salta lettura
+            </Button>
+          </>
         ) : (
           <>
             <Button variant="secondary" className={`short:my-auto ${ACTION}`} disabled={!online} onClick={skipTimer}>
@@ -77,7 +90,9 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
       {quiz.step === 'question' && quiz.endsAt !== null && quiz.durationMs !== null ? (
         <TimerBar endsAt={quiz.endsAt} durationMs={quiz.durationMs} />
       ) : quiz.step === 'question' ? (
-        <NoTimeLimit>Senza tempo: si va avanti quando avete risposto tutti</NoTimeLimit>
+        <NoTimeLimit>
+          {isReading ? 'Telio sta leggendo: tra poco si risponde' : quiz.isRace ? 'Senza tempo: vince il primo che indovina' : 'Senza tempo: si va avanti quando avete risposto tutti'}
+        </NoTimeLimit>
       ) : (
         <div className="h-4 shrink-0 short:h-3" />
       )}

@@ -1,4 +1,4 @@
-import { answer, answers, button, expect, guess, hiddenWord, joinTeam, readCode, startFilo, startMatch, startWithWordOf, test, threadOf } from './fixtures';
+import { answer, answers, button, chooseSetting, expect, guess, hiddenWord, joinTeam, readCode, startFilo, startMatch, startWithWordOf, test, threadOf } from './fixtures';
 
 test('a full team match, from choosing a team to the MVP', async ({ game }) => {
   const host = await game.openHost();
@@ -72,8 +72,9 @@ test('going back to solo removes the teams', async ({ game }) => {
   await expect(anna.getByText('0 pt')).toBeVisible();
 });
 
-test('a catena team match: shared errors, a race for each word, a short reveal', async ({ game }) => {
+test('a catena race between teams: shared errors, a race for each word, a short reveal', async ({ game }) => {
   const host = await game.openHost();
+  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
   await button(host, 'Squadre').click();
   const anna = await game.join(host, 'Anna');
   await joinTeam(anna, 'Squadra Fucsia');
@@ -115,8 +116,9 @@ test('a catena team match: shared errors, a race for each word, a short reveal',
   await expect(bruno.getByText('Avete vinto!')).toBeVisible();
 });
 
-test('a filo team match: tried words for teammates only, a race for each word', async ({ game }) => {
+test('a filo race between teams: tried words for teammates only, a race for each word', async ({ game }) => {
   const host = await game.openHost();
+  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
   await button(host, 'Squadre').click();
   const anna = await game.join(host, 'Anna');
   await joinTeam(anna, 'Squadra Fucsia');

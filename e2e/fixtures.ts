@@ -201,6 +201,16 @@ export async function joinTeam(phone: Page, team: string) {
   await expect(button(phone, new RegExp(team))).toHaveAttribute('aria-pressed', 'true');
 }
 
+// The settings in the lobby, changed through their panel.
+export async function chooseSetting(host: Page, group: 'Chi fa punti' | 'Aspetta Telio', choice: string) {
+  await button(host, /^Impostazioni/).click();
+  const chosen = host.getByRole('dialog').getByRole('group', { name: group }).getByRole('button', { name: choice });
+  await chosen.click();
+  await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  await button(host, 'Fatto').click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+}
+
 export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
   const right = await correctIndex(phone);
@@ -249,8 +259,9 @@ export async function startFilo(host: Page, length = 5) {
   await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
 }
 
-// No two threads open with the same clue.
+// No two threads open with the same clue, but one may begin as another does, as Manico and Mani: the longest one is right.
 export async function threadOf(page: Page) {
   const first = (await page.locator('[data-clue]').first().textContent())!.trim();
-  return threads.find((t) => first.startsWith(t.clues[0].word))!;
+  const [thread] = threads.filter((t) => first.startsWith(t.clues[0].word)).sort((a, b) => b.clues[0].word.length - a.clues[0].word.length);
+  return thread;
 }

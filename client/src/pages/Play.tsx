@@ -131,6 +131,8 @@ function WaitingRoom({ room }: { room: RoomState }) {
   const game = GAMES.find((g) => g.id === room.selectedGame)!;
   const isTeamGame = room.mode === 'squadre';
   const isTournament = room.format === 'torneo';
+  // A TV that has not updated yet sends no settings.
+  const isRace = room.settings?.isRace ?? false;
   const length = room.matchLength[room.selectedGame];
   const icons = isTournament ? room.lineup.map((entry) => entry.gameId) : [game.id];
 
@@ -157,7 +159,7 @@ function WaitingRoom({ room }: { room: RoomState }) {
           </div>
           <p className={`text-lg leading-tight text-plum ${isTeamGame ? 'short:hidden' : ''}`}>Gioco scelto</p>
           <p className="font-display text-3xl leading-tight tight:text-2xl short:text-2xl">{isTournament ? 'Torneo' : game.title}</p>
-          <p className="text-lg leading-tight text-plum">{isTournament ? `${room.lineup.length} giochi` : `${length} ${MATCH_UNITS[room.selectedGame]}${isUntimed(room.selectedGame, length) ? ' · Senza tempo' : ''}`}</p>
+          <p className="text-lg leading-tight text-plum">{isTournament ? `${room.lineup.length} giochi` : `${length} ${MATCH_UNITS[room.selectedGame]}${isUntimed(room.selectedGame, length) ? ' · Senza tempo' : ''}`}{isRace && ' · Vince il primo'}</p>
         </section>
         {!isTeamGame && (
           <p className="text-xl font-bold leading-snug short:hidden">Guarda la TV: si comincia quando l’host dà il via.</p>

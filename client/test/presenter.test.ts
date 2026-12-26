@@ -34,15 +34,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  kind: 'quiz', isTimed: true, step: 'question', index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', isTimed: true, isRace: false, step: 'question', isReading: false, index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', isTimed: true, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
+  kind: 'quiz', isTimed: true, isRace: false, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', isTimed: true, step, index: 0, total: 10, standings: list, teams: null });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', isTimed: true, isRace: false, step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState | CatenaState | FiloState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
@@ -90,6 +90,24 @@ describe('reveal', () => {
     const long = { ...revealWith(1, 3), question: { ...question, options: ['Sydney', 'Una città lunghissima da pronunciare', 'Perth', 'Melbourne'] } };
     newMatch();
     expect(presenterLine(long)).toBe('La risposta giusta è: Una città lunghissima da pronunciare.');
+  });
+});
+
+describe('the reveal of a race', () => {
+  const race = (players: number, nickname = 'Anna') => {
+    const quiz = revealWith(1, players) as Extract<QuizState, { step: 'reveal' }>;
+    return { ...quiz, isRace: true, standings: [{ playerId: '0', nickname, score: 1500, rank: 1 }], results: quiz.results.map((r, i) => ({ ...r, points: i === 0 ? 1500 : 0 })) };
+  };
+
+  it('names whoever was first, or their team, in time for the next screen', () => {
+    expect(presenterLine(race(3))).toMatch(/^Canberra! La prende Anna!/);
+    const teams: TeamStanding[] = [{ teamId: 'b', score: 1500, rank: 1, gained: 1500 }, { teamId: 'a', score: 0, rank: 2, gained: 0 }];
+    expect(presenterLine({ ...race(3), teams })).toMatch(/^Canberra! Punto alla Squadra Turchese!/);
+    expect(presenterLine({ ...revealWith(0, 3), isRace: true })).toMatch(/^La risposta giusta è: Canberra\./);
+  });
+
+  it('leaves the curiosity alone', () => {
+    expect(presenterLine({ ...race(3), curiosita: 'Fu un compromesso.' })).toBe('Canberra! Fu un compromesso.');
   });
 });
 
@@ -213,7 +231,7 @@ describe('tournament', () => {
 });
 
 describe('catena', () => {
-  const base = { kind: 'catena' as const, total: 10, standings: [], teams: null };
+  const base = { kind: 'catena' as const, isRace: false, total: 10, standings: [], teams: null };
   const wordAt = (index: number): CatenaState => ({
     ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0, teamWrong: null,
     endsAt: 0, durationMs: 30_000, serverNow: 0,
@@ -241,14 +259,22 @@ describe('catena', () => {
     expect(presenterLine(revealWithSolved(3))).toBe(`Perfetto! ${explanation}`);
   });
 
-  it('keeps the team reveal short, and names the team that scored', () => {
+  it('keeps the reveal of a race between teams short, and names the team that scored', () => {
     const withGains = (a: number, b: number) =>
       ({
-        ...revealWithSolved(1),
+        ...revealWithSolved(a + b > 0 ? 1 : 0),
+        isRace: true,
         teams: [{ teamId: 'a', score: a, rank: 1, gained: a }, { teamId: 'b', score: b, rank: 1, gained: b }],
       }) as CatenaState;
     expect(presenterLine(withGains(0, 1200))).toBe('Latte! Punto alla Squadra Turchese!');
     expect(presenterLine(withGains(0, 0))).toBe('Nessuno! Era Latte.');
+    // When everyone answers both teams can score, and the word is explained as in solo.
+    expect(presenterLine({ ...withGains(900, 1200), isRace: false } as CatenaState)).toBe('Era Latte: caffellatte, e poi latte e miele.');
+  });
+
+  it('names whoever was first in a race without teams', () => {
+    const race = { ...revealWithSolved(1), isRace: true, standings: [{ playerId: '0', nickname: 'Anna', score: 1000, rank: 1 }] } as CatenaState;
+    expect(presenterLine(race)).toBe('Latte! La prende Anna!');
   });
 
   it('shares the standings lines with the quiz', () => {
@@ -259,7 +285,7 @@ describe('catena', () => {
 });
 
 describe('filo', () => {
-  const base = { kind: 'filo' as const, total: 10, standings: [], teams: null };
+  const base = { kind: 'filo' as const, isRace: false, total: 10, standings: [], teams: null };
   const CLUES = ['Pesce', 'Quarto', 'Sbarco', 'Miele', 'Park'];
   const clueAt = (index: number, shown = 1): ClueStep => ({
     ...base, step: 'clue', index, clues: CLUES.slice(0, shown), length: shown >= 3 ? 4 : null, letter: shown >= 5 ? 'L' : null,
@@ -291,15 +317,17 @@ describe('filo', () => {
     expect(presenterLine(revealWithSolved(3))).toBe('Perfetto! Era Luna! Indovinata da 3.');
   });
 
-  it('names the team that scored', () => {
+  it('names the team that scored in a race, or whoever was first', () => {
     const teams: TeamStanding[] = [{ teamId: 'a', score: 1000, rank: 1, gained: 1000 }, { teamId: 'b', score: 0, rank: 2, gained: 0 }];
-    expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Luna! Punto alla Squadra Fucsia!');
+    expect(presenterLine({ ...revealWithSolved(1), isRace: true, teams })).toBe('Luna! Punto alla Squadra Fucsia!');
+    expect(presenterLine({ ...revealWithSolved(1), isRace: true, standings: standings(['0', 1000, 1]) })).toBe('Luna! La prende 0!');
+    expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Era Luna! Indovinata da 1.');
   });
 });
 
 describe('opening', () => {
   const seconds = (line: string) => line.length / 14;
-  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true });
+  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true, isRace: false });
   const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
 
   it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
@@ -326,6 +354,20 @@ describe('opening', () => {
     expect(introLine({ ...opening('quiz'), kind: 'rules', isTimed: false }, 'solo')).toMatch(/senza tempo.* vale un punto\. Via!$/);
   });
 
+  it('says that only the first one scores, before a race of any kind', () => {
+    const rule = 'i punti vanno solo al primo che indovina!';
+    for (const gameId of ['quiz', 'catena', 'filo'] as const) {
+      for (const mode of ['solo', 'squadre'] as const) {
+        for (const intro of [opening(gameId), opening(gameId, LINEUPS[2]), { ...opening(gameId), kind: 'rules' as const }, { ...opening(gameId), isTimed: false }]) {
+          const line = introLine({ ...intro, isRace: true }, mode);
+          expect(line).toMatch(new RegExp(`${rule} (Pronti\\? )?Via!$`));
+          expect(introLine(intro, mode)).not.toContain(rule);
+          expect(seconds(line)).toBeLessThanOrEqual(26);
+        }
+      }
+    }
+  });
+
   it('presents the tournament lineup, and leaves the rules to each game', () => {
     expect(introLine(opening('quiz', ['quiz', 'catena', 'quiz']), 'solo')).toContain('in tre giochi: il Quiz, la Catena e ancora il Quiz.');
     for (const lineup of LINEUPS) {
@@ -339,7 +381,7 @@ describe('opening', () => {
   });
 
   it('gives the rules of a game at its start, with its number in a tournament', () => {
-    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true });
+    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true, isRace: false });
     expect(introLine(rules('filo', 2), 'solo')).toMatch(/^Gioco 2: il Filo Comune\. Cinque indizi.* Via!$/);
     expect(introLine(rules('catena', null), 'solo')).toMatch(/^Si cambia gioco: la Catena di Parole\. /);
   });
