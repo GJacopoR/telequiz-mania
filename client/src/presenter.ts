@@ -39,7 +39,7 @@ const FIRST = [
   'Si comincia! Ecco la prima domanda.',
   'Benvenuti in studio! Prima domanda.',
   'Divano comodo? Ecco la prima domanda.',
-  'Telefoni alla mano: prima domanda!',
+  'Telefono alla mano: prima domanda!',
 ];
 const NEXT = [
   'Ecco la prossima domanda!',
@@ -50,7 +50,7 @@ const NEXT = [
   'Sotto con la prossima!',
   'Ne arriva un’altra!',
   'Orecchie aperte!',
-  'Pronti con i telefoni!',
+  'Dita sul telefono!',
   'Questa mi piace!',
 ];
 const LAST = [
@@ -66,7 +66,7 @@ const ALL_RIGHT = [
   'En plein! Che spettacolo!',
   'Tutti giusti! Che cervelloni!',
   'Risposta perfetta per tutti!',
-  'Siete in gran forma!',
+  'Forma smagliante!',
   'Promozione sul campo!',
   'Da dieci e lode!',
   'Qui ci vuole un applauso!',
@@ -101,7 +101,7 @@ const RACE = [
   'Occhio, lassù: dietro si stanno scaldando!',
   'Qui non si annoia nessuno!',
   'È ancora tutto da giocare!',
-  'Tenetevi forte, può succedere di tutto!',
+  'Attenzione, può succedere di tutto!',
   'Che ritmo, mi gira la testa!',
   'Si sente il rumore dei cervelli in moto!',
   'Bella gara, avanti così!',
@@ -131,14 +131,14 @@ const PODIUM = [
   'Il vero premio è aver giocato insieme!',
   'E adesso la foto ricordo: un bel sorriso!',
   'Che bella sfida, la racconterò ai nipoti!',
-  'Io non mi muovo: vi aspetto per la prossima!',
+  'Io non mi muovo: ci vediamo alla prossima!',
   'Ora, chi porta i pasticcini?',
 ];
 const BETWEEN_GAMES = [
   'Il torneo si scalda!',
   'Gioco nuovo, tutto può cambiare!',
   'Chi è indietro può ancora rimontare!',
-  'Sgranchitevi le dita, si ricomincia!',
+  'Dita sgranchite? Si ricomincia!',
   'Un bel respiro, e si continua!',
   'Il bello deve ancora venire!',
 ];
@@ -239,7 +239,7 @@ function winnerLine({ standings, teams }: Scoreboard) {
 const FIRST_WORD = [
   'Si comincia! Ecco la prima catena.',
   'Benvenuti in studio! Prima catena.',
-  'Telefoni pronti? Prima catena!',
+  'Telefono pronto? Prima catena!',
   'Si parte con la prima catena!',
 ];
 const NEXT_WORD = [
@@ -262,8 +262,8 @@ const HINT = [
   'Un aiuto per tutti!',
   'Ecco una lettera in regalo!',
   'Forza, un’altra lettera!',
-  'Vi do una mano io!',
-  'Ehi, guardate lo schermo!',
+  'Arriva un aiutino!',
+  'Ehi, occhio allo schermo!',
   'Questa lettera la offro io!',
 ];
 
@@ -289,7 +289,7 @@ const LAST_THREAD = [
   'Gran finale con l’ultimo filo!',
   'Ultimo filo: diamo il massimo!',
 ];
-const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!', 'Vi passo un indizio!', 'Un indizio in regalo!'];
+const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!', 'Arriva un altro indizio!', 'Un indizio in regalo!'];
 
 function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
