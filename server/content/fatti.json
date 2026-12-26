@@ -10,6 +10,53 @@
    ],
    "outdated": []
   },
+  "2001: Odissea nello spazio|P57": {
+   "subject": "Q103474",
+   "current": [
+    [
+     "Stanley Kubrick",
+     "Stanley Kubrik"
+    ]
+   ],
+   "outdated": []
+  },
+  "8½|P57": {
+   "subject": "Q12018",
+   "current": [
+    [
+     "Federico Fellini",
+     "Federico",
+     "Fellas",
+     "Frederico Fellini"
+    ]
+   ],
+   "outdated": []
+  },
+  "A qualcuno piace caldo|P57": {
+   "subject": "Q190086",
+   "current": [
+    [
+     "Billy Wilder",
+     "Samuel Wilder",
+     "Billie Wilder"
+    ]
+   ],
+   "outdated": []
+  },
+  "A Silvia|P50": {
+   "subject": "Q4489699",
+   "current": [
+    [
+     "Giacomo Leopardi",
+     "Cosimo Papareschi",
+     "Giàcomo Leopardi",
+     "Giacomo Taldegardo Francesco di Sales Saverio Pietro Leopardi",
+     "Giacomo, conte Leopardi",
+     "Leopardi"
+    ]
+   ],
+   "outdated": []
+  },
   "Abruzzo|P36": {
    "subject": "Q1284",
    "current": [
@@ -38,6 +85,15 @@
    ],
    "outdated": []
   },
+  "Albania|P36": {
+   "subject": "Q222",
+   "current": [
+    [
+     "Tirana"
+    ]
+   ],
+   "outdated": []
+  },
   "Alhambra|P17": {
    "subject": "Q47476",
    "current": [
@@ -50,6 +106,22 @@
    ],
    "outdated": []
   },
+  "Alla ricerca del tempo perduto|P50": {
+   "subject": "Q464928",
+   "current": [
+    [
+     "Marcel Proust",
+     "Proust",
+     "Bernard d'Algouvres",
+     "Valentin Louis Georges Eugene Marcel Proust",
+     "Valentin Louis Georges Eugéne Marcel Proust",
+     "Valentin-Louis-Georges-Eugene-Marcel Proust",
+     "Valentin-Louis-Georges-Eugéne-Marcel Proust",
+     "Valentin-Louis-Georges-Eugène-Marcel Proust"
+    ]
+   ],
+   "outdated": []
+  },
   "Amarcord|P57": {
    "subject": "Q18428",
    "current": [
@@ -58,6 +130,43 @@
      "Federico",
      "Fellas",
      "Frederico Fellini"
+    ]
+   ],
+   "outdated": []
+  },
+  "Amici miei|P57": {
+   "subject": "Q80617",
+   "current": [
+    [
+     "Mario Monicelli",
+     "Mario Alberto Ettore Monicelli"
+    ]
+   ],
+   "outdated": []
+  },
+  "Amleto|P50": {
+   "subject": "Q41567",
+   "current": [
+    [
+     "William Shakespeare"
+    ]
+   ],
+   "outdated": []
+  },
+  "Anna Karenina|P50": {
+   "subject": "Q147787",
+   "current": [
+    [
+     "Lev Tolstoj",
+     "Leo Tolstoy",
+     "Count Lev Nikolayevich Tolstoy",
+     "Leo Tolstoi",
+     "Lev Nikolayevich Tolstoĭ",
+     "Leone Tolstoi",
+     "Lev Nikolaevič Tolstoj",
+     "Lev Nikolàevič Tolstòj",
+     "Tolstoĭ, Lev Nikolaevich, graf",
+     "Tolstoy, Leo, graf"
     ]
    ],
    "outdated": []
@@ -103,6 +212,40 @@
    ],
    "outdated": []
   },
+  "Assassinio sull'Orient Express|P50": {
+   "subject": "Q845889",
+   "current": [
+    [
+     "Mary Westmacott",
+     "Agatha Mary Clarissa Miller",
+     "Queen of Crime",
+     "Agatha Christie",
+     "Agatha Christie Mallowan",
+     "Dame Agatha Mary Clarissa Christie",
+     "Lady Mallowan"
+    ]
+   ],
+   "outdated": []
+  },
+  "Austria|P36": {
+   "subject": "Q40",
+   "current": [
+    [
+     "Vienna",
+     "Vienna, Austria"
+    ]
+   ],
+   "outdated": []
+  },
+  "Avatar (film 2009)|P57": {
+   "subject": "Q24871",
+   "current": [
+    [
+     "James Cameron"
+    ]
+   ],
+   "outdated": []
+  },
   "Barbie (film 2023)|P57": {
    "subject": "Q55436290",
    "current": [
@@ -117,6 +260,25 @@
    "current": [
     [
      "Potenza"
+    ]
+   ],
+   "outdated": []
+  },
+  "Bianco, rosso e Verdone|P57": {
+   "subject": "Q3639429",
+   "current": [
+    [
+     "Carlo Verdone",
+     "Carlo Gregorio Verdone"
+    ]
+   ],
+   "outdated": []
+  },
+  "Blade Runner|P57": {
+   "subject": "Q184843",
+   "current": [
+    [
+     "Ridley Scott"
     ]
    ],
    "outdated": []
@@ -138,12 +300,44 @@
     ]
    ]
   },
+  "Bulgaria|P36": {
+   "subject": "Q219",
+   "current": [
+    [
+     "Sofia",
+     "Sofija",
+     "Serdica",
+     "Sredets",
+     "Sredez"
+    ]
+   ],
+   "outdated": []
+  },
+  "C'è ancora domani|P57": {
+   "subject": "Q123179308",
+   "current": [
+    [
+     "Paola Cortellesi"
+    ]
+   ],
+   "outdated": []
+  },
   "Calabria|P36": {
    "subject": "Q1458",
    "current": [
     [
      "Catanzaro",
      "Comune di Catanzaro"
+    ]
+   ],
+   "outdated": []
+  },
+  "Campania|P36": {
+   "subject": "Q1438",
+   "current": [
+    [
+     "Napoli",
+     "Naples"
     ]
    ],
    "outdated": []
@@ -156,6 +350,20 @@
      "City of Ottawa",
      "Ottawa, ON",
      "Ottawa, Ontario"
+    ]
+   ],
+   "outdated": []
+  },
+  "Canto di Natale|P50": {
+   "subject": "Q62879",
+   "current": [
+    [
+     "Charles Dickens",
+     "Dickens",
+     "Boz",
+     "C. Dickens",
+     "C.Dickens",
+     "Carlo Dickens"
     ]
    ],
    "outdated": []
@@ -199,6 +407,15 @@
      "FRG",
      "BRD",
      "DE"
+    ]
+   ],
+   "outdated": []
+  },
+  "Cent'anni di solitudine|P50": {
+   "subject": "Q178869",
+   "current": [
+    [
+     "Gabriel García Márquez"
     ]
    ],
    "outdated": []
@@ -305,6 +522,36 @@
    ],
    "outdated": []
   },
+  "Corea del Sud|P36": {
+   "subject": "Q884",
+   "current": [
+    [
+     "Seul",
+     "Hanyang",
+     "Gyeongseong",
+     "Keijō",
+     "Wiryeseong",
+     "Hanseong",
+     "Keijou",
+     "Namgyeong",
+     "Seoul Special City",
+     "Sŏul T'ŭkpyŏlsi",
+     "Città Speciale di Seoul",
+     "Città Speciale di Seul",
+     "Seoul"
+    ]
+   ],
+   "outdated": []
+  },
+  "Cristo si è fermato a Eboli|P50": {
+   "subject": "Q1087239",
+   "current": [
+    [
+     "Carlo Levi"
+    ]
+   ],
+   "outdated": []
+  },
   "Croazia|P36": {
    "subject": "Q224",
    "current": [
@@ -323,6 +570,24 @@
      "Edmondo Mario Alberto De Amicis",
      "Edmondo Di Amicis",
      "Edmondo de Amicis"
+    ]
+   ],
+   "outdated": []
+  },
+  "Danimarca|P36": {
+   "subject": "Q35",
+   "current": [
+    [
+     "Copenaghen",
+     "Kopenhagen",
+     "CPH",
+     "KBH",
+     "Copenhagen, Denmark",
+     "Hafn",
+     "Kobenhavn",
+     "Köbenhavn",
+     "Kbh.",
+     "Copenhagen"
     ]
    ],
    "outdated": []
@@ -398,6 +663,38 @@
    ],
    "outdated": []
   },
+  "E.T. l'extra-terrestre|P57": {
+   "subject": "Q11621",
+   "current": [
+    [
+     "Steven Spielberg",
+     "Spielberg",
+     "Steven Allan Spielberg"
+    ]
+   ],
+   "outdated": []
+  },
+  "Ecuador|P36": {
+   "subject": "Q736",
+   "current": [
+    [
+     "Quito",
+     "Kitu",
+     "Quito, Ecuador"
+    ]
+   ],
+   "outdated": []
+  },
+  "Edward mani di forbice|P57": {
+   "subject": "Q217182",
+   "current": [
+    [
+     "Tim Burton",
+     "Timothy Burton"
+    ]
+   ],
+   "outdated": []
+  },
   "Egitto|P36": {
    "subject": "Q79",
    "current": [
@@ -421,6 +718,91 @@
      "Hut-ka-Ptah",
      "Memphis, Egypt",
      "Memphis"
+    ]
+   ]
+  },
+  "Emilia-Romagna|P36": {
+   "subject": "Q1263",
+   "current": [
+    [
+     "Bologna",
+     "Bologna, Italy",
+     "La dotta"
+    ]
+   ],
+   "outdated": []
+  },
+  "Eneide|P50": {
+   "subject": "Q60220",
+   "current": [
+    [
+     "Publio Virgilio Marone",
+     "Virgilio",
+     "Vergilius",
+     "Vergil",
+     "Mantuan Swan",
+     "Publius Vergilius Maro",
+     "Swan of Mantua",
+     "P. V. M.",
+     "P. Virgilio Marone",
+     "Virgilius",
+     "Virgil"
+    ]
+   ],
+   "outdated": []
+  },
+  "Etiopia|P36": {
+   "subject": "Q115",
+   "current": [
+    [
+     "Addis Abeba",
+     "Addis Abäba",
+     "Finfinne",
+     "Addis Ababa"
+    ]
+   ],
+   "outdated": []
+  },
+  "Favole al telefono|P50": {
+   "subject": "Q3740480",
+   "current": [
+    [
+     "Gianni Rodari",
+     "Benelux",
+     "Giovanni Rodari"
+    ]
+   ],
+   "outdated": []
+  },
+  "Filippine|P36": {
+   "subject": "Q928",
+   "current": [
+    [
+     "Manila",
+     "City of Manila",
+     "Pearl of the Orient",
+     "Queen City of the Pacific and others"
+    ]
+   ],
+   "outdated": []
+  },
+  "Finlandia|P36": {
+   "subject": "Q33",
+   "current": [
+    [
+     "Helsinki",
+     "Hesa",
+     "Helsingia",
+     "Helsingin kaupunki",
+     "Stadi"
+    ]
+   ],
+   "outdated": [
+    [
+     "Turku",
+     "Åbo",
+     "Abo",
+     "Aboa"
     ]
    ]
   },
@@ -547,11 +929,44 @@
     ]
    ]
   },
+  "Gli indifferenti|P50": {
+   "subject": "Q3233315",
+   "current": [
+    [
+     "Alberto Moravia",
+     "Pseudo",
+     "Alberto Pincherle"
+    ]
+   ],
+   "outdated": []
+  },
+  "Gli uccelli|P57": {
+   "subject": "Q110043",
+   "current": [
+    [
+     "Alfred Hitchcock",
+     "Master of Suspense",
+     "The Master of Suspense"
+    ]
+   ],
+   "outdated": []
+  },
   "Gomorra (film)|P57": {
    "subject": "Q1165770",
    "current": [
     [
      "Matteo Garrone"
+    ]
+   ],
+   "outdated": []
+  },
+  "Gran Torino|P57": {
+   "subject": "Q126699",
+   "current": [
+    [
+     "Clint Eastwood",
+     "Clinton \"Clint\" Eastwood, Jr.",
+     "Clinton Eastwood, Jr."
     ]
    ],
    "outdated": []
@@ -674,6 +1089,16 @@
    ],
    "outdated": []
   },
+  "I quattrocento colpi|P57": {
+   "subject": "Q162331",
+   "current": [
+    [
+     "François Truffaut",
+     "Francois Truffaut"
+    ]
+   ],
+   "outdated": []
+  },
   "I soliti ignoti|P57": {
    "subject": "Q1233716",
    "current": [
@@ -716,6 +1141,15 @@
     [
      "Sergio Leone",
      "Bob Robertson"
+    ]
+   ],
+   "outdated": []
+  },
+  "Il codice da Vinci|P50": {
+   "subject": "Q81689",
+   "current": [
+    [
+     "Dan Brown"
     ]
    ],
    "outdated": []
@@ -779,6 +1213,26 @@
    ],
    "outdated": []
   },
+  "Il giorno della civetta|P50": {
+   "subject": "Q3794211",
+   "current": [
+    [
+     "Leonardo Sciascia"
+    ]
+   ],
+   "outdated": []
+  },
+  "Il giovane Holden|P50": {
+   "subject": "Q183883",
+   "current": [
+    [
+     "J. D. Salinger",
+     "Jerome Salinger",
+     "JD Salinger"
+    ]
+   ],
+   "outdated": []
+  },
   "Il gladiatore|P57": {
    "subject": "Q128518",
    "current": [
@@ -829,6 +1283,20 @@
      "Niccolò Macchiavelli",
      "Nicolò Macchiavelli",
      "Nicholas Machiavel"
+    ]
+   ],
+   "outdated": []
+  },
+  "Il ritratto di Dorian Gray|P50": {
+   "subject": "Q82464",
+   "current": [
+    [
+     "Oscar Wilde",
+     "Oscar Fingal O'Flahertie Wills Wilde",
+     "Oscar Fingal O'Flaherty Wills Wilde",
+     "Oscar Fingal O'Fflahertie Wills Wilde",
+     "Oscar O'Fflahertie Wills Wilde",
+     "Oscar O'Flahertie Wills Wilde"
     ]
    ],
    "outdated": []
@@ -903,6 +1371,27 @@
    ],
    "outdated": []
   },
+  "Io e Annie|P57": {
+   "subject": "Q233464",
+   "current": [
+    [
+     "Woody Allen",
+     "Allan Stewart Königsberg"
+    ]
+   ],
+   "outdated": []
+  },
+  "Iran|P36": {
+   "subject": "Q794",
+   "current": [
+    [
+     "Teheran",
+     "Ṭihrán",
+     "Tehran"
+    ]
+   ],
+   "outdated": []
+  },
   "Irlanda|P36": {
    "subject": "Q27",
    "current": [
@@ -941,6 +1430,17 @@
    ],
    "outdated": []
   },
+  "It (romanzo)|P50": {
+   "subject": "Q602288",
+   "current": [
+    [
+     "Stephen King",
+     "Richard Richard",
+     "John Swithen"
+    ]
+   ],
+   "outdated": []
+  },
   "Jurassic Park (film)|P57": {
    "subject": "Q167726",
    "current": [
@@ -948,6 +1448,20 @@
      "Steven Spielberg",
      "Spielberg",
      "Steven Allan Spielberg"
+    ]
+   ],
+   "outdated": []
+  },
+  "Kenya|P36": {
+   "subject": "Q114",
+   "current": [
+    [
+     "Nairobi",
+     "Kenya capital",
+     "Kenya capital city",
+     "Kenya's capital",
+     "Kenyan capital",
+     "Nairobi, Kenya"
     ]
    ],
    "outdated": []
@@ -1002,6 +1516,17 @@
    ],
    "outdated": []
   },
+  "La città incantata|P57": {
+   "subject": "Q155653",
+   "current": [
+    [
+     "Hayao Miyazaki",
+     "Miyazaki Hayao",
+     "Tsutomu Teruki"
+    ]
+   ],
+   "outdated": []
+  },
   "La coscienza di Zeno|P50": {
    "subject": "Q2630581",
    "current": [
@@ -1017,11 +1542,91 @@
    ],
    "outdated": []
   },
+  "La fabbrica di cioccolato (romanzo)|P50": {
+   "subject": "Q466605",
+   "current": [
+    [
+     "Roald Dahl",
+     "Wing Commander Roald Dahl"
+    ]
+   ],
+   "outdated": []
+  },
+  "La fattoria degli animali|P50": {
+   "subject": "Q1396889",
+   "current": [
+    [
+     "George Orwell"
+    ]
+   ],
+   "outdated": []
+  },
   "La grande bellezza|P57": {
    "subject": "Q6379279",
    "current": [
     [
      "Paolo Sorrentino"
+    ]
+   ],
+   "outdated": []
+  },
+  "La La Land|P57": {
+   "subject": "Q20856802",
+   "current": [
+    [
+     "Damien Chazelle",
+     "Damien Sayre Chazelle"
+    ]
+   ],
+   "outdated": []
+  },
+  "La metamorfosi|P50": {
+   "subject": "Q184222",
+   "current": [
+    [
+     "Franz Kafka"
+    ]
+   ],
+   "outdated": []
+  },
+  "La pioggia nel pineto|P50": {
+   "subject": "Q3823572",
+   "current": [
+    [
+     "Gabriele D'Annunzio",
+     "Happemouche",
+     "Lila Biscuit",
+     "Mambrino",
+     "Marchese (Il) di Caulonia",
+     "Miching Mallecho",
+     "Morilot",
+     "Musidoro",
+     "Myr",
+     "Pittore di Allegorie",
+     "Shiun-Sin-Katsu-Hava",
+     "Sir Ch. de Vere",
+     "Svelt",
+     "Floro",
+     "Ariel",
+     "Puk",
+     "Mario de' Fiori",
+     "Mab",
+     "Gabriele d'Annunzio",
+     "Bottom",
+     "Bull-Calf",
+     "Conte (Il) di Sostene",
+     "Duca Minimo",
+     "Filippo La Selvi",
+     "Gabriele D'Annunzio, I principe di Montenevoso"
+    ]
+   ],
+   "outdated": []
+  },
+  "La storia infinita (romanzo)|P50": {
+   "subject": "Q463108",
+   "current": [
+    [
+     "Michael Ende"
     ]
    ],
    "outdated": []
@@ -1064,6 +1669,49 @@
    ],
    "outdated": []
   },
+  "Lettonia|P36": {
+   "subject": "Q211",
+   "current": [
+    [
+     "Riga",
+     "Rige",
+     "Rija",
+     "Riia",
+     "Rīgõ"
+    ]
+   ],
+   "outdated": []
+  },
+  "Liguria|P36": {
+   "subject": "Q1256",
+   "current": [
+    [
+     "Genova",
+     "Zena",
+     "Genoa, Italy",
+     "Genova, Italy",
+     "Comune di Genova",
+     "Genua",
+     "Genoa"
+    ]
+   ],
+   "outdated": []
+  },
+  "Linee di Nazca|P17": {
+   "subject": "Q2620036",
+   "current": [
+    [
+     "Perù",
+     "Repubblica del Perù",
+     "Peru",
+     "per",
+     "pe",
+     "Republic of Peru",
+     "Republica del Peru"
+    ]
+   ],
+   "outdated": []
+  },
   "Machu Picchu|P17": {
    "subject": "Q676203",
    "current": [
@@ -1075,6 +1723,30 @@
      "Republic of Peru",
      "Republica del Peru",
      "Repubblica del Perù"
+    ]
+   ],
+   "outdated": []
+  },
+  "Madame Bovary|P50": {
+   "subject": "Q193417",
+   "current": [
+    [
+     "Gustave Flaubert"
+    ]
+   ],
+   "outdated": []
+  },
+  "Malta|P36": {
+   "subject": "Q233",
+   "current": [
+    [
+     "La Valletta",
+     "La Valleta",
+     "Capital of Malta",
+     "Citta Umilissima",
+     "Città Umilissima",
+     "Il-Belt Valletta",
+     "Valletta"
     ]
    ],
    "outdated": []
@@ -1107,6 +1779,18 @@
    ],
    "outdated": []
   },
+  "Metropolis (film 1927)|P57": {
+   "subject": "Q151599",
+   "current": [
+    [
+     "Fritz Lang",
+     "Friedrich Christian Anton \"Fritz\" Lang",
+     "Friedrich Christian Anton Lang",
+     "Fritz Lang (1890–1976)"
+    ]
+   ],
+   "outdated": []
+  },
   "Moby Dick|P50": {
    "subject": "Q174596",
    "current": [
@@ -1134,6 +1818,24 @@
      "Repubblica Francese",
      "French Republic",
      "Repubblica francese"
+    ]
+   ],
+   "outdated": []
+  },
+  "Monte Fuji|P17": {
+   "subject": "Q39231",
+   "current": [
+    [
+     "Giappone",
+     "Japan",
+     "Land of the Rising Sun",
+     "Iapan",
+     "Iapon",
+     "Land of Rising Sun",
+     "Nihon-koku",
+     "Nippon-koku",
+     "State of Japan",
+     "Stato del Giappone"
     ]
    ],
    "outdated": []
@@ -1280,6 +1982,24 @@
    ],
    "outdated": []
   },
+  "Piccole donne|P50": {
+   "subject": "Q523076",
+   "current": [
+    [
+     "Louisa May Alcott",
+     "Louisa Alcott",
+     "Louise May Alcott",
+     "A. M. Barnard",
+     "Flora Fairchild",
+     "Flora Fairfield",
+     "L.M.A.",
+     "Louisa M. Alcott",
+     "Louisa Mary Alcott",
+     "Tribulation Periwinkle"
+    ]
+   ],
+   "outdated": []
+  },
   "Polonia|P36": {
    "subject": "Q36",
    "current": [
@@ -1355,6 +2075,77 @@
    ],
    "outdated": []
   },
+  "Quarto potere|P57": {
+   "subject": "Q24815",
+   "current": [
+    [
+     "Orson Welles",
+     "George Welles"
+    ]
+   ],
+   "outdated": []
+  },
+  "Ragazzi di vita|P50": {
+   "subject": "Q3929379",
+   "current": [
+    [
+     "Pier Paolo Pasolini",
+     "Pierpaolo Pasolini"
+    ]
+   ],
+   "outdated": []
+  },
+  "Regno Unito|P36": {
+   "subject": "Q145",
+   "current": [
+    [
+     "Londra",
+     "London",
+     "Augusta",
+     "Lunden",
+     "LDN",
+     "Londinium",
+     "Trinovantum",
+     "Big Smoke",
+     "London, England",
+     "Lond.",
+     "Londinio",
+     "London, United Kingdom",
+     "Kaerlud",
+     "Karelundein",
+     "Llan Dian",
+     "Llyn Dain",
+     "Loñ",
+     "Lon.",
+     "Loñ.",
+     "Londini",
+     "Londiniensium",
+     "Londinion",
+     "London U.K.",
+     "London UK",
+     "London, UK",
+     "Loniniensi",
+     "Lundenburgh",
+     "Lundenburh",
+     "Lundenwic",
+     "the Big Smoke"
+    ]
+   ],
+   "outdated": []
+  },
+  "Repubblica Ceca|P36": {
+   "subject": "Q213",
+   "current": [
+    [
+     "Praga",
+     "Praag",
+     "Prague",
+     "City of Prague",
+     "Hlavní město Praha"
+    ]
+   ],
+   "outdated": []
+  },
   "Ricomincio da tre|P57": {
    "subject": "Q3935101",
    "current": [
@@ -1390,6 +2181,23 @@
    "current": [
     [
      "Roberto Rossellini"
+    ]
+   ],
+   "outdated": []
+  },
+  "Romania|P36": {
+   "subject": "Q218",
+   "current": [
+    [
+     "Bucarest",
+     "Bucharest, Romania",
+     "București",
+     "Little Paris",
+     "Bucuresti",
+     "Bucureşti",
+     "Paris of the East",
+     "Bucharest",
+     "Bucuresţi"
     ]
    ],
    "outdated": []
@@ -1451,6 +2259,22 @@
    ],
    "outdated": []
   },
+  "Santorini|P17": {
+   "subject": "Q129296",
+   "current": [
+    [
+     "Grecia",
+     "Greece",
+     "el",
+     "gr",
+     "Hellenic Republic",
+     "Greek Republic",
+     "Hellas, Greece",
+     "Repubblica Ellenica"
+    ]
+   ],
+   "outdated": []
+  },
   "Sardegna|P36": {
    "subject": "Q1462",
    "current": [
@@ -1489,12 +2313,44 @@
    ],
    "outdated": []
   },
+  "Serbia|P36": {
+   "subject": "Q403",
+   "current": [
+    [
+     "Belgrado",
+     "Belgrade, Serbia",
+     "City of Belgrade",
+     "Belgrade"
+    ]
+   ],
+   "outdated": []
+  },
+  "Seta (romanzo)|P50": {
+   "subject": "Q960929",
+   "current": [
+    [
+     "Alessandro Baricco"
+    ]
+   ],
+   "outdated": []
+  },
   "Shining (film)|P57": {
    "subject": "Q186341",
    "current": [
     [
      "Stanley Kubrick",
      "Stanley Kubrik"
+    ]
+   ],
+   "outdated": []
+  },
+  "Sicilia|P36": {
+   "subject": "Q1460",
+   "current": [
+    [
+     "Palermo",
+     "Palermo, Italy",
+     "Palermo (PA)"
     ]
    ],
    "outdated": []
@@ -1644,6 +2500,15 @@
    ],
    "outdated": []
   },
+  "Suspiria|P57": {
+   "subject": "Q546900",
+   "current": [
+    [
+     "Dario Argento"
+    ]
+   ],
+   "outdated": []
+  },
   "Taj Mahal|P17": {
    "subject": "Q9141",
    "current": [
@@ -1673,6 +2538,19 @@
    ],
    "outdated": []
   },
+  "Thailandia|P36": {
+   "subject": "Q869",
+   "current": [
+    [
+     "Bangkok",
+     "Bangkok, Thailand",
+     "Krung Thep",
+     "Krungthepmahanakhon Amonrattanakosin Mahintharayutthaya Mahadilokphop Noppharatratchathaniburirom Udomratchaniwetmahasathan Amonphimanawatansathit Sakkathattiyawitsanukamprasit",
+     "Sia-Yut'hia"
+    ]
+   ],
+   "outdated": []
+  },
   "Titanic (film 1997)|P57": {
    "subject": "Q44578",
    "current": [
@@ -1694,11 +2572,30 @@
    ],
    "outdated": []
   },
+  "Tunisia|P36": {
+   "subject": "Q948",
+   "current": [
+    [
+     "Tunisi",
+     "Tunis"
+    ]
+   ],
+   "outdated": []
+  },
   "Turchia|P36": {
    "subject": "Q43",
    "current": [
     [
      "Ankara"
+    ]
+   ],
+   "outdated": []
+  },
+  "Ulisse (Joyce)|P50": {
+   "subject": "Q6511",
+   "current": [
+    [
+     "James Joyce"
     ]
    ],
    "outdated": []
@@ -1730,6 +2627,68 @@
    "current": [
     [
      "Perugia"
+    ]
+   ],
+   "outdated": []
+  },
+  "Ungheria|P36": {
+   "subject": "Q28",
+   "current": [
+    [
+     "Budapest",
+     "Budín",
+     "Pest",
+     "Budapest, Hungary",
+     "Buda",
+     "Budim",
+     "Ofen",
+     "Alt-Ofen",
+     "Buda Pest",
+     "Buda-Pest",
+     "Buda-Pesth",
+     "Budapešť",
+     "Budapesta",
+     "Budapeszt",
+     "Budon",
+     "Pešť",
+     "Pešta"
+    ]
+   ],
+   "outdated": []
+  },
+  "Uruguay|P36": {
+   "subject": "Q77",
+   "current": [
+    [
+     "Montevideo",
+     "Montevideo, Uruguay"
+    ]
+   ],
+   "outdated": []
+  },
+  "Veneto|P36": {
+   "subject": "Q1243",
+   "current": [
+    [
+     "Venezia",
+     "Venice",
+     "Venetia",
+     "Venice, Italy",
+     "Serenissima",
+     "Venexia",
+     "Vinegia"
+    ]
+   ],
+   "outdated": []
+  },
+  "Ventimila leghe sotto i mari|P50": {
+   "subject": "Q183565",
+   "current": [
+    [
+     "Jules Verne",
+     "Jules Gabriel Verne",
+     "Julius Verne",
+     "Giulio Verne"
     ]
    ],
    "outdated": []
