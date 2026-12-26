@@ -118,7 +118,7 @@ const ABOUT_TELIO = [
   'Faccio il tifo per tutti, giuro!',
   'Un sorso d’acqua e si riparte!',
   'Se giocassi anch’io, sarei ultimo!',
-  'Io prendo appunti, non si sa mai.',
+  'Io mi segno tutto, non si sa mai.',
   'Mi sono emozionato: chi ha un fazzoletto?',
   'Quasi quasi faccio la ola da solo!',
   'Qualcuno mi tiene da parte una fetta di torta?',
