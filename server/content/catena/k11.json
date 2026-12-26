@@ -47,7 +47,7 @@
   {"id": "futuro", "words": ["Ritorno", "Futuro", "Predire"], "links": [{"type": "frase", "text": "Ritorno al futuro"}, {"type": "frase", "text": "predire il futuro"}], "accept": [], "source": "manuale", "reviewed": true},
   {"id": "chiocciola", "words": ["Scala", "Chiocciola", "Guscio"], "links": [{"type": "frase", "text": "scala a chiocciola"}, {"type": "frase", "text": "il guscio della chiocciola"}], "accept": ["chiocciole"], "source": "manuale", "reviewed": true},
   {"id": "labirinto", "words": ["Minotauro", "Labirinto", "Perdersi"], "links": [{"type": "frase", "text": "il labirinto del Minotauro"}, {"type": "frase", "text": "perdersi in un labirinto"}], "accept": ["labirinti"], "source": "manuale", "reviewed": true},
-  {"id": "medusa", "words": ["Puntura", "Medusa", "Capelli"], "links": [{"type": "frase", "text": "la puntura della medusa"}, {"type": "frase", "text": "i capelli di serpenti di Medusa"}], "accept": ["meduse"], "source": "manuale", "reviewed": true},
+  {"id": "medusa", "words": ["Puntura", "Medusa", "Capelli"], "links": [{"type": "frase", "text": "la puntura della medusa"}, {"type": "frase", "text": "Medusa ha serpenti al posto dei capelli"}], "accept": ["meduse"], "source": "manuale", "reviewed": true},
   {"id": "zorro", "words": ["Segno", "Zorro", "Maschera"], "links": [{"type": "frase", "text": "il segno di Zorro"}, {"type": "frase", "text": "La maschera di Zorro"}], "accept": [], "source": "manuale", "reviewed": true},
   {"id": "befana", "words": ["Calza", "Befana", "Scopa"], "links": [{"type": "frase", "text": "la calza della Befana"}, {"type": "frase", "text": "la scopa della Befana"}], "accept": ["befane"], "source": "manuale", "reviewed": true}
 ]
