@@ -327,7 +327,10 @@ describe('filo', () => {
 
 describe('opening', () => {
   const seconds = (line: string) => line.length / 14;
-  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true, isRace: false });
+  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true, isRace: false, isFirst: true, isKnown: false });
+  const back = (intro: Intro, isKnown = true): Intro => ({ ...intro, isFirst: false, isKnown });
+  const rules = (gameId: PlayableGameId, number: number, isKnown = false): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true, isRace: false, isFirst: false, isKnown });
+  const lines = (intro: Intro, mode: 'solo' | 'squadre' = 'solo') => [...new Set(Array.from({ length: 200 }, () => introLine(intro, mode)))];
   const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
 
   it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
@@ -351,14 +354,15 @@ describe('opening', () => {
       expect(line).not.toMatch(/veloc/);
       expect(seconds(line)).toBeLessThanOrEqual(20);
     }
-    expect(introLine({ ...opening('quiz'), kind: 'rules', isTimed: false }, 'solo')).toMatch(/senza tempo.* vale un punto\. Via!$/);
+    expect(introLine({ ...rules('quiz', 1), isTimed: false }, 'solo')).toMatch(/senza tempo.* vale un punto\. Via!$/);
+    expect(introLine({ ...back(opening('quiz')), isTimed: false }, 'solo')).toMatch(/ Si gioca al Quiz senza tempo: ogni risposta giusta vale un punto! Pronti\? Via!$/);
   });
 
   it('says that only the first one scores, before a race of any kind', () => {
     const rule = 'i punti vanno solo al primo che indovina!';
     for (const gameId of ['quiz', 'catena', 'filo'] as const) {
       for (const mode of ['solo', 'squadre'] as const) {
-        for (const intro of [opening(gameId), opening(gameId, LINEUPS[2]), { ...opening(gameId), kind: 'rules' as const }, { ...opening(gameId), isTimed: false }]) {
+        for (const intro of [opening(gameId), opening(gameId, LINEUPS[2]), back(opening(gameId)), rules(gameId, 1), rules(gameId, 1, true), { ...opening(gameId), isTimed: false }]) {
           const line = introLine({ ...intro, isRace: true }, mode);
           expect(line).toMatch(new RegExp(`${rule} (Pronti\\? )?Via!$`));
           expect(introLine(intro, mode)).not.toContain(rule);
@@ -380,10 +384,38 @@ describe('opening', () => {
     }
   });
 
-  it('gives the rules of a game at its start, with its number in a tournament', () => {
-    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true, isRace: false });
+  it('gives the rules of each game of a tournament with its number, and only a reminder when they are known', () => {
     expect(introLine(rules('filo', 2), 'solo')).toMatch(/^Gioco 2: il Filo Comune\. Cinque indizi.* Via!$/);
-    expect(introLine(rules('catena', null), 'solo')).toMatch(/^Si cambia gioco: la Catena di Parole\. /);
+    const known = lines(rules('filo', 4, true));
+    expect(known.length).toBeGreaterThan(3);
+    for (const line of known) {
+      expect(line).toMatch(/^Gioco 4: il Filo Comune\. .*meno indizi vi servono, meglio è! Via!$/);
+      expect(seconds(line)).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it('welcomes everyone back before the other matches, never with the same words twice in a row', () => {
+    for (const mode of ['solo', 'squadre'] as const) {
+      for (const intro of [back(opening('catena')), back(opening('catena'), false), back(opening('quiz', LINEUPS[2]))]) {
+        const all = lines(intro, mode);
+        expect(all.length).toBeGreaterThan(5);
+        for (const line of all) {
+          expect(line).not.toMatch(/benvenuti a Telequiz|Oggi/);
+          expect(line.includes('Fucsia contro Turchese')).toBe(mode === 'squadre');
+          expect(line).toMatch(/ Pronti\? Via!$/);
+          expect(seconds(line)).toBeLessThanOrEqual(22);
+        }
+      }
+    }
+    expect(introLine(back(opening('catena')), 'solo')).toContain('Si gioca alla Catena di Parole: trovate l’anello che manca!');
+    expect(introLine(back(opening('catena'), false), 'solo')).toContain('Stavolta si gioca alla Catena di Parole: trovate la parola che unisce');
+    expect(introLine(back(opening('quiz', LINEUPS[0])), 'solo')).toContain('È l’ora del torneo, in due giochi: il Quiz e la Catena.');
+    let previous = '';
+    for (let i = 0; i < 100; i++) {
+      const line = introLine(back(opening('quiz')), 'solo');
+      expect(line).not.toBe(previous);
+      previous = line;
+    }
   });
 
   it('does not repeat the game number right after the rules', () => {
@@ -420,16 +452,17 @@ describe('jokes', () => {
     expect(new Set(said).size).toBe(said.length);
   });
 
-  it('get 2 more seconds in automatic mode, and only then ask for them', () => {
+  it('come with the longest names too, and ask for 2 more seconds only in automatic mode', () => {
     const extend = vi.fn();
     onExtendScreen(extend);
-    const crowded = board('leaderboard', ['Zia Giuseppina', 3000, 1], ['Nonno Leonardo', 2900, 2], ['Mariacristina', 2800, 3]);
+    const crowded = board('leaderboard', ['Giovanbattista', 3000, 1], ['Maria Cristina', 2900, 2], ['Pierfrancesco', 2800, 3]);
     newMatch();
-    const manual = Array.from({ length: 10 }, () => presenterLine(crowded)).filter(jokeOf);
+    const manual = Array.from({ length: 5 }, () => presenterLine(crowded)).filter(jokeOf);
+    expect(manual).toHaveLength(5);
     expect(extend).not.toHaveBeenCalled();
     newMatch();
-    const auto = Array.from({ length: 10 }, () => presenterLine(crowded, null, true)).filter(jokeOf);
-    expect(auto.length).toBeGreaterThan(manual.length);
+    const auto = Array.from({ length: 5 }, () => presenterLine(crowded, null, true)).filter(jokeOf);
+    expect(auto).toHaveLength(5);
     expect(extend).toHaveBeenCalledTimes(auto.length);
     for (const line of auto) expect(fitsScreen(line, SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS + JOKE_EXTRA_MS), line).toBe(true);
     onExtendScreen(() => {});

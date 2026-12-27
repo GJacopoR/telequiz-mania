@@ -47,11 +47,11 @@ test.each([undefined, null, { isRace: 'yes' }])('a lobby saved before the settin
 test('Telio does not introduce himself twice in an evening', () => {
   const { room, tokens } = open((r) => void r.setPresenter('tv', true));
   room.startGame();
-  expect(room.toState().intro?.kind).toBe('opening');
+  expect(room.toState().intro).toMatchObject({ kind: 'opening', isFirst: true, isKnown: false });
   const next = reopen(room, tokens);
   next.setPresenter('tv', true);
   next.startGame();
-  expect(next.toState()).toMatchObject({ intro: null, game: { index: 0 } });
+  expect(next.toState().intro).toMatchObject({ kind: 'opening', isFirst: false, isKnown: true });
 });
 
 test.each(['quiz', 'catena', 'filo'] as const)('a match of %s does not come back, and the next one starts from zero', (gameId) => {

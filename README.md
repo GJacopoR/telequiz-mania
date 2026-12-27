@@ -194,10 +194,10 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 "Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
 
-- **Opening:** once per session, before the first game, Telio says who he is and how the game is played, in about 15 to 20 seconds. Before a tournament he presents the lineup instead, and explains each game when it first starts. "Salta" skips both. A rematch, or a game already explained, starts at once.
+- **Opening:** before every match, rematches included. The first time in a session Telio says who he is and how the game is played, in about 15 to 20 seconds. Later he welcomes everyone back with a line that changes, and gives only a short reminder of the games that he has already explained. Before a tournament he presents the lineup, then each game when it starts. "Salta" skips him.
 - **No timers meanwhile:** the game starts only when Telio has finished, so its timers never run while he speaks. Automatic mode waits for him too. If his voice never ends, the game starts after 40 seconds anyway. It also starts at once if the presenter is turned off or the TV disconnects.
 - **Standings:** during a match and between the games of a tournament he says only places and names, never points or gaps. The points are on the screen, and he reads them at the podium.
-- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. A joke is added only if the whole line ends before the next screen, with a second to spare, and none is repeated in a match. In automatic mode a leaderboard, podium or tournament standings screen with a joke stays 2 seconds longer, once; in manual mode the host decides when to go on.
+- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. None is repeated in a match. On the answer of the quiz a joke is added only if the whole line ends before the next screen, with a second to spare. The other screens can wait 2 seconds more for it: in automatic mode they stay longer, once, and in manual mode the host decides when to go on.
 
 ## Updates
 
