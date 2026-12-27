@@ -55,12 +55,10 @@ test('the lobby still fits while a team has nobody, and with two long names in o
     expect(await host.page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await host.page.setViewportSize({ width: 1366, height: 650 });
-  // The note comes back with the second team.
-  await expect(note(host.page).filter({ visible: true })).toHaveCount(0);
+  await expect(note(host.page).filter({ visible: true })).toHaveCount(1);
   await joinTeam(anna.page, 'Squadra Fucsia');
   await stage.guest('chrome', link, 'Marco');
   await expect(notice).toHaveCount(0);
-  await expect(note(host.page).filter({ visible: true })).toHaveCount(1);
   const ettore = await stage.guest('chrome', link, 'Nonno Ettore');
   await joinTeam(ettore.page, 'Squadra Fucsia');
   await expectFits(host.page, 'two long names in a team', DESKTOP);

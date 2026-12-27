@@ -1,28 +1,24 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { Settings } from '@telequiz/shared';
-import { setSettings } from '../store';
+import type { RoomState } from '@telequiz/shared';
+import { toggleSound, useSound } from '../sound';
+import { togglePresenter, usePresenter } from '../speech';
+import { setAuto, setSettings } from '../store';
 import { Button } from './Button';
-import { Choice } from './Choice';
+import { Segmented } from './Segmented';
 
 const SCORING = [
-  { isRace: false, label: 'Rispondono tutti', text: 'Ognuno gioca per sé, e più è veloce più punti fa. A squadre vale la media.' },
-  { isRace: true, label: 'Vince il primo', text: 'La prima risposta giusta prende i punti e chiude il turno. Nel Quiz chi sbaglia aspetta la domanda dopo.' },
-];
-const WAITING = [
-  { waitsForVoice: false, label: 'No', text: 'Nel Quiz si può rispondere mentre Telio legge la domanda.' },
-  { waitsForVoice: true, label: 'Sì', text: 'Nel Quiz si risponde quando Telio ha finito di leggere, e il tempo parte da lì. Serve il presentatore acceso.' },
+  { value: false, text: 'Rispondono tutti', about: 'Ognuno gioca per sé, e più è veloce più punti fa. A squadre vale la media.' },
+  { value: true, text: 'Vince il primo', about: 'La prima risposta giusta prende i punti e chiude il turno. Nel Quiz chi sbaglia aspetta la domanda dopo.' },
 ];
 
-// The button in the lobby, which also says who scores, and the panel it opens.
-export function SettingsButton({ settings }: { settings: Settings }) {
+// The button at the top of the lobby, which also sums up the choices, and the panel that it opens at the side.
+export function SettingsButton({ room }: { room: RoomState }) {
   const [isOpen, setIsOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
-  const scoring = SCORING.find((s) => s.isRace === settings.isRace)!;
-
-  function open(button: HTMLButtonElement) {
-    opener.current = button;
-    setIsOpen(true);
-  }
+  const muted = useSound((s) => s.muted);
+  const canSpeak = usePresenter((s) => s.enabled && s.hasVoice);
+  const voice = muted ? 'Audio spento' : canSpeak ? 'Telio acceso' : 'Telio spento';
+  const summary = `${voice} · ${SCORING.find((s) => s.value === room.settings.isRace)!.text}`;
 
   function close() {
     setIsOpen(false);
@@ -31,24 +27,33 @@ export function SettingsButton({ settings }: { settings: Settings }) {
 
   return (
     <>
-      <Button variant="secondary" size="sm" className="ml-auto flex shrink-0 items-center gap-3 text-left" onClick={(event) => open(event.currentTarget)}>
+      <button
+        ref={opener}
+        type="button"
+        aria-label={`Impostazioni. ${summary}`}
+        onClick={() => setIsOpen(true)}
+        className="pop pop-press flex min-h-[max(3.25rem,48px)] min-w-[max(3.25rem,48px)] shrink-0 items-center justify-center gap-3 rounded-2xl bg-cream px-2 text-left text-ink sm:px-4"
+      >
         <svg aria-hidden viewBox="0 0 24 24" className="h-[max(1.75rem,22px)] w-[max(1.75rem,22px)] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
           <path d="M3 7h9m6 0h3M3 17h3m6 0h9" />
           <circle cx="15" cy="7" r="3" fill="currentColor" />
           <circle cx="9" cy="17" r="3" fill="currentColor" />
         </svg>
-        <span>
-          <span className="block leading-none">Impostazioni</span>
-          <span className="block font-sans text-base font-bold leading-none text-plum">{scoring.label}</span>
+        <span className="hidden sm:block">
+          <span className="block font-display text-xl leading-none">Impostazioni</span>
+          <span className="block whitespace-nowrap text-base font-bold leading-tight text-plum">{summary}</span>
         </span>
-      </Button>
-      {isOpen && <SettingsPanel settings={settings} onClose={close} />}
+      </button>
+      {isOpen && <SettingsPanel room={room} onClose={close} />}
     </>
   );
 }
 
-function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () => void }) {
+function SettingsPanel({ room: { settings, isAuto }, onClose }: { room: RoomState; onClose: () => void }) {
   const titleId = useId();
+  const { muted, unlocked } = useSound();
+  const { enabled, hasVoice } = usePresenter();
+  const scoring = SCORING.find((s) => s.value === settings.isRace)!;
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
@@ -56,47 +61,78 @@ function SettingsPanel({ settings, onClose }: { settings: Settings; onClose: () 
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, []);
 
+  // The lobby stays in sight beside it, so the players can go on joining.
+  // The second click of a double click on the opener comes here, or on the panel: it must not close it at once.
   return (
-    <div className="fixed inset-0 z-20 flex items-center justify-center bg-ink/70 p-3" onClick={onClose}>
+    <div className="fixed inset-0 z-20 bg-ink/50" onClick={(event) => event.detail < 2 && onClose()}>
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={(event) => event.stopPropagation()}
-        className="pop flex max-h-full w-full max-w-[56rem] animate-pop flex-col gap-6 overflow-y-auto rounded-3xl bg-white p-6 text-ink short:gap-2 short:p-3"
+        className="drawer absolute inset-y-0 right-0 flex w-full max-w-[32rem] animate-drawer flex-col gap-5 overflow-y-auto border-ink bg-white text-ink sm:border-l-[max(3px,0.13rem)] short:gap-3"
       >
-        <h2 id={titleId} className="font-display text-4xl leading-none short:sr-only">
-          Impostazioni
-        </h2>
-        <Setting title="Chi fa punti" text={SCORING.find((s) => s.isRace === settings.isRace)!.text}>
-          {SCORING.map(({ isRace, label }) => (
-            <Choice key={label} isChosen={isRace === settings.isRace} onClick={() => setSettings({ ...settings, isRace })}>
-              {label}
-            </Choice>
-          ))}
-        </Setting>
-        <Setting title="Aspetta Telio" text={WAITING.find((w) => w.waitsForVoice === settings.waitsForVoice)!.text}>
-          {WAITING.map(({ waitsForVoice, label }) => (
-            <Choice key={label} isChosen={waitsForVoice === settings.waitsForVoice} onClick={() => setSettings({ ...settings, waitsForVoice })}>
-              {label}
-            </Choice>
-          ))}
-        </Setting>
-        <Button autoFocus className="shrink-0 self-end" onClick={onClose}>
-          Fatto
-        </Button>
+        {/* The button is on the left, away from the opener, for the same reason. */}
+        <div className="flex shrink-0 items-center gap-4">
+          <Button autoFocus size="sm" onClick={onClose}>
+            Fatto
+          </Button>
+          <h2 id={titleId} className="font-display text-3xl leading-none sm:text-4xl short:text-3xl">
+            Impostazioni
+          </h2>
+        </div>
+
+        <Group title="Telio e audio">
+          <Switch label="Audio" isOn={unlocked && !muted} onClick={toggleSound}>
+            Suoni del gioco e voce di Telio, su questo schermo.
+          </Switch>
+          <Switch label="Presentatore" isOn={enabled} onClick={togglePresenter}>
+            {hasVoice ? 'Telio presenta i giochi, legge le domande e commenta i risultati.' : 'Questo browser non ha una voce italiana: Telio non può parlare.'}
+          </Switch>
+          <Switch label="Aspetta Telio" isOn={settings.waitsForVoice} onClick={() => setSettings({ ...settings, waitsForVoice: !settings.waitsForVoice })}>
+            Nel Quiz si risponde quando Telio ha finito di leggere, e il tempo parte da lì. Serve il presentatore acceso.
+          </Switch>
+        </Group>
+
+        <Group title="Partita">
+          <Switch label="Automatico" isOn={isAuto} onClick={() => setAuto(!isAuto)}>
+            Classifiche e podi vanno avanti da soli.
+          </Switch>
+          <div className="flex flex-col gap-2 py-3">
+            <h4 className="font-display text-2xl leading-none">Chi fa punti</h4>
+            <Segmented label="Chi fa punti" value={settings.isRace} options={SCORING} onChange={(isRace) => setSettings({ ...settings, isRace })} />
+            {/* Three rows, so that the panel stays still when the choice changes. */}
+            <p className="min-h-[3.75em] text-lg font-bold leading-tight text-plum">{scoring.about}</p>
+          </div>
+        </Group>
       </section>
     </div>
   );
 }
 
-function Setting({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={title} className="flex shrink-0 flex-col gap-2 short:gap-1">
-      <h3 className="font-display text-2xl leading-none text-plum">{title}</h3>
-      <div className="flex flex-wrap gap-3 [&>button]:text-2xl sm:[&>button]:text-3xl">{children}</div>
-      {/* Two rows, so that the panel stays still when the choice changes. */}
-      <p className="min-h-[2.5em] text-xl font-bold leading-tight short:text-lg short:leading-tight">{text}</p>
-    </div>
+    <section className="shrink-0">
+      <h3 className="border-b-[3px] border-ink pb-1 text-lg font-bold uppercase leading-none tracking-wide text-plum">{title}</h3>
+      <div className="divide-y-2 divide-lilac">{children}</div>
+    </section>
+  );
+}
+
+function Switch({ label, isOn, onClick, children }: { label: string; isOn: boolean; onClick: () => void; children: ReactNode }) {
+  const aboutId = useId();
+
+  return (
+    <button type="button" role="switch" aria-checked={isOn} aria-label={label} aria-describedby={aboutId} onClick={onClick} className="flex min-h-[48px] w-full items-center gap-4 py-3 text-left">
+      <span className="min-w-0 flex-1">
+        <span className="block font-display text-2xl leading-none">{label}</span>
+        <span id={aboutId} className="mt-1 block text-lg font-bold leading-tight text-plum">
+          {children}
+        </span>
+      </span>
+      <span aria-hidden className={`flex h-9 w-16 shrink-0 items-center rounded-full border-[3px] border-ink p-0.5 ${isOn ? 'justify-end bg-gold' : 'bg-lilac'}`}>
+        <span className="aspect-square h-full rounded-full border-[3px] border-ink bg-white" />
+      </span>
+    </button>
   );
 }

@@ -1,9 +1,9 @@
-import { answer, answers, button, expect, expectSameQuestion, readCode, REVEAL_TIMEOUT, startMatch, test } from './fixtures';
+import { answer, answers, button, expect, expectSameQuestion, readCode, REVEAL_TIMEOUT, startMatch, test, turnOn } from './fixtures';
 
 test('a full match, from the lobby to a second game', async ({ game }) => {
   const host = await game.openHost();
   await expect(button(host, 'Inizia partita')).toBeDisabled();
-  await expect(button(host, /Lettera dopo lettera/)).toBeDisabled();
+  await expect(host.getByRole('region', { name: 'Scegli il gioco' }).getByRole('button')).toHaveText(['Quiz a risposta multipla', 'La Catena di Parole', 'Il Filo Comune']);
 
   const anna = await game.join(host, 'Anna');
   const bruno = await game.join(host, 'Bruno');
@@ -113,10 +113,10 @@ test('a removed player is told and can come back', async ({ game }) => {
 
 test('sound and presenter choices survive a reload', async ({ game }) => {
   const host = await game.openHost();
-  await expect(button(host, 'Presentatore: OFF')).toBeVisible();
-  await button(host, 'Presentatore: OFF').click();
+  await expect(button(host, /^Impostazioni/)).toContainText('Telio spento');
+  await turnOn(host, 'Presentatore');
   await host.reload();
-  await expect(button(host, /Presentatore: ON|Voce italiana non disponibile/)).toBeVisible();
+  await expect(button(host, /^Impostazioni/)).toContainText('Telio acceso');
 
   await game.join(host, 'Anna');
   await startMatch(host);

@@ -1,4 +1,4 @@
-import { answer, answers, button, roomCode, startCatena, startMatch } from '../../e2e/fixtures';
+import { answer, answers, button, roomCode, startCatena, startMatch, turnOn } from '../../e2e/fixtures';
 import { CLOSE } from '../src/codes';
 import { expect, expectInSync, note, notice, quizOf, roomOf, seconds, stateOf, test, type Device } from './stage';
 
@@ -128,7 +128,7 @@ for (const [kind, how] of [['chrome', 'comes back after a drop'], ['safari', 'co
 
 test('the Internet connection is down for everyone for 30 seconds', async ({ stage }) => {
   const { host, anna, bruno } = await stage.party();
-  await button(host.page, /Automatico/).click();
+  await turnOn(host.page, 'Automatico');
   await startMatch(host.page);
   await answer(anna.page, 'right');
   const devices = [host, anna, bruno];

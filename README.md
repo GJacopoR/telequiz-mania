@@ -121,7 +121,7 @@ A match mixes categories and difficulties. What appeared on screen is remembered
 
 ## Settings
 
-"Impostazioni" in the lobby opens two choices, which hold for every game of a match or a tournament and cannot change while one is in progress. The button says what is chosen.
+"Impostazioni", at the top of the lobby, opens a panel at the side, and the button sums up what is chosen. Audio, "Presentatore" and "Automatico" are there too: during a match they move to the top of the screen. The other two hold for every game of a match or a tournament, and cannot change while one is in progress:
 
 - **Chi fa punti:**
   - "Rispondono tutti", the usual one: everyone can answer until the round ends, and speed gives more points. A team scores the average of its members.

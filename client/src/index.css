@@ -86,6 +86,11 @@
     }
   }
 
+  .drawer {
+    padding: max(1.25rem, env(safe-area-inset-top)) max(1.25rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom))
+      max(1.25rem, env(safe-area-inset-left));
+  }
+
   .pop {
     --pop: max(3px, 0.22rem);
     border: max(3px, 0.13rem) solid theme('colors.ink');

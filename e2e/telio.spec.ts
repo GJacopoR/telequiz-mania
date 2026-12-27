@@ -1,14 +1,11 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, expect, REVEAL_TIMEOUT, test } from './fixtures';
+import { answer, answers, button, expect, REVEAL_TIMEOUT, startMatch, test, turnOn } from './fixtures';
 
 const speakSlowly = (host: Page, msPerChar: number) => host.evaluate((ms) => ((window as { speechMsPerChar?: number }).speechMsPerChar = ms), msPerChar);
 
-async function turnOnTelio(host: Page) {
-  await button(host, 'Presentatore: OFF').click();
-  await expect(button(host, 'Presentatore: ON')).toBeVisible();
-}
+const turnOnTelio = (host: Page) => turnOn(host, 'Presentatore');
 
-test('Telio opens the session before any timer, can be skipped, and does not come back on a rematch', async ({ game }) => {
+test('Telio opens every match before any timer, can be skipped, and explains each game once', async ({ game }) => {
   const host = await game.openHost();
   await turnOnTelio(host);
   const anna = await game.join(host, 'Anna');
@@ -30,21 +27,55 @@ test('Telio opens the session before any timer, can be skipped, and does not com
   await button(host, 'Termina partita').click();
   await button(host, 'Il Filo Comune').click();
   await button(host, 'Inizia partita').click();
-  await expect(host.getByRole('heading', { name: 'Il Filo Comune' })).toBeVisible();
-  await expect(host.getByText(/^Si cambia gioco: il Filo Comune\. /)).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Rieccoci!' })).toBeVisible();
+  await expect(host.getByText(/Stavolta si gioca al Filo Comune: cinque indizi/)).toBeVisible();
   await button(host, 'Salta').click();
   await expect(host.getByRole('heading', { name: 'Parola 1/5' })).toBeVisible();
 
   await button(host, 'Termina partita').click();
   await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: 'Rieccoci!' })).toBeVisible();
+  await expect(host.getByText(/Si gioca al Filo Comune: meno indizi vi servono, meglio è! Pronti\? Via!$/)).toBeVisible();
+  await button(host, 'Salta').click();
   await expect(host.getByRole('heading', { name: 'Parola 1/5' })).toBeVisible();
+});
+
+test('after a match, Telio also presents one in teams, a tournament and each of its games', async ({ game }) => {
+  const host = await game.openHost();
+  await turnOnTelio(host);
+  const anna = await game.join(host, 'Anna');
+  await game.join(host, 'Bruno');
+  await startMatch(host);
+  await button(host, 'Termina partita').click();
+
+  await speakSlowly(host, 1_000);
+  await button(host, 'Squadre').click();
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByText(/A squadre: Fucsia contro Turchese! Si gioca al Quiz: /)).toBeVisible();
+  await button(host, 'Salta').click();
+  await button(host, 'Termina partita').click();
+
+  await button(host, 'Torneo').click();
+  await button(host, 'Inizia torneo').click();
+  await expect(host.getByRole('heading', { name: 'Benvenuti al torneo!' })).toBeVisible();
+  await expect(host.getByText(/Fucsia contro Turchese! È l’ora del torneo, in tre giochi: /)).toBeVisible();
+  await button(host, 'Salta').click();
+  for (let i = 1; i <= 5; i++) {
+    await expect(host.getByText(`Domanda ${i}/5`)).toBeVisible();
+    await button(host, 'Salta il tempo').click();
+    await button(host, i < 5 ? 'Prossima domanda' : 'Vai al podio').click();
+  }
+  await button(host, 'Classifica del torneo').click();
+  await button(host, 'Prossimo gioco').click();
+  await expect(host.getByRole('heading', { name: 'Gioco 2: La Catena di Parole' })).toBeVisible();
+  await expect(anna.getByRole('heading', { name: 'Telio spiega La Catena di Parole' })).toBeVisible();
 });
 
 test('in a tournament Telio presents the lineup, then the rules of the first game, by himself in auto mode', async ({ game }) => {
   const host = await game.openHost();
   await turnOnTelio(host);
   await button(host, 'Torneo').click();
-  await button(host, 'Automatico: OFF').click();
+  await turnOn(host, 'Automatico');
   await game.join(host, 'Anna');
   await speakSlowly(host, 15);
   await button(host, 'Inizia torneo').click();
@@ -91,12 +122,10 @@ test('a device on an old version updates in the lobby, never in the middle of a 
 test('the Presentatore can be turned on and off at any time in the session', async ({ game }) => {
   const host = await game.openHost();
   const anna = await game.join(host, 'Anna');
-  await turnOnTelio(host);
-  await button(host, 'Presentatore: ON').click();
   await button(host, 'Inizia partita').click();
   await expect(host.getByText('Domanda 1/10')).toBeVisible();
 
-  await turnOnTelio(host);
+  await button(host, 'Presentatore: OFF').click();
   await button(host, 'Termina partita').click();
   await speakSlowly(host, 1_000);
   await button(host, 'Inizia partita').click();
@@ -105,11 +134,11 @@ test('the Presentatore can be turned on and off at any time in the session', asy
   await expect(host.getByText('Domanda 1/10')).toBeVisible();
   await expect(answers(anna)).toHaveCount(4);
 
-  await turnOnTelio(host);
+  await button(host, 'Presentatore: OFF').click();
   await button(host, 'Termina partita').click();
   await button(host, 'La Catena di Parole').click();
   await button(host, 'Inizia partita').click();
-  await expect(host.getByText(/^Si cambia gioco: la Catena di Parole\. /)).toBeVisible();
+  await expect(host.getByText(/Stavolta si gioca alla Catena di Parole: /)).toBeVisible();
   await button(host, 'Salta').click();
   await expect(host.getByRole('heading', { name: 'Parola 1/10' })).toBeVisible();
 });
@@ -120,7 +149,7 @@ test('an automatic screen gets longer only when Telio is on to tell a joke', asy
   host.on('websocket', (socket) => socket.on('framesent', ({ payload }) => String(payload).includes('host:extendAuto') && requests++));
   await host.reload();
   const anna = await game.join(host, 'Anna');
-  await button(host, 'Automatico: OFF').click();
+  await turnOn(host, 'Automatico');
   await button(host, 'Inizia partita').click();
   const leaderboard = host.getByRole('heading', { name: 'Classifica' });
 
@@ -129,7 +158,7 @@ test('an automatic screen gets longer only when Telio is on to tell a joke', asy
   await host.waitForTimeout(500);
   expect(requests).toBe(0);
 
-  await turnOnTelio(host);
+  await button(host, 'Presentatore: OFF').click();
   await button(host, 'Prossima domanda').click();
   await expect(host.getByText('Domanda 2/10')).toBeVisible();
   await answer(anna, 'right');

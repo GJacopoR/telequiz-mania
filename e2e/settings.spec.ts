@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { DESKTOP, expectFits, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, chooseSetting, expect, guess, hiddenWord, joinTeam, startCatena, startFilo, startMatch, test, threadOf, type Game } from './fixtures';
+import { answer, answers, button, chooseScoring, expect, guess, hiddenWord, joinTeam, roomCode, startCatena, startFilo, startMatch, test, threadOf, turnOn, type Game } from './fixtures';
 
 const speakSlowly = (host: Page, msPerChar: number) => host.evaluate((ms) => ((window as { speechMsPerChar?: number }).speechMsPerChar = ms), msPerChar);
 
@@ -18,16 +18,29 @@ async function twoTeams(game: Game, host: Page) {
 test('the settings open from the lobby, say what they do, and close in every usual way', async ({ game }) => {
   const host = await game.openHost();
   const opener = button(host, /^Impostazioni/);
-  await expect(opener).toContainText('Rispondono tutti');
-  await opener.click();
+  await expect(opener).toHaveAccessibleName('Impostazioni. Telio spento · Rispondono tutti');
   const panel = host.getByRole('dialog', { name: 'Impostazioni' });
+  // A double click opens it, and does not close it at once.
+  await opener.dblclick();
+  await host.waitForTimeout(400);
+  await expect(panel).toBeVisible();
   const scoring = panel.getByRole('group', { name: 'Chi fa punti' });
   await expect(scoring.getByRole('button', { name: 'Rispondono tutti' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(scoring).toContainText('A squadre vale la media.');
+  await expect(panel).toContainText('A squadre vale la media.');
   await scoring.getByRole('button', { name: 'Vince il primo' }).click();
-  await expect(scoring).toContainText('La prima risposta giusta prende i punti');
-  await panel.getByRole('group', { name: 'Aspetta Telio' }).getByRole('button', { name: 'Sì' }).click();
-  await expect(panel).toContainText('Serve il presentatore acceso.');
+  await expect(panel).toContainText('La prima risposta giusta prende i punti');
+  await expect(panel.getByRole('switch')).toHaveCount(4);
+  await expect(panel.getByRole('switch', { name: 'Audio' })).toBeChecked();
+  for (const name of ['Presentatore', 'Aspetta Telio', 'Automatico']) {
+    const control = panel.getByRole('switch', { name });
+    await expect(control).not.toBeChecked();
+    await control.click();
+    await expect(control).toBeChecked();
+  }
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toHaveAccessibleDescription(/Serve il presentatore acceso\.$/);
+  // Beside the lobby, which stays in sight.
+  const [box, code] = [await panel.boundingBox(), await roomCode(host).boundingBox()];
+  expect(box!.x).toBeGreaterThan(code!.x + code!.width);
   await expectFits(host, 'settings', [...DESKTOP, ...PORTRAIT]);
   // On a phone on its side the lobby scrolls, and the panel stays over it.
   for (const [width, height] of ROTATED) {
@@ -40,7 +53,7 @@ test('the settings open from the lobby, say what they do, and close in every usu
   await host.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(opener).toBeFocused();
-  await expect(opener).toHaveText('ImpostazioniVince il primo');
+  await expect(opener).toHaveAccessibleName('Impostazioni. Telio acceso · Vince il primo');
   await expectFits(host, 'lobby with settings', DESKTOP);
   await button(host, 'Torneo').click();
   await expectFits(host, 'tournament lobby with settings', DESKTOP);
@@ -53,7 +66,7 @@ test('the settings open from the lobby, say what they do, and close in every usu
   await host.reload();
   await expect(opener).toContainText('Vince il primo');
   await opener.click();
-  await expect(panel.getByRole('button', { name: 'Sì' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeChecked();
 });
 
 test('teams where everyone answers: a fast player leaves time to the others, in catena and in filo', async ({ game }) => {
@@ -98,7 +111,7 @@ test('teams where everyone answers: a fast player leaves time to the others, in 
 
 test('a quiz race: a wrong answer leaves out one player, the first right one closes the question', async ({ game }) => {
   const host = await game.openHost();
-  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
+  await chooseScoring(host, 'Vince il primo');
   const [anna, aldo, bruno] = await twoTeams(game, host);
   await expect(anna.getByText('10 domande · Vince il primo')).toBeVisible();
   await startMatch(host);
@@ -125,7 +138,7 @@ test('a quiz race: a wrong answer leaves out one player, the first right one clo
 
 test('a race without teams, in all three games', async ({ game }) => {
   const host = await game.openHost();
-  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
+  await chooseScoring(host, 'Vince il primo');
   const anna = await game.join(host, 'Anna');
   const bruno = await game.join(host, 'Zia Giuseppina');
   await startMatch(host);
@@ -153,8 +166,8 @@ test('a race without teams, in all three games', async ({ game }) => {
 
 test('with "Aspetta Telio" nobody can answer until he has read the question, or the host skips him', async ({ game }) => {
   const host = await game.openHost();
-  await button(host, 'Presentatore: OFF').click();
-  await chooseSetting(host, 'Aspetta Telio', 'Sì');
+  await turnOn(host, 'Presentatore');
+  await turnOn(host, 'Aspetta Telio');
   const anna = await game.join(host, 'Anna');
   await button(host, 'Inizia partita').click();
   await button(host, 'Salta').click({ timeout: 2_000 }).catch(() => {});

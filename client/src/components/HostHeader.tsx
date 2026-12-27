@@ -3,6 +3,7 @@ import { toggleSound, useSound } from '../sound';
 import { togglePresenter, usePresenter } from '../speech';
 import { backToLobby, setAuto, useStore } from '../store';
 import { Button } from './Button';
+import { SettingsButton } from './SettingsPanel';
 
 export function HostHeader({ children }: { children: ReactNode }) {
   const online = useStore((s) => s.online);
@@ -29,16 +30,20 @@ export function HostHeader({ children }: { children: ReactNode }) {
           Connessione al server in corso…
         </p>
       )}
-      <div className="flex flex-wrap gap-2 short:flex-nowrap">
-        <SoundToggle />
-        <PresenterToggle />
-        {room && <AutoToggle isOn={room.isAuto} />}
-        {isPlaying && !isOver && (
-          <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
-            Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
-          </Button>
-        )}
-      </div>
+      {/* In the lobby these are in the settings, with the others. */}
+      {room && !isPlaying && <SettingsButton room={room} />}
+      {isPlaying && (
+        <div className="flex flex-wrap gap-2 short:flex-nowrap">
+          <SoundToggle />
+          <PresenterToggle />
+          <AutoToggle isOn={room.isAuto} />
+          {!isOver && (
+            <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
+              Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
+            </Button>
+          )}
+        </div>
+      )}
     </header>
   );
 }
