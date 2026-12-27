@@ -121,12 +121,12 @@ A match mixes categories and difficulties. What appeared on screen is remembered
 
 ## Settings
 
-"Impostazioni", at the top of the lobby, opens a panel at the side, and the button sums up what is chosen. Audio, "Presentatore" and "Automatico" are there too: during a match they move to the top of the screen. The other two hold for every game of a match or a tournament, and cannot change while one is in progress:
+"Impostazioni", at the top of the lobby, opens a panel at the side, and the button sums up what is chosen. The same panel opens during a match, and never pauses it. It holds audio, "Presentatore" and "Automatico", which on a TV also have their own buttons during a match, and two more choices:
 
-- **Chi fa punti:**
+- **Chi fa punti:** for every game of a match or a tournament. It cannot change while one is in progress.
   - "Rispondono tutti", the usual one: everyone can answer until the round ends, and speed gives more points. A team scores the average of its members.
   - "Vince il primo", a race: the first right answer takes the points, all of them for the team, and ends the round. In the quiz a wrong answer leaves out only the player who gave it, until the next question.
-- **Aspetta Telio:** only in the quiz, and only with the presenter on. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
+- **Aspetta Telio:** only in the quiz, and only with the presenter on: without him the switch is off and cannot be pressed. During a match it can be turned on, from the next question, or off, at once. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
 
 ## Quiz
 

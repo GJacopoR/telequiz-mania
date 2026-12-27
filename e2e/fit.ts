@@ -24,6 +24,8 @@ const findProblems = (page: Page) =>
     for (const el of document.querySelectorAll('button')) {
       const { width, height } = el.getBoundingClientRect();
       const name = `button "${el.textContent!.slice(0, 30)}"`;
+      // Not on this screen.
+      if (width === 0) continue;
       if (Math.round(width) < 48 || Math.round(height) < 48) problems.push(`${name} is only ${width}x${height}`);
     }
     for (const el of document.querySelectorAll('button, li > div')) {

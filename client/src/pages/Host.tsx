@@ -9,6 +9,7 @@ import { PlayerList } from '../components/PlayerList';
 import { QrCode } from '../components/QrCode';
 import { RoomCode } from '../components/RoomCode';
 import { Segmented } from '../components/Segmented';
+import { SettingsPanel } from '../components/SettingsPanel';
 import { onExtendScreen } from '../presenter';
 import { BetaNote } from '../relay/BetaNote';
 import { useConnection } from '../socket';
@@ -69,6 +70,7 @@ export default function Host() {
           {room && <Lobby room={room} online={online} />}
         </>
       )}
+      {room && <SettingsPanel room={room} />}
     </main>
   );
 }

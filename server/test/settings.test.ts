@@ -51,9 +51,11 @@ describe('the settings', () => {
     expect(state().settings).toEqual(DEFAULT_SETTINGS);
   });
 
-  it('do not change during a match, and stay for the next one', () => {
+  it('never change who scores during a match, and stay for the next one', () => {
     start('quiz', SOLO, { isRace: true });
     expect(room.setSettings(DEFAULT_SETTINGS)).toBe(false);
+    expect(room.setSettings({ isRace: false, waitsForVoice: true })).toBe(false);
+    expect(state().settings).toEqual({ isRace: true, waitsForVoice: false });
     room.backToLobby();
     expect(state().settings.isRace).toBe(true);
   });
@@ -230,6 +232,22 @@ describe('waiting for Telio', () => {
     room.next();
     room.next();
     expect(reading()).toBe(false);
+  });
+
+  it('can be turned on during a match, from the next question, and off at once', () => {
+    room.setPresenter('tv', true);
+    start('quiz', SOLO);
+    room.endIntro(state().intro!.id, true);
+    expect(room.setSettings({ isRace: false, waitsForVoice: true })).toBe(true);
+    expect(reading()).toBe(false);
+    room.skipTimer();
+    room.next();
+    room.next();
+    expect(reading()).toBe(true);
+    expect(answer('Anna', true)).toBeNull();
+    expect(room.setSettings(DEFAULT_SETTINGS)).toBe(true);
+    expect(quizAt(state(), 'question')).toMatchObject({ isReading: false, durationMs: 20_000 });
+    expect(answer('Anna', true)).not.toBeNull();
   });
 
   it('leaves the quiz without a time limit open once he has finished', () => {

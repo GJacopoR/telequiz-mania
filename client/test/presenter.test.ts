@@ -164,8 +164,9 @@ describe('teams', () => {
   });
 
   it('announces the winning team and the MVP', () => {
-    expect(presenterLine(teamGame('finished', 2000, 1200))).toBe(
-      'Partita finita! Vince la Squadra Fucsia, 2000 punti a 1200! MVP della partita: Anna con 3000 punti. Un bell’applauso!',
+    // A joke may follow.
+    expect(presenterLine(teamGame('finished', 2000, 1200))).toMatch(
+      /^Partita finita! Vince la Squadra Fucsia, 2000 punti a 1200! MVP della partita: Anna con 3000 punti\. Un bell’applauso!( |$)/,
     );
     expect(presenterLine(teamGame('finished', 900, 900))).toContain('Finale in parità');
     expect(presenterLine(teamGame('finished', 0, 0))).toContain('Nessun punto');

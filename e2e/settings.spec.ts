@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { DESKTOP, expectFits, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, chooseScoring, expect, guess, hiddenWord, joinTeam, roomCode, startCatena, startFilo, startMatch, test, threadOf, turnOn, type Game } from './fixtures';
+import { answer, answers, button, chooseScoring, expect, guess, hiddenWord, joinTeam, REVEAL_TIMEOUT, roomCode, startCatena, startFilo, startMatch, test, threadOf, turnOn, type Game } from './fixtures';
 
 const speakSlowly = (host: Page, msPerChar: number) => host.evaluate((ms) => ((window as { speechMsPerChar?: number }).speechMsPerChar = ms), msPerChar);
 
@@ -31,13 +31,21 @@ test('the settings open from the lobby, say what they do, and close in every usu
   await expect(panel).toContainText('La prima risposta giusta prende i punti');
   await expect(panel.getByRole('switch')).toHaveCount(4);
   await expect(panel.getByRole('switch', { name: 'Audio' })).toBeChecked();
+  // Without the presenter there is nobody to wait for.
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeDisabled();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toHaveAccessibleDescription(/Prima accendi il presentatore\.$/);
   for (const name of ['Presentatore', 'Aspetta Telio', 'Automatico']) {
     const control = panel.getByRole('switch', { name });
     await expect(control).not.toBeChecked();
     await control.click();
     await expect(control).toBeChecked();
   }
-  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toHaveAccessibleDescription(/Serve il presentatore acceso\.$/);
+  // Turned off with the presenter, it finds the choice again when he comes back.
+  await panel.getByRole('switch', { name: 'Presentatore' }).click();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeDisabled();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).not.toBeChecked();
+  await panel.getByRole('switch', { name: 'Presentatore' }).click();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeChecked();
   // Beside the lobby, which stays in sight.
   const [box, code] = [await panel.boundingBox(), await roomCode(host).boundingBox()];
   expect(box!.x).toBeGreaterThan(code!.x + code!.width);
@@ -67,6 +75,53 @@ test('the settings open from the lobby, say what they do, and close in every usu
   await expect(opener).toContainText('Vince il primo');
   await opener.click();
   await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeChecked();
+});
+
+test('the settings also open during a match, stay open from one screen to the next, and never pause it', async ({ game }) => {
+  const host = await game.openHost();
+  await turnOn(host, 'Presentatore');
+  const anna = await game.join(host, 'Anna');
+  await speakSlowly(host, 1_000);
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: 'Benvenuti!' })).toBeVisible();
+
+  const opener = button(host, /^Impostazioni/);
+  const panel = host.getByRole('dialog', { name: 'Impostazioni' });
+  await opener.click();
+  await expect(panel).toBeVisible();
+  // Without him the opening is over, and the panel is still there.
+  await panel.getByRole('switch', { name: 'Presentatore' }).click();
+  await expect(host.getByText('Domanda 1/10')).toBeVisible();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeDisabled();
+  for (const choice of ['Rispondono tutti', 'Vince il primo']) await expect(button(panel, choice)).toBeDisabled();
+  await expect(panel).toContainText('Si sceglie nella home, prima di cominciare.');
+
+  await panel.getByRole('switch', { name: 'Presentatore' }).click();
+  await panel.getByRole('switch', { name: 'Aspetta Telio' }).click();
+  await expect(panel.getByRole('switch', { name: 'Aspetta Telio' })).toBeChecked();
+  await panel.getByRole('switch', { name: 'Automatico' }).click();
+  await answer(anna, 'right');
+  await expect(host.getByRole('heading', { name: 'Classifica' })).toBeVisible({ timeout: REVEAL_TIMEOUT });
+  await expect(panel).toBeVisible();
+  await button(host, 'Fatto').click();
+  await expect(panel).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(button(host, 'Automatico: ON')).toBeVisible();
+  await expect(host.getByText('Telio sta leggendo: tra poco si risponde')).toBeVisible({ timeout: 15_000 });
+  await opener.click();
+  await panel.getByRole('switch', { name: 'Aspetta Telio' }).click();
+  await expect(answers(anna).first()).toBeEnabled();
+
+  // On a phone as the host, in both directions.
+  await button(host, 'Fatto').click();
+  for (const [width, height] of [...ROTATED, ...PORTRAIT]) {
+    await host.setViewportSize({ width, height });
+    await opener.click();
+    await expect(panel).toBeInViewport({ ratio: 0.99 });
+    await button(host, 'Fatto').click();
+    await expect(button(host, /^Termina/)).toBeInViewport({ ratio: 0.99 });
+  }
 });
 
 test('teams where everyone answers: a fast player leaves time to the others, in catena and in filo', async ({ game }) => {
@@ -211,7 +266,10 @@ test('with "Aspetta Telio" nobody can answer until he has read the question, or 
   await button(host, 'Prossima domanda').dblclick();
   await host.waitForTimeout(300);
   await expect(host.getByText('Telio sta leggendo: tra poco si risponde')).toBeVisible();
-  await button(host, 'Presentatore: ON').click();
+  // On a phone only the settings have room for this button.
+  await expect(button(host, 'Presentatore: ON')).toHaveCount(0);
+  await button(host, /^Impostazioni/).click();
+  await host.getByRole('switch', { name: 'Presentatore' }).click();
   await expect(answers(anna).first()).toBeEnabled();
   await expect(host.getByRole('timer')).toBeVisible();
 });

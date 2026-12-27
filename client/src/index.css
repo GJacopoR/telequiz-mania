@@ -24,11 +24,9 @@
     -webkit-tap-highlight-color: transparent;
   }
 
-  a,
-  button,
-  input,
-  label {
-    touch-action: manipulation;
+  /* Scrolling only: two fingers or a double tap never zoom, also where the browser ignores the viewport's limit. */
+  * {
+    touch-action: pan-x pan-y;
   }
 
   a,

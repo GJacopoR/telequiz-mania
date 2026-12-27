@@ -251,8 +251,10 @@ export class Room {
   }
 
   setSettings(settings: unknown): boolean {
-    if (!isSettings(settings) || this.isPlaying) return false;
+    // Who scores cannot change half-way. Waiting for Telio can: it starts from the next question, and stops at once.
+    if (!isSettings(settings) || (this.isPlaying && settings.isRace !== this.settings.isRace)) return false;
     this.settings = { isRace: settings.isRace, waitsForVoice: settings.waitsForVoice };
+    if (!settings.waitsForVoice && this.game instanceof Quiz) this.game.endReading();
     return true;
   }
 
@@ -499,8 +501,8 @@ export class Room {
       this.onTimer();
     };
     const avoid = this.tournament?.drawnWords;
-    const { isRace, waitsForVoice } = this.settings;
-    const isRead = () => waitsForVoice && this.presenterHosts.size > 0;
+    const { isRace } = this.settings;
+    const isRead = () => this.settings.waitsForVoice && this.presenterHosts.size > 0;
     if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer, isRace, isRead);
     else {
       const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, isRace, avoid);

@@ -18,6 +18,9 @@ window.addEventListener('vite:preloadError', () => {
   window.location.reload();
 });
 
+// The same for two fingers in Safari on an iPhone. On a Mac this event is the trackpad, which stays free.
+if (matchMedia('(pointer: coarse)').matches) document.addEventListener('gesturestart', (event) => event.preventDefault(), { passive: false });
+
 const path = window.location.pathname.replace(/\/$/, '');
 const PAGES: Record<string, ComponentType> = { '/host': Host, '/play': Play, '/crediti': Credits };
 const Page = PAGES[path] ?? Landing;
