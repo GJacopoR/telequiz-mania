@@ -11,7 +11,7 @@ import { RoomCode } from '../components/RoomCode';
 import { Segmented } from '../components/Segmented';
 import { SettingsPanel } from '../components/SettingsPanel';
 import { onExtendScreen } from '../presenter';
-import { BetaNote } from '../relay/BetaNote';
+import { OnlineNote } from '../relay/OnlineNote';
 import { useConnection } from '../socket';
 import { unlockSound, useSound } from '../sound';
 import { isPresenterOn, primeSpeech, usePresenter } from '../speech';
@@ -65,7 +65,7 @@ export default function Host() {
         <>
           <HostHeader>
             <Logo className="text-[2rem] sm:text-5xl" />
-            {import.meta.env.MODE === 'relay' && <BetaNote isShort className="hidden min-w-0 flex-1 text-center font-sans text-lg [text-wrap:balance] wide:block" />}
+            {import.meta.env.MODE === 'relay' && <OnlineNote isShort className="hidden min-w-0 flex-1 text-center font-sans text-lg [text-wrap:balance] wide:block" />}
           </HostHeader>
           {room && <Lobby room={room} online={online} />}
         </>
@@ -97,7 +97,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 pb-1 wide:grid-cols-[minmax(0,23rem)_minmax(0,1fr)]">
       <JoinPanel code={code} />
-      {import.meta.env.MODE === 'relay' && <BetaNote isShort className="text-center [text-wrap:balance] wide:hidden" />}
+      {import.meta.env.MODE === 'relay' && <OnlineNote isShort className="text-center [text-wrap:balance] wide:hidden" />}
       <div className="flex min-h-0 min-w-0 flex-col gap-3 rounded-3xl bg-ink/40 p-4 short:p-3">
         <div className="grid shrink-0 gap-3 sm:grid-cols-2">
           <Segmented label="Formato" value={format} options={FORMATS} onChange={setFormat} />

@@ -34,7 +34,7 @@ Both serve everything on port 3000. Open `http://localhost:3000/host` on the PC 
 | `BLACKLIST` | Where the questions flagged as wrong are listed (default `server/content/blacklist.json`) |
 | `DATA_DIR` | Where the tournament in progress and the questions already played are saved (default `server/data`) |
 
-### Online host (beta)
+### Online host
 
 There is a second way to play, without a PC: the TV or a phone opens a web page and hosts the match. **It always needs Internet**, on the host and on every phone. If the host's page reloads or closes during a match, **the match is lost**, and the same browser goes back to the lobby. It is not verified on an iPhone as the host. The PC mode above stays the recommended one, and works without Internet. Everything else is in [relay/README.md](relay/README.md).
 
@@ -70,7 +70,7 @@ Check by hand before game night:
 - `shared`: types, Socket.IO event contract, game list
 - `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`. The room and the games use nothing from Node, so that they can also run in a browser: `npm run typecheck` checks it
 - `client`: React pages `/`, `/host`, `/play`, `/crediti`. `src/relay` is used only in the build for the online host
-- `relay`: the online host (beta), with its own packages. The PC mode does not need them
+- `relay`: the online host, with its own packages. The PC mode does not need them
 
 ### Before you change something
 
@@ -201,7 +201,7 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 ## Updates
 
-Every build of the app has its own id. When a TV or a phone that still runs an older copy connects, it reloads in the lobby, at most once per update. It never reloads during Telio's opening or a match: it waits for the lobby.
+The version number in `package.json` is the one people read, at the bottom of the credits. Every build of the app also has its own id. When a TV or a phone that still runs an older copy connects, it reloads in the lobby, at most once per update. It never reloads during Telio's opening or a match: it waits for the lobby.
 
 ## Installing as an app
 

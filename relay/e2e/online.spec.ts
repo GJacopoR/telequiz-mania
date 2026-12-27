@@ -10,9 +10,10 @@ import { entryOf, expect, expectInSync, quizOf, Relay, roomOf, Site, Stage, test
 
 const note = (page: Page) => page.getByRole('note');
 
-test('the lobby and the home page say what the beta needs, and what it cannot resume', async ({ stage }) => {
+test('the lobby and the home page say what the online host needs, and what it cannot resume', async ({ stage }) => {
   const host = await stage.host();
-  for (const text of ['Beta', 'Serve Internet', 'la partita si perde']) await expect(note(host.page)).toContainText(text);
+  for (const text of ['Serve Internet', 'la partita si perde']) await expect(note(host.page)).toContainText(text);
+  await expect(host.page.getByText(/\bbeta\b/i)).toHaveCount(0);
   const link = await stage.link(host);
   for (const name of ['Zia Giuseppina', 'Nonno Ettore', 'Marco', 'Chiara']) await stage.guest('chrome', link, name);
   await expectFits(host.page, 'lobby', DESKTOP);
@@ -35,6 +36,7 @@ test('the lobby and the home page say what the beta needs, and what it cannot re
 
   await host.page.goto(host.wire.url);
   await expect(note(host.page)).toContainText('Serve Internet');
+  await expect(host.page.getByText(/\bbeta\b/i)).toHaveCount(0);
 });
 
 test('the lobby still fits while a team has nobody, and with two long names in one team', async ({ stage }) => {

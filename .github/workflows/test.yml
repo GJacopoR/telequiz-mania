@@ -54,7 +54,7 @@ jobs:
           retention-days: 7
 
   relay:
-    name: Online host, beta (${{ matrix.shard }}/2)
+    name: Online host (${{ matrix.shard }}/2)
     # The relay runs on the machine itself: nothing is published, and this job has no access to Cloudflare.
     runs-on: ubuntu-latest
     strategy:

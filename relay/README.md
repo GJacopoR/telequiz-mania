@@ -1,4 +1,4 @@
-# Online host (beta)
+# Online host
 
 The same game without a PC: the TV, a computer or a phone opens a web page and hosts the match, and a small relay on Cloudflare passes the messages between that page and the phones. It is still a parlour game: everyone sits in front of the same screen. The PC mode uses none of this.
 
@@ -14,7 +14,7 @@ The same game without a PC: the TV, a computer or a phone opens a web page and h
 
 The PC mode, whenever there is a PC: no account, no quota, no address to remember. The online host is for when there is none, or when the phones cannot all be on the same Wi-Fi.
 
-| | PC mode | Online host (beta) |
+| | PC mode | Online host |
 |---|---|---|
 | Internet | Not needed: everything stays on the home Wi-Fi | **Always needed**, on the host and on every phone. Mobile data is fine |
 | Where the room lives | In the server on the PC | In the host's page |
@@ -118,7 +118,7 @@ Deploy when nobody is playing: Cloudflare does not document what happens to open
 
 After each deploy, check that:
 
-- [ ] `/host` opens over HTTPS and says "Beta"
+- [ ] `/host` opens over HTTPS and says that it needs Internet
 - [ ] `/version.json` shows a new `build`
 - [ ] a phone on mobile data joins from the QR code
 - [ ] a Quiz of 5 questions reaches the podium, with the TV without Internet for a few seconds in the middle
@@ -172,7 +172,7 @@ When the quota is over, the screens say so and tell at what time it starts again
 - **The switch is `import.meta.env.MODE === 'relay'`**, which only the `relay:build` scripts turn on.
 - **Only sealed text crosses the relay.** Keys, links and names never go in a log.
 - **One page hosts, and nobody takes the match from it.** There is no copy of a match in progress, so there is never an old one to choose from.
-- **What a reload loses is said on screen**, in `BetaNote.tsx` and `NoticeScreen.tsx`.
+- **What a reload loses is said on screen**, in `OnlineNote.tsx` and `NoticeScreen.tsx`.
 - **When the shape of `LobbySnapshot` changes**, raise its `version`, and `LOBBY_VERSION` in `client/src/relay/host.ts`.
 
 | To understand | Start from |

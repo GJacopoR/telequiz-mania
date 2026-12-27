@@ -1,4 +1,4 @@
-# Host online (beta): scheda delle prove
+# Host online: scheda delle prove
 
 Qui c'è scritto cosa è stato provato davvero, su quali dispositivi, e cosa no. **Una riga senza esito vale "non provato".** Gli indirizzi delle pagine non si scrivono qui né altrove nel repository.
 
@@ -105,7 +105,7 @@ Fatto con il prototipo, dal Mac. Il prototipo è stato cancellato il 24/12/2026.
 | | Alla domanda 3 un telefono resta bloccato 60 s | Rientra entro 10 s con lo stesso posto |
 | | Alla domanda 6 la TV resta senza rete per 10 s, con la pagina aperta | Stessa partita e stessi punti entro 10 s dal ritorno della rete |
 | 25-35 | La Catena di Parole da 5 | Le parole arrivano a tutti insieme |
-| | Alla parola 3 si ricarica la TV | **Si torna alla lobby con gli stessi giocatori: è previsto.** L'avviso "Beta" era chiaro |
+| | Alla parola 3 si ricarica la TV | **Si torna alla lobby con gli stessi giocatori: è previsto.** L'avviso «Se la pagina si ricarica, la partita si perde» era chiaro |
 | 35-45 | Il Filo Comune, a squadre | Indizi e punti uguali per tutti |
 | 45-65 | Torneo da 3 giochi, in automatico | Arriva al podio finale senza interventi |
 | | A metà un telefono passa da Wi-Fi a dati mobili | Rientra entro 10 s |
