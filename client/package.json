@@ -1,6 +1,6 @@
 {
   "name": "@telequiz/client",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
   },
   "dependencies": {
     "@fontsource/lilita-one": "^5.3.1",
-    "@telequiz/shared": "^0.1.0",
+    "@telequiz/shared": "^1.0.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

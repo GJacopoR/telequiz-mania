@@ -1,13 +1,15 @@
 import type { ButtonHTMLAttributes } from 'react';
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'go';
   size?: 'sm' | 'md' | 'lg';
 }
 
 const VARIANTS = {
-  primary: 'bg-gold',
-  secondary: 'bg-cream',
+  primary: 'bg-gold text-ink',
+  secondary: 'bg-cream text-ink',
+  // The one that starts the match, among choices that are gold when chosen.
+  go: 'bg-emerald text-white',
 };
 
 const SIZES = {
@@ -20,7 +22,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', ...pr
   return (
     <button
       type="button"
-      className={`pop pop-press rounded-2xl font-display leading-tight text-ink disabled:bg-lilac disabled:text-plum ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={`pop pop-press rounded-2xl font-display leading-tight disabled:bg-lilac disabled:text-plum ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
       {...props}
     />
   );

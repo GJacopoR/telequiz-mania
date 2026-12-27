@@ -14,9 +14,13 @@ interface Props {
   extraEffect?: (own: Own) => string | false;
 }
 
+// The wrong guesses that cost points. In Il Filo Comune the first one of each player is free.
+const chargedOf = (own: Own) => (own.kind === 'filo' ? own.charged : own.wrong);
+
 function describeMiss(text: string, own: Own, extra: string | false) {
-  const lost = wrongGuessPenalty(own.wrong) - wrongGuessPenalty(own.wrong - 1);
-  const effects = [lost > 0 && `−${lost} punti`, extra].filter(Boolean);
+  const isFree = own.kind === 'filo' && own.myWrong === 1;
+  const lost = isFree ? 0 : wrongGuessPenalty(chargedOf(own)) - wrongGuessPenalty(chargedOf(own) - 1);
+  const effects = [isFree && 'il primo errore non costa punti', lost > 0 && `−${lost} punti`, extra].filter(Boolean);
   const left = MAX_WRONG_GUESSES - own.wrong;
   const warning = left > 3 ? '' : left === 1 ? ' Ultimo tentativo!' : ` Restano ${left} tentativi.`;
   return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
@@ -24,17 +28,22 @@ function describeMiss(text: string, own: Own, extra: string | false) {
 
 export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
   const online = useStore((s) => s.online);
-  const [text, setText] = useState('');
+  // The word lives only here. A copy in the state would be written back over a letter that arrives together with news of the room.
+  const field = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState(prompt);
   const isSending = useRef(false);
-  const isTeamGame = useMyTeam() !== null;
+  // In a race teammates share their wrong guesses.
+  const isRace = useStore((s) => s.room?.game?.isRace ?? false);
+  const isShared = useMyTeam() !== null && isRace;
   const tried = own?.tried ?? [];
   const wrong = own?.wrong ?? 0;
+  const penalty = own ? wrongGuessPenalty(chargedOf(own)) : 0;
   const isBlocked = own?.isBlocked ?? false;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const guess = text.trim();
+    const input = field.current!;
+    const guess = input.value.trim();
     if (isSending.current || !guess) return;
     isSending.current = true;
     const reply = await playerGuess(index, guess);
@@ -43,21 +52,20 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
     if (reply.outcome === 'right') return;
     setMessage(
       reply.outcome === 'repeated'
-        ? `“${guess}”: ${isTeamGame ? 'l’avete' : 'l’hai'} già provata.`
+        ? `“${guess}”: ${isShared ? 'l’avete' : 'l’hai'} già provata.`
         : describeMiss(guess, reply.own, extraEffect?.(reply.own) ?? false),
     );
-    setText('');
+    input.value = '';
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-2 short:gap-1">
       <div className="flex gap-2">
         <input
+          ref={field}
           aria-label="La tua parola"
           name="guess"
           className="h-14 min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 font-display text-2xl text-ink disabled:bg-lilac short:h-12"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
           disabled={isBlocked}
           maxLength={GUESS_MAX}
           autoCapitalize="none"
@@ -77,11 +85,11 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
         </p>
         {wrong > 0 && (
           <p className="shrink-0 rounded-xl border-[3px] border-ink bg-cream px-2 text-ink">
-            {`Errori ${wrong}/${MAX_WRONG_GUESSES} · −${wrongGuessPenalty(wrong)}`}
+            {`Errori ${wrong}/${MAX_WRONG_GUESSES}${penalty > 0 ? ` · −${penalty}` : ''}`}
           </p>
         )}
       </div>
-      {isTeamGame && tried.length > 0 && (
+      {isShared && tried.length > 0 && (
         <p className="line-clamp-3 break-words text-lg leading-tight short:line-clamp-1 short:text-base short:leading-tight">
           <span className="font-bold">Già provate:</span> {[...tried].reverse().join(', ')}
         </p>

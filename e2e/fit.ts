@@ -24,6 +24,8 @@ const findProblems = (page: Page) =>
     for (const el of document.querySelectorAll('button')) {
       const { width, height } = el.getBoundingClientRect();
       const name = `button "${el.textContent!.slice(0, 30)}"`;
+      // Not on this screen.
+      if (width === 0) continue;
       if (Math.round(width) < 48 || Math.round(height) < 48) problems.push(`${name} is only ${width}x${height}`);
     }
     for (const el of document.querySelectorAll('button, li > div')) {
@@ -37,6 +39,13 @@ const findProblems = (page: Page) =>
     for (const tile of document.querySelectorAll('p[role=img] > span')) {
       if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
     }
+    const clues = [...document.querySelectorAll('[data-clue]')];
+    clues.forEach((el, i) => {
+      const name = `clue "${el.textContent}"`;
+      if (el.scrollWidth > el.clientWidth + 1) problems.push(`${name} is wider than its row`);
+      const [box, before] = [el.getBoundingClientRect(), clues[i - 1]?.getBoundingClientRect()];
+      if (before && (box.top < before.bottom - 1 || Math.abs(box.left - before.left) > 1)) problems.push(`${name} is not in a row of its own`);
+    });
     const status = [...document.querySelectorAll('header [role=timer], header [data-team]')];
     for (const el of status) {
       const a = el.getBoundingClientRect();

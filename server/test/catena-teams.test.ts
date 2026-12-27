@@ -13,6 +13,7 @@ beforeEach(() => {
   room = new Room(() => {});
   room.selectGame('catena');
   room.setMode('squadre');
+  room.setSettings({ isRace: true, waitsForVoice: false });
   for (const [nickname, teamId] of [['Anna', 'a'], ['Aldo', 'a'], ['Bruno', 'b'], ['Bea', 'b']] as const) join(nickname, teamId);
   room.setMatchLength(5);
   // A long word leaves room for several revealed letters.

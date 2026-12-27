@@ -70,7 +70,7 @@
     "words": ["Persiano", "Gatto", "Stivali"],
     "links": [
       { "type": "frase", "text": "gatto persiano" },
-      { "type": "frase", "text": "il gatto con gli stivali" }
+      { "type": "frase", "text": "Il gatto con gli stivali" }
     ],
     "accept": ["gatti"],
     "source": "manuale",
@@ -102,7 +102,7 @@
     "id": "piccolo",
     "words": ["Principe", "Piccolo", "Schermo"],
     "links": [
-      { "type": "frase", "text": "il piccolo principe" },
+      { "type": "frase", "text": "Il piccolo principe" },
       { "type": "frase", "text": "piccolo schermo" }
     ],
     "accept": [],

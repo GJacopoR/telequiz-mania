@@ -36,6 +36,16 @@ export interface Player {
 export const canStart = (mode: GameMode, players: Player[]) =>
   mode === 'solo' ? players.length > 0 : TEAMS.every(({ id }) => players.some((p) => p.connected && p.teamId === id));
 
+// Rules chosen in the lobby, for every game.
+export interface Settings {
+  // Only the first right answer scores, and it ends the round. Otherwise everyone can answer.
+  isRace: boolean;
+  // In the quiz, nobody can answer until Telio has read the question.
+  waitsForVoice: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = { isRace: false, waitsForVoice: false };
+
 export interface RoomState {
   code: string;
   phase: Phase;
@@ -44,6 +54,7 @@ export interface RoomState {
   selectedGame: PlayableGameId;
   matchLength: Record<PlayableGameId, number>;
   lineup: LineupEntry[];
+  settings: Settings;
   players: Player[];
   game: GameState | null;
   tournament: TournamentState | null;
@@ -56,23 +67,39 @@ export interface RoomState {
   intro: Intro | null;
 }
 
-// The opening once per session, then the rules of each game the first time it is played.
+// The opening comes before every match, and the rules before each game of a tournament. Both are shorter when Telio has already said them.
 export interface Intro {
   id: number;
   kind: 'opening' | 'rules';
   gameId: PlayableGameId;
+  // Telio has not said who he is yet.
+  isFirst: boolean;
+  // He has already explained this game.
+  isKnown: boolean;
   // The tournament lineup, only for its opening.
   lineup: PlayableGameId[] | null;
   // The game's place in the tournament, for its rules.
   number: number | null;
+  // False for the quiz without a time limit.
+  isTimed: boolean;
+  isRace: boolean;
 }
 
-// Choices offered in the lobby: questions for the quiz, words for the catena.
+// Lengths of a game, in a single match or in a tournament: questions for the quiz, words for the others.
 export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
   quiz: [5, 10, 15],
   catena: [5, 10, 15],
   filo: [3, 5, 8],
 };
+
+// A quiz of this many questions has no time limit, and a right answer is worth one point. Only for a single match.
+export const UNTIMED_QUIZ_LENGTH = 20;
+
+// Choices offered in the lobby for a single match.
+export const singleMatchLengths = (gameId: PlayableGameId): readonly number[] =>
+  gameId === 'quiz' ? [...MATCH_LENGTHS.quiz, UNTIMED_QUIZ_LENGTH] : MATCH_LENGTHS[gameId];
+
+export const isUntimed = (gameId: PlayableGameId, length: number) => gameId === 'quiz' && length === UNTIMED_QUIZ_LENGTH;
 
 export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole', filo: 'parole' };
 
@@ -136,14 +163,26 @@ export interface Timing {
   serverNow: number;
 }
 
-interface QuizBase extends Scoreboard {
+// What the games have in common.
+interface GameBase extends Scoreboard {
+  isRace: boolean;
+}
+
+interface QuizBase extends GameBase {
   kind: 'quiz';
+  // Without a time limit, a question ends when everyone present has answered, or when the host closes it.
+  isTimed: boolean;
   index: number;
   total: number;
 }
 
-export interface QuestionStep extends QuizBase, Timing {
+export interface QuestionStep extends QuizBase, Omit<Timing, 'endsAt' | 'durationMs'> {
   step: 'question';
+  // Telio is still reading: the question is on screen, but nobody can answer yet.
+  isReading: boolean;
+  // Null without a time limit, or while Telio reads.
+  endsAt: number | null;
+  durationMs: number | null;
   question: Question;
   answeredIds: string[];
 }
@@ -171,7 +210,7 @@ export interface ChainLink {
   text: string;
 }
 
-interface CatenaBase extends Scoreboard {
+interface CatenaBase extends GameBase {
   kind: 'catena';
   index: number;
   total: number;
@@ -185,7 +224,7 @@ export interface WordStep extends CatenaBase, Timing {
   prefix: string;
   solvedIds: string[];
   wrongGuesses: number;
-  // Null in solo mode.
+  // Only in a race between teams, which share their wrong guesses.
   teamWrong: Record<TeamId, number> | null;
 }
 
@@ -221,7 +260,7 @@ export interface ThreadClue {
   text: string;
 }
 
-interface FiloBase extends Scoreboard {
+interface FiloBase extends GameBase {
   kind: 'filo';
   index: number;
   total: number;
@@ -236,7 +275,7 @@ export interface ClueStep extends FiloBase, Timing {
   letter: string | null;
   solvedIds: string[];
   wrongGuesses: number;
-  // Null in solo mode.
+  // Only in a race between teams, which share their wrong guesses.
   teamWrong: Record<TeamId, number> | null;
 }
 
@@ -244,8 +283,8 @@ export interface ThreadRevealStep extends FiloBase {
   step: 'reveal';
   word: string;
   clues: ThreadClue[];
-  // `shown`: the clues on screen when the player solved it, 0 if they did not.
-  results: { playerId: string; points: number; wrong: number; shown: number }[];
+  // `charged`: the wrong guesses that cost points. `shown`: the clues on screen when the player solved it, 0 if they did not.
+  results: { playerId: string; points: number; wrong: number; charged: number; shown: number }[];
 }
 
 export interface FiloStandingsStep extends FiloBase {
@@ -256,7 +295,7 @@ export type FiloState = ClueStep | ThreadRevealStep | FiloStandingsStep;
 
 export type GameState = QuizState | CatenaState | FiloState;
 
-// What a player, or their team, already did in the open round. Sent only to them.
+// What a player already did in the open round, or their team in a race. Sent only to them.
 export interface CatenaOwn {
   kind: 'catena';
   prefix: string;
@@ -266,10 +305,14 @@ export interface CatenaOwn {
   // The answer, once guessed.
   word: string | null;
 }
-// What a player, or their team, already did on the word on screen. Sent only to them.
+// What a player already did on the word on screen, or their team in a race. Sent only to them.
 export interface FiloOwn {
   kind: 'filo';
   wrong: number;
+  // Those that cost points: all but the first one of each player, also in a team that shares them.
+  charged: number;
+  // Those of this player alone.
+  myWrong: number;
   tried: string[];
   isBlocked: boolean;
   // The answer, once guessed.
@@ -294,6 +337,7 @@ export interface ClientToServerEvents {
   'host:setLineup': (payload: { lineup: LineupEntry[] }, ack: Ack) => void;
   'host:setAuto': (payload: { isAuto: boolean }, ack: Ack) => void;
   'host:flag': (payload: { index: number; isWrong: boolean }, ack: Ack) => void;
+  'host:setSettings': (payload: Settings, ack: Ack) => void;
   'host:setMatchLength': (payload: { length: number }, ack: Ack) => void;
   'host:startGame': (ack: Ack) => void;
   'host:skipTimer': (ack: Ack) => void;
@@ -306,6 +350,8 @@ export interface ClientToServerEvents {
   'host:extendAuto': (ack: Ack) => void;
   // Telio finished speaking, or the host skipped him.
   'host:endIntro': (payload: { id: number; isSkipped: boolean }, ack: Ack) => void;
+  // Telio finished reading the question, or the host skipped him.
+  'host:endReading': (payload: { index: number }, ack: Ack) => void;
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
   'player:chooseTeam': (payload: { teamId: TeamId }, ack: Ack) => void;

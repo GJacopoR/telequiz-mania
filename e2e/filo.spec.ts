@@ -29,8 +29,12 @@ test('a full match: one clue at a time, the length from the third, the first let
   await expect(button(host, 'Aiuto')).toBeDisabled();
 
   await guess(anna, 'sbagliatissima');
-  await expect(anna.getByText('Errori 1/12')).toBeVisible();
-  await expect(anna.getByRole('status')).toContainText('−100 punti');
+  await expect(anna.getByRole('status')).toHaveText('“sbagliatissima” non è giusta: il primo errore non costa punti.');
+  await expect(anna.getByText('Errori 1/12', { exact: true })).toBeVisible();
+  await anna.waitForTimeout(500);
+  await guess(anna, 'risbagliata');
+  await expect(anna.getByRole('status')).toHaveText('“risbagliata” non è giusta: −100 punti.');
+  await expect(anna.getByText('Errori 2/12 · −100', { exact: true })).toBeVisible();
   // The server refuses faster guesses.
   await anna.waitForTimeout(500);
   await guess(anna, word.toUpperCase());
@@ -40,7 +44,7 @@ test('a full match: one clue at a time, the length from the third, the first let
 
   await expect(anna.getByRole('heading', { name: `${word}!` })).toBeVisible();
   await expect(anna.getByText('+300 pt')).toBeVisible();
-  await expect(anna.getByText('con 5 indizi · 1 errore: −100')).toBeVisible();
+  await expect(anna.getByText('con 5 indizi · 2 errori: −100')).toBeVisible();
   await expect(bruno.getByRole('heading', { name: `Era ${word}` })).toBeVisible();
   await expect(host.getByRole('img', { name: word.toUpperCase(), exact: true })).toBeVisible();
   for (const clue of clues) await expect(host.getByText(`${clue.text} (${clue.type})`)).toBeVisible();

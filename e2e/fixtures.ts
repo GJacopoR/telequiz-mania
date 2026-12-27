@@ -12,10 +12,12 @@ export interface Options {
   phone: string;
 }
 
-// Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it.
-function fakeVoice() {
+// Browsers under test have no voice that ever finishes. This one reads `speechMsPerChar` ms a letter, 0 unless a test sets it,
+// and keeps in `spoken` every text it was given.
+export function fakeVoice() {
   const voice = { name: 'Alice', lang: 'it-IT', localService: true, default: true, voiceURI: 'Alice' };
-  const page = window as unknown as { speechMsPerChar?: number };
+  const page = window as unknown as { speechMsPerChar?: number; spoken: string[] };
+  page.spoken = [];
   type Utterance = { text: string; onstart?: () => void; onend?: () => void; onerror?: (event: { error: string }) => void };
   let current: Utterance | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -28,6 +30,7 @@ function fakeVoice() {
     resume: () => {},
     speak(utterance: Utterance) {
       current = utterance;
+      page.spoken.push(utterance.text);
       synth.speaking = true;
       const ms = utterance.text.length * (page.speechMsPerChar ?? 0);
       timers = [
@@ -107,6 +110,8 @@ export class Game {
     private readonly phone: string,
     readonly server: GameServer,
     readonly errors: string[],
+    // Every address that the pages asked for.
+    readonly requests: string[],
   ) {}
 
   private async open(path: string, options: Parameters<Browser['newContext']>[0], init?: () => void) {
@@ -114,6 +119,8 @@ export class Game {
     if (init) await context.addInitScript(init);
     const page = await context.newPage();
     page.on('pageerror', (error) => this.errors.push(error.message));
+    page.on('request', (r) => this.requests.push(r.url()));
+    page.on('websocket', (ws) => this.requests.push(ws.url()));
     await page.goto(this.server.url + path);
     return page;
   }
@@ -124,13 +131,13 @@ export class Game {
     return host;
   }
 
-  async openPhone(path = '/play'): Promise<Page> {
+  async openPhone(path = '/play', init?: () => void): Promise<Page> {
     const { defaultBrowserType: _, ...device } = devices[this.phone];
-    return this.open(path, device);
+    return this.open(path, device, init);
   }
 
-  async join(host: Page, nickname: string): Promise<Page> {
-    const phone = await this.openPhone(`/play?room=${await readCode(host)}`);
+  async join(host: Page, nickname: string, init?: () => void): Promise<Page> {
+    const phone = await this.openPhone(`/play?room=${await readCode(host)}`, init);
     await phone.getByLabel('Il tuo nome').fill(nickname);
     await phone.getByRole('button', { name: 'Entra in gioco' }).click();
     await expect(phone.getByText('Gioco scelto')).toBeVisible();
@@ -143,11 +150,15 @@ export const test = base.extend<Options & { game: Game }>({
   game: async ({ browser, phone }, use, testInfo) => {
     const server = new GameServer(4300 + testInfo.parallelIndex);
     const errors: string[] = [];
+    const requests: string[] = [];
     await server.start();
-    await use(new Game(browser, phone, server, errors));
+    await use(new Game(browser, phone, server, errors, requests));
     await Promise.all(browser.contexts().map((context) => context.close()));
     await server.dispose();
     expect(errors, 'uncaught page errors').toEqual([]);
+    // At home the game works without Internet, in every test: the pages only ever talk to the PC.
+    const isFromPc = (url: string) => /^(data|blob):/.test(url) || (new URL(url).host === new URL(server.url).host && !url.includes('/relay/'));
+    expect(requests.filter((url) => !isFromPc(url)), 'requests to anyone but the PC').toEqual([]);
   },
 });
 
@@ -163,7 +174,7 @@ export async function readCode(host: Page) {
 // A reveal lasts 6 seconds, 12 with a curiosity.
 export const REVEAL_TIMEOUT = 15_000;
 
-export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+export const button = (page: Page | Locator, name: string | RegExp) => page.getByRole('button', { name });
 export const answers = (phone: Page): Locator => phone.locator('button[aria-pressed]');
 
 export async function correctIndex(phone: Page) {
@@ -173,8 +184,16 @@ export async function correctIndex(phone: Page) {
   return options.indexOf(question.options[question.correctIndex]);
 }
 
+// A phone that lags behind still shows the old question: its answer would be worked out from that one, and tapped on the new one.
+export async function expectSameQuestion(host: Page, phones: Page[]) {
+  const question = (await host.getByRole('heading', { level: 1 }).textContent())!;
+  for (const phone of phones) await expect(phone.getByRole('heading', { level: 1 })).toHaveText(question);
+}
+
+export const chooseLength = (host: Page, count: number) => button(host, new RegExp(`^${count} (domande|parole)`)).click();
+
 export async function startMatch(host: Page, questions = 5) {
-  await button(host, new RegExp(`^${questions}$`)).click();
+  await chooseLength(host, questions);
   await button(host, 'Inizia partita').click();
   await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
 }
@@ -184,6 +203,28 @@ export async function joinTeam(phone: Page, team: string) {
   await expect(button(phone, new RegExp(team))).toHaveAttribute('aria-pressed', 'true');
 }
 
+// The settings in the lobby, changed through their panel.
+async function inSettings(host: Page, change: (panel: Locator) => Promise<void>) {
+  await button(host, /^Impostazioni/).click();
+  await change(host.getByRole('dialog'));
+  await button(host, 'Fatto').click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+}
+
+export const chooseScoring = (host: Page, choice: 'Rispondono tutti' | 'Vince il primo') =>
+  inSettings(host, async (panel) => {
+    await button(panel, choice).click();
+    await expect(button(panel, choice)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+export const turnOn = (host: Page, setting: 'Presentatore' | 'Aspetta Telio' | 'Automatico') =>
+  inSettings(host, async (panel) => {
+    const control = panel.getByRole('switch', { name: setting });
+    await expect(control).not.toBeChecked();
+    await control.click();
+    await expect(control).toBeChecked();
+  });
+
 export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
   const right = await correctIndex(phone);
@@ -192,7 +233,7 @@ export async function answer(phone: Page, kind: 'right' | 'wrong') {
 
 export async function startCatena(host: Page, length = 5) {
   await button(host, 'La Catena di Parole').click();
-  await button(host, new RegExp(`^${length}$`)).click();
+  await chooseLength(host, length);
   await button(host, 'Inizia partita').click();
   await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
 }
@@ -227,13 +268,14 @@ export async function expectLetters(page: Page, letters: string) {
 
 export async function startFilo(host: Page, length = 5) {
   await button(host, 'Il Filo Comune').click();
-  await button(host, new RegExp(`^${length}$`)).click();
+  await chooseLength(host, length);
   await button(host, 'Inizia partita').click();
   await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
 }
 
-// No two threads open with the same clue.
+// No two threads open with the same clue, but one may begin as another does, as Manico and Mani: the longest one is right.
 export async function threadOf(page: Page) {
   const first = (await page.locator('[data-clue]').first().textContent())!.trim();
-  return threads.find((t) => first.startsWith(t.clues[0].word))!;
+  const [thread] = threads.filter((t) => first.startsWith(t.clues[0].word)).sort((a, b) => b.clues[0].word.length - a.clues[0].word.length);
+  return thread;
 }

@@ -1,5 +1,5 @@
-import { randomInt } from 'node:crypto';
 import { normalizeGuess } from './normalize';
+import { randomInt } from './random';
 
 export function shuffle<T>(items: readonly T[]): T[] {
   const copy = [...items];

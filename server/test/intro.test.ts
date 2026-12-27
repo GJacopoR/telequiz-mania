@@ -46,7 +46,7 @@ describe('the opening of a single game', () => {
 
   it('comes before the game, with no timer running, and explains it', () => {
     room.startGame();
-    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', lineup: null, number: null });
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', lineup: null, number: null, isFirst: true, isKnown: false });
     expect(state()).toMatchObject({ phase: 'playing', game: null });
     expect(room.setMode('squadre')).toBe(false);
     vi.advanceTimersByTime(30_000);
@@ -55,29 +55,57 @@ describe('the opening of a single game', () => {
     finish();
     const game = state().game!;
     expect(game.step).toBe('question');
-    if (game.step === 'question') expect(game.endsAt - Date.now()).toBe(game.durationMs);
+    if (game.step === 'question') expect(game.endsAt! - Date.now()).toBe(game.durationMs);
   });
 
-  it('is said once per session: not on a rematch, not after going back to the lobby', () => {
+  it('says whether the quiz has a time limit', () => {
+    room.startGame();
+    expect(intro()).toMatchObject({ isTimed: true });
+    room.backToLobby();
+    room = new Room(() => room.refreshAuto());
+    room.join(room.code, 'Anna', 'anna');
+    room.setPresenter('tv', true);
+    room.setMatchLength(20);
+    room.startGame();
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', isTimed: false });
+  });
+
+  it('comes back before every match, and knows what Telio has already said', () => {
     room.startGame();
     finish();
     playToPodium();
     expect(room.playAgain()).toBe(true);
-    expect(intro()).toBeNull();
-    room.backToLobby();
-    room.startGame();
-    expect(intro()).toBeNull();
-  });
-
-  it('is followed by the rules of another game the first time it is played', () => {
-    room.startGame();
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', isFirst: false, isKnown: true });
     finish();
+    expect(state().game!.kind).toBe('quiz');
+
     room.backToLobby();
     room.selectGame('filo');
     room.startGame();
-    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'filo', number: null });
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'filo', isFirst: false, isKnown: false });
     finish(true);
     expect(state().game!.kind).toBe('filo');
+    room.backToLobby();
+    room.startGame();
+    expect(intro()).toMatchObject({ gameId: 'filo', isKnown: true });
+  });
+
+  it('comes before a match in teams and a tournament played after another match', () => {
+    room.join(room.code, 'Bruno', 'bruno');
+    room.startGame();
+    finish();
+    room.backToLobby();
+    room.setMode('squadre');
+    room.startGame();
+    expect(intro()).toMatchObject({ kind: 'opening', gameId: 'quiz', isKnown: true });
+    finish();
+    room.backToLobby();
+    room.setFormat('torneo');
+    room.startGame();
+    expect(intro()).toMatchObject({ kind: 'opening', lineup: ['quiz', 'catena', 'quiz'], isFirst: false });
+    // The opening has just named this game, and everybody knows its rules.
+    finish();
+    expect(state().game!.kind).toBe('quiz');
   });
 
   it('ignores the end of an intro that is no longer on screen', () => {
@@ -125,27 +153,28 @@ describe('in a tournament', () => {
     ]);
   });
 
-  it('introduces the lineup, then the rules of each game when it first starts', () => {
+  it('introduces the lineup, then every game', () => {
     act(() => room.setAuto(true));
     room.startGame();
     expect(intro()).toMatchObject({ kind: 'opening', lineup: ['catena', 'quiz', 'catena'] });
     expect(state().autoNext).toBeNull();
     expect(room.next()).toBe(false);
     finish();
-    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'catena', number: 1 });
+    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'catena', number: 1, isKnown: false });
     finish();
 
     playToPodium();
     act(() => room.next());
     vi.advanceTimersByTime(14_000);
-    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'quiz', number: 2 });
+    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'quiz', number: 2, isKnown: false });
     vi.advanceTimersByTime(20_000);
     expect(state().game).toBeNull();
     finish();
     playToPodium();
     act(() => room.next());
     act(() => room.next());
-    expect(intro()).toBeNull();
+    expect(intro()).toMatchObject({ kind: 'rules', gameId: 'catena', number: 3, isKnown: true });
+    finish();
     expect(state().game!.kind).toBe('catena');
   });
 
@@ -156,14 +185,13 @@ describe('in a tournament', () => {
     expect(state().game!.kind).toBe('catena');
   });
 
-  it('says nothing again after a restart', () => {
+  it('explains nothing again after a restart', () => {
     room.startGame();
     finish(true);
     const restored = new Room(() => {}, JSON.parse(JSON.stringify(room.toSnapshot())));
     restored.setPresenter('tv', true);
     restored.join(restored.code, 'Anna', 'anna2');
     restored.next();
-    expect(restored.toState().intro).toBeNull();
-    expect(restored.toState().game).not.toBeNull();
+    expect(restored.toState().intro).toMatchObject({ kind: 'rules', number: 1, isFirst: false, isKnown: true });
   });
 });

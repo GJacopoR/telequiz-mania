@@ -6,7 +6,7 @@ export default {
       screens: {
         wide: { raw: '(orientation: landscape) and (min-width: 560px)' },
         short: { raw: '(orientation: landscape) and (min-width: 560px) and (max-height: 480px)' },
-        // Landscape too narrow for the team names next to the timer.
+        // Landscape too narrow for the team names, or the label of the count, next to the timer.
         slim: { raw: '(orientation: landscape) and (max-width: 639px)' },
         tight: { raw: '(orientation: portrait) and (max-height: 560px)' },
       },
@@ -45,6 +45,10 @@ export default {
           from: { opacity: '0', transform: 'translateX(-3rem)' },
           to: { opacity: '1', transform: 'translateX(0)' },
         },
+        drawer: {
+          from: { transform: 'translateX(100%)' },
+          to: { transform: 'translateX(0)' },
+        },
         podium: {
           from: { transform: 'translateY(100%)' },
           to: { transform: 'translateY(0)' },
@@ -75,6 +79,7 @@ export default {
         flip: 'flip 420ms cubic-bezier(0.2, 0.9, 0.3, 1) both',
         rise: 'rise 380ms ease-out both',
         slide: 'slide 380ms ease-out both',
+        drawer: 'drawer 220ms ease-out both',
         podium: 'podium 700ms cubic-bezier(0.2, 1.1, 0.4, 1) both',
         drain: 'drain linear both',
         talk: 'talk 140ms ease-in-out infinite alternate',

@@ -1,6 +1,9 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, expect, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test } from './fixtures';
+import { answer, answers, button, chooseLength, chooseScoring, expect, guess, hiddenWord, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test, threadOf, turnOn } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
@@ -8,7 +11,7 @@ const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', '
 for (const presenter of [false, true]) {
   test(`host match screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
-    if (presenter) await button(host, 'Presentatore: OFF').click();
+    if (presenter) await turnOn(host, 'Presentatore');
     const phone = await game.join(host, 'Zia Giuseppina');
     for (const name of ['Nonno Ettore', 'Marco', 'Chiara']) await game.join(host, name);
     await startMatch(host);
@@ -35,6 +38,49 @@ for (const presenter of [false, true]) {
     await expectFits(host, 'podium', HOST_SIZES);
   });
 }
+
+for (const format of ['Partita', 'Torneo']) {
+  test(`a lobby of eight fits on a TV without scrolling, with every name in full, ${format}`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    const names = ['Zia Giuseppina', 'Nonno Ettore', 'Marco', 'Chiara', 'MARIA MADDALEN', 'Alessandro', 'Francesca', 'Mammamiachemmo'];
+    await Promise.all(names.map((name) => game.join(host, name)));
+    await host.getByRole('button', { name: format, exact: true }).click();
+    const hidden = () =>
+      host.evaluate(() =>
+        [...document.querySelectorAll('ul li')].flatMap((chip) => {
+          const list = chip.closest('.overflow-y-auto')!.getBoundingClientRect();
+          const [box, name] = [chip.getBoundingClientRect(), chip.querySelector('span span')!];
+          const isCut = box.bottom > list.bottom + 1 || name.scrollWidth > name.clientWidth + 1 || name.getBoundingClientRect().height > box.height;
+          return isCut ? [chip.textContent] : [];
+        }),
+      );
+    for (const mode of ['Solo', 'Squadre']) {
+      await button(host, mode).click();
+      await expect(host.getByRole('listitem').filter({ has: button(host, /^Rimuovi/) })).toHaveCount(8);
+      for (const [width, height] of [...DESKTOP, [1366, 650]]) {
+        await expectFits(host, `${format} ${mode}, eight players`, [[width, height]]);
+        expect(await hidden(), `${mode} ${width}x${height}`).toEqual([]);
+      }
+    }
+  });
+}
+
+test('screens without a time limit fit', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await expectFits(host, 'lobby', [[390, 720], ...DESKTOP]);
+  await host.setViewportSize({ width: 1366, height: 650 });
+  await turnOn(host, 'Presentatore');
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await chooseLength(host, 20);
+  await expect(phone.getByText('20 domande · Senza tempo')).toBeVisible();
+  await expectFits(phone, 'lobby', [...PORTRAIT, ...ROTATED]);
+  await startMatch(host, 20);
+  await expect(answers(phone)).toHaveCount(4);
+  for (const page of [host, phone]) await page.getByRole('heading', { level: 1 }).evaluate((el, text) => (el.textContent = text), LONG_QUESTION);
+  await answers(phone).locator('span:last-child').evaluateAll((els, texts) => els.forEach((el, i) => (el.textContent = texts[i])), LONG_OPTIONS);
+  await expectFits(host, 'question', [[390, 720], ...HOST_SIZES]);
+  await expectFits(phone, 'question', [...PORTRAIT, ...ROTATED]);
+});
 
 test('player match screens fit in both orientations', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
@@ -75,7 +121,7 @@ for (const presenter of [false, true]) {
     // Many fit checks, and a reveal that lasts 12 seconds when it has a curiosity.
     test.slow();
     const host = await game.openHost();
-    if (presenter) await button(host, 'Presentatore: OFF').click();
+    if (presenter) await turnOn(host, 'Presentatore');
     await button(host, 'Squadre').click();
     const phone = await game.join(host, 'Zia Giuseppina');
     await joinTeam(phone, 'Squadra Fucsia');
@@ -136,9 +182,9 @@ for (const mode of ['Solo', 'Squadre']) {
   test(`tournament screens fit, ${mode}`, { tag: '@layout' }, async ({ game }) => {
     test.slow();
     const host = await game.openHost();
-    await button(host, 'Presentatore: OFF').click();
+    await turnOn(host, 'Presentatore');
     await button(host, mode).click();
-    await button(host, 'Automatico: OFF').click();
+    await turnOn(host, 'Automatico');
     await expectFits(host, 'lobby', DESKTOP);
     await button(host, 'Torneo').click();
     const phone = await game.join(host, 'Zia Giuseppina');
@@ -189,7 +235,7 @@ const stretchWord = (page: Page, letters: number) =>
 for (const presenter of [false, true]) {
   test(`catena host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
-    if (presenter) await button(host, 'Presentatore: OFF').click();
+    if (presenter) await turnOn(host, 'Presentatore');
     await game.join(host, 'Zia Giuseppina');
     await expectFits(host, 'lobby', DESKTOP);
     await host.setViewportSize({ width: 1366, height: 650 });
@@ -212,8 +258,9 @@ for (const presenter of [false, true]) {
   });
 }
 
-test('catena team screens fit', { tag: '@layout' }, async ({ game }) => {
+test('catena team screens fit in a race', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
+  await chooseScoring(host, 'Vince il primo');
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
   await joinTeam(phone, 'Squadra Turchese');
@@ -276,10 +323,27 @@ const stretchThread = (page: Page, isReveal = false) =>
     for (const slot of slots.children) slot.textContent = 'M';
   }, isReveal);
 
+// The threads of the bank that fill the solution most: by all their phrases, by one phrase, by one clue.
+const FULLEST = [
+  (t: Thread) => t.clues.map((c) => c.text).join('').length,
+  (t: Thread) => Math.max(...t.clues.map((c) => c.text.length)),
+  (t: Thread) => Math.max(...t.clues.map((c) => c.word.length)),
+].flatMap((size) => [...threads].sort((a, b) => size(b) - size(a)).slice(0, 3));
+type Thread = (typeof threads)[number];
+
+const showSolution = (page: Page, thread: Thread) =>
+  page.evaluate(({ clues }) => {
+    document.querySelectorAll('[data-clue]').forEach((row, i) => {
+      row.children[0].textContent = clues[i].word;
+      row.children[1].firstChild!.textContent = `${clues[i].text} `;
+      row.children[1].lastElementChild!.textContent = `(${clues[i].type})`;
+    });
+  }, thread);
+
 for (const presenter of [false, true]) {
   test(`filo host screens fit, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();
-    if (presenter) await button(host, 'Presentatore: OFF').click();
+    if (presenter) await turnOn(host, 'Presentatore');
     await game.join(host, 'Zia Giuseppina');
     await startFilo(host);
     await stretchThread(host);
@@ -292,8 +356,13 @@ for (const presenter of [false, true]) {
 
     await button(host, 'Salta').click();
     await expect(button(host, 'Avanti')).toBeVisible();
+    const smallest = [568, 250];
+    for (const thread of new Set(FULLEST)) {
+      await showSolution(host, thread);
+      await expectFits(host, `solution of ${thread.word}`, [smallest]);
+    }
     await stretchThread(host, true);
-    await expectFits(host, 'reveal', HOST_SIZES);
+    await expectFits(host, 'reveal', HOST_SIZES.filter(([width]) => width !== smallest[0]));
     await expect(button(host, 'Avanti'), 'the reveal ended before every size was checked').toBeVisible();
   });
 }
@@ -329,8 +398,53 @@ test('filo player screens fit, even above an open keyboard', { tag: '@layout' },
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
 
-test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
+// What is left of the screen above the keyboard: some phones shrink the page, others leave it as tall as before.
+const KEYBOARD = [[320, 340, 340], [375, 330, 330], [390, 330, 330], [390, 664, 330], [667, 150, 150], [844, 160, 160]];
+
+test('filo shows the longest real clues one per row, on the TV and above the keyboard of a phone', { tag: '@layout' }, async ({ game }) => {
+  const longest = ['paglia', 'balena', 'primavera'];
+  const others = threads.filter((t) => !longest.includes(t.id)).map((t) => t.id);
+  await game.server.stop();
+  writeFileSync(join(game.server.dataDir, 'blacklist.json'), JSON.stringify({ quiz: [], catena: [], filo: others }));
+  await game.server.start();
   const host = await game.openHost();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await startFilo(host, 3);
+
+  for (let i = 1; i <= longest.length; i++) {
+    await expect(host.getByRole('heading', { name: `Parola ${i}/3` })).toBeVisible();
+    await expect(phone.locator('[data-clue]')).toHaveCount(1);
+    const clues = (await threadOf(phone)).clues.map((c) => c.word);
+    for (let shown = 2; shown <= 5; shown++) {
+      await button(host, 'Aiuto').click();
+      for (const page of [host, phone]) await expect(page.getByLabel('Indizi', { exact: true }).locator('[data-clue]')).toHaveText(clues.slice(0, shown));
+    }
+    await expectFits(host, 'five clues', [[390, 720], ...HOST_SIZES]);
+    await expectFits(phone, 'five clues', [...PORTRAIT, ...ROTATED]);
+
+    await phone.getByLabel('La tua parola').focus();
+    for (const [width, height, visible] of KEYBOARD) {
+      await phone.setViewportSize({ width, height });
+      for (const control of [phone.locator('[data-clue]').last(), phone.getByLabel('La tua parola'), button(phone, 'Invia')]) {
+        const box = (await control.boundingBox())!;
+        expect(box.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+        expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(visible);
+      }
+    }
+
+    await host.setViewportSize({ width: 1366, height: 650 });
+    await phone.setViewportSize({ width: 390, height: 720 });
+    await button(host, 'Salta').click();
+    await expect(phone.getByLabel('Indizi', { exact: true }).locator('[data-clue]')).toHaveText(clues);
+    await Promise.all([expectFits(host, 'reveal', HOST_SIZES), expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED])]);
+    await host.setViewportSize({ width: 1366, height: 650 });
+    if (i < longest.length) await button(host, 'Avanti').click();
+  }
+});
+
+test('filo team screens fit in a race', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await chooseScoring(host, 'Vince il primo');
   await button(host, 'Squadre').click();
   const phone = await game.join(host, 'Zia Giuseppina');
   await joinTeam(phone, 'Squadra Turchese');
@@ -354,9 +468,55 @@ test('filo team screens fit', { tag: '@layout' }, async ({ game }) => {
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
 
+for (const { name, start, length } of [
+  { name: 'quiz', start: startMatch, length: 15 },
+  { name: 'untimed quiz', start: startMatch, length: 20 },
+  { name: 'catena', start: startCatena, length: 15 },
+  { name: 'filo', start: startFilo, length: 8 },
+]) {
+  test(`${name} host header fits on the last turn, with many players`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    await game.join(host, 'Zia Giuseppina');
+    await start(host, length);
+    const counters = host.locator('header .text-gold');
+    const longest = [`${length}/${length}`, '88/88'];
+    await counters.evaluateAll((els, texts) => els.forEach((el, i) => (el.textContent = texts[i])), longest);
+    await expectFits(host, 'last turn', HOST_SIZES);
+    await expect(counters, 'the header changed before every size was checked').toHaveText(longest);
+  });
+}
+
+for (const { name, start, wordOf } of [
+  { name: 'catena', start: startCatena, wordOf: hiddenWord },
+  { name: 'filo', start: startFilo, wordOf: async (phone: Page) => (await threadOf(phone)).word },
+]) {
+  test(`${name} team feedback fits when everyone answers`, { tag: '@layout' }, async ({ game }) => {
+    const host = await game.openHost();
+    await button(host, 'Squadre').click();
+    const phone = await game.join(host, 'Zia Giuseppina');
+    await joinTeam(phone, 'Squadra Turchese');
+    const other = await game.join(host, 'Marco');
+    await joinTeam(other, 'Squadra Fucsia');
+    await start(host);
+    for (const word of ['prima', 'seconda', await wordOf(phone)]) {
+      await guess(phone, word);
+      // The server refuses faster guesses.
+      await phone.waitForTimeout(600);
+    }
+    await button(host, 'Salta').click();
+    // The next word would come by itself: the screens stay as they are.
+    for (const page of [phone, other]) await page.context().setOffline(true);
+    await expect(phone.getByText(/2 errori: −[12]00$/)).toBeVisible();
+    await expect(other.getByText('Squadra: +0 pt')).toBeVisible();
+    await expectFits(phone, 'found', [...PORTRAIT, ...ROTATED]);
+    await expectFits(other, 'missed', [[320, 460], [390, 720], ...ROTATED]);
+  });
+}
+
 test('telio intro screens fit, with the longest opening', { tag: '@layout' }, async ({ game }) => {
   const host = await game.openHost();
-  await button(host, 'Presentatore: OFF').click();
+  await chooseScoring(host, 'Vince il primo');
+  await turnOn(host, 'Presentatore');
   await button(host, 'Torneo').click();
   for (let i = 0; i < 2; i++) await button(host, 'Aggiungi gioco').click();
   await button(host, 'Squadre').click();

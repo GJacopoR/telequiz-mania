@@ -19,8 +19,8 @@ import { Attempts } from './attempts';
 import { BaseGame, type GamePlayer } from './base-game';
 import bank from './bank/filo.json';
 import { drawAvoiding, pickVaried } from './draw';
-import type { Blacklist } from './blacklist';
-import type { History } from './history';
+import type { FlaggedItems } from './flagged-items';
+import type { PlayedItems } from './played-items';
 
 const WORDS_PER_LEADERBOARD = 5;
 // Out of ten words: three easy, five medium, two hard.
@@ -45,14 +45,15 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
 
   constructor(
     count: number,
-    private readonly history: History,
-    blacklist: Blacklist,
+    private readonly history: PlayedItems,
+    blacklist: FlaggedItems,
     getPlayers: () => GamePlayer[],
     onTimer: () => void,
+    isRace: boolean,
     // Hidden words already drawn in the same tournament.
     avoid: ReadonlySet<string> = new Set(),
   ) {
-    super(getPlayers, onTimer);
+    super(getPlayers, onTimer, isRace);
     this.threads = drawAvoiding(
       (bank as Thread[]).filter(({ id }) => !blacklist.has('filo', id)),
       count,
@@ -78,6 +79,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
       kind: 'filo' as const,
       index: this.index,
       total: this.threads.length,
+      isRace: this.isRace,
       standings: this.standings(),
       teams: this.teamStandings(),
     };
@@ -92,7 +94,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
         letter: this.shown >= FILO_LETTER_AT_CLUE ? word[0].toUpperCase() : null,
         solvedIds: [...this.moves.keys()],
         wrongGuesses: this.attempts.total,
-        teamWrong: this.teams && (Object.fromEntries(TEAMS.map(({ id }) => [id, this.attempts.triedBy(id).size])) as Record<TeamId, number>),
+        teamWrong: this.isRace && this.teams ? (Object.fromEntries(TEAMS.map(({ id }) => [id, this.attempts.triedBy(id).size])) as Record<TeamId, number>) : null,
       };
     }
     if (this.step === 'reveal') {
@@ -100,6 +102,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
         playerId,
         points: move?.points ?? 0,
         wrong: this.attempts.wrongOf(playerId),
+        charged: this.attempts.afterFirstOf(playerId),
         shown: move?.shown ?? 0,
       }));
       return { ...base, step: 'reveal', word, clues: clues.map(({ word: clue, type, text }) => ({ word: clue, type, text })), results };
@@ -118,6 +121,8 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
     return {
       kind: 'filo',
       wrong,
+      charged: this.attempts.afterFirstOf(playerId),
+      myWrong: this.attempts.madeBy(playerId),
       tried: [...this.attempts.triedBy(this.sideOf(playerId)).values()],
       isBlocked: wrong >= MAX_WRONG_GUESSES,
       word: this.moves.has(playerId) ? this.current.word : null,
@@ -138,12 +143,12 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
 
     const isRight = attempt === 'right';
     if (isRight) {
-      const points = Math.max(FILO_MIN_POINTS, FILO_CLUE_POINTS[this.shown - 1] - wrongGuessPenalty(this.attempts.wrongOf(playerId)));
+      // The first wrong guess of each player on each word is free.
+      const points = Math.max(FILO_MIN_POINTS, FILO_CLUE_POINTS[this.shown - 1] - wrongGuessPenalty(this.attempts.afterFirstOf(playerId)));
       this.moves.set(playerId, { points, shown: this.shown });
     }
     const result = reply(attempt);
-    if (isRight && this.teams) this.skipTimer();
-    else this.revealIfComplete();
+    this.endIfOver(isRight);
     return result;
   }
 
@@ -176,11 +181,6 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
   // A player out of guesses has nothing left to do, so nobody waits for them.
   protected isDone(playerId: string) {
     return super.isDone(playerId) || this.attempts.isBlocked(playerId);
-  }
-
-  // Only the first right guess scores, for the whole team.
-  protected teamPoints(members: GamePlayer[]) {
-    return members.reduce((sum, { id }) => sum + (this.moves.get(id)?.points ?? 0), 0);
   }
 
   private get current() {

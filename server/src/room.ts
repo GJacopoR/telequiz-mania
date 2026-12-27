@@ -1,16 +1,17 @@
-import { randomInt, randomUUID } from 'node:crypto';
 import {
   AUTO_LEADERBOARD_MS,
   AUTO_PODIUM_MS,
   AUTO_STANDINGS_MS,
+  DEFAULT_SETTINGS,
   GAMES,
   JOKE_EXTRA_MS,
-  MATCH_LENGTHS,
   ROOM_CODE_LENGTH,
   TEAMS,
   canStart,
+  isUntimed,
   isValidNickname,
   normalizeNickname,
+  singleMatchLengths,
   type GameId,
   type GameMode,
   type Intro,
@@ -21,15 +22,17 @@ import {
   type Player,
   type Result,
   type RoomState,
+  type Settings,
   type TeamId,
 } from '@telequiz/shared';
 import { Catena, type GuessResult } from './catena';
 import { Filo, type FiloGuessResult } from './filo';
 import { shuffle } from './draw';
-import { Blacklist } from './blacklist';
-import { History } from './history';
+import { FlaggedItems } from './flagged-items';
+import { PlayedItems } from './played-items';
 import { Quiz } from './quiz';
-import type { RoomSnapshot } from './saved-room';
+import { randomInt } from './random';
+import { isSettings, type LobbySnapshot, type RoomSnapshot } from './room-store';
 import { Tournament, isLineup } from './tournament';
 
 interface RoomPlayer {
@@ -68,32 +71,36 @@ export class Room {
     { gameId: 'catena', length: 5 },
     { gameId: 'quiz', length: 5 },
   ];
+  private settings: Settings = DEFAULT_SETTINGS;
   private players: RoomPlayer[] = [];
   private game: Quiz | Catena | Filo | null = null;
   private tournament: Tournament | null = null;
   private isAuto = false;
-  private autoNext: { screen: string; endsAt: number; durationMs: number; timer: NodeJS.Timeout; isExtended?: boolean } | null = null;
+  private autoNext: { screen: string; endsAt: number; durationMs: number; timer: ReturnType<typeof setTimeout>; isExtended?: boolean } | null = null;
   // Host screens with Telio on and able to speak.
   private readonly presenterHosts = new Set<string>();
   private hasOpened = false;
   private readonly explained = new Set<PlayableGameId>();
-  private intro: { state: Intro; entry: LineupEntry; timer: NodeJS.Timeout } | null = null;
+  private intro: { state: Intro; entry: LineupEntry; timer: ReturnType<typeof setTimeout> } | null = null;
   private introCount = 0;
 
   constructor(
     private readonly onTimer: () => void,
     saved: RoomSnapshot | null = null,
-    private readonly history = new History(),
-    private readonly blacklist = new Blacklist(),
+    private readonly history = new PlayedItems(),
+    private readonly blacklist = new FlaggedItems(),
+    lobby: LobbySnapshot | null = null,
   ) {
-    this.code = saved?.code ?? generateCode();
-    if (!saved) return;
+    this.code = lobby?.code ?? saved?.code ?? generateCode();
+    if (lobby) this.resumeLobby(lobby);
+    if (lobby || !saved) return;
     this.mode = saved.mode;
     this.format = 'torneo';
     this.lineup = saved.tournament.lineup;
     this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
     this.tournament = new Tournament(this.lineup, saved.tournament);
     this.isAuto = saved.isAuto;
+    this.settings = saved.settings ?? DEFAULT_SETTINGS;
     this.hasOpened = true;
     for (const { gameId } of this.lineup) this.explained.add(gameId);
   }
@@ -102,7 +109,30 @@ export class Room {
   toSnapshot(): RoomSnapshot | null {
     if (!this.tournament) return null;
     const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
-    return { code: this.code, mode: this.mode, isAuto: this.isAuto, players, tournament: this.tournament.toRecord() };
+    return { code: this.code, mode: this.mode, isAuto: this.isAuto, settings: this.settings, players, tournament: this.tournament.toRecord() };
+  }
+
+  toLobbySnapshot(): LobbySnapshot {
+    const { code, mode, format, selectedGame, matchLength, lineup, settings, isAuto, hasOpened } = this;
+    const players = this.players.map(({ id, nickname, token, teamId, hasLeft }) => ({ id, nickname, token, teamId, hasLeft }));
+    const tournament = this.tournament?.toRecord() ?? null;
+    return { version: 1, code, mode, format, selectedGame, matchLength, lineup, settings, isAuto, hasOpened, explained: [...this.explained], players, tournament };
+  }
+
+  private resumeLobby(saved: LobbySnapshot) {
+    this.mode = saved.mode;
+    this.format = saved.format;
+    this.selectedGame = saved.selectedGame;
+    Object.assign(this.matchLength, saved.matchLength);
+    this.lineup = saved.lineup;
+    this.settings = isSettings(saved.settings) ? saved.settings : DEFAULT_SETTINGS;
+    this.isAuto = saved.isAuto;
+    this.hasOpened = saved.hasOpened;
+    for (const gameId of saved.explained) this.explained.add(gameId);
+    this.players = saved.players.map((p) => ({ ...p, socketId: null, droppedAt: 0 }));
+    if (saved.tournament) this.tournament = new Tournament(this.lineup, saved.tournament);
+    // The game in progress is over, and so is the place of whoever had left it.
+    else this.players = this.players.filter((p) => !p.hasLeft);
   }
 
   toState(): RoomState {
@@ -114,6 +144,7 @@ export class Room {
       selectedGame: this.selectedGame,
       matchLength: this.matchLength,
       lineup: this.lineup,
+      settings: this.settings,
       players: this.publicPlayers(),
       game: this.game?.toState() ?? null,
       tournament: this.tournament?.toState(this.publicPlayers(), this.game !== null) ?? null,
@@ -136,12 +167,13 @@ export class Room {
 
     if (existing) {
       // The new token locks out the device that held this nickname before.
-      Object.assign(existing, { nickname, socketId, token: randomUUID(), hasLeft: false });
+      Object.assign(existing, { nickname, socketId, token: crypto.randomUUID(), hasLeft: false });
+      this.checkUntimed();
       return { ok: true, player: existing };
     }
 
     const teamId = this.mode === 'squadre' ? this.smallerTeam() : null;
-    const player: RoomPlayer = { id: randomUUID(), nickname, token: randomUUID(), socketId, droppedAt: 0, teamId, hasLeft: false };
+    const player: RoomPlayer = { id: crypto.randomUUID(), nickname, token: crypto.randomUUID(), socketId, droppedAt: 0, teamId, hasLeft: false };
     this.players.push(player);
     return { ok: true, player };
   }
@@ -151,7 +183,21 @@ export class Room {
     if (!player) return null;
     const previousSocketId = player.socketId;
     player.socketId = socketId;
+    this.checkUntimed();
     return { player, previousSocketId };
+  }
+
+  // Everyone dropped, and only those who had already answered come back: without a time limit nothing else would end the question.
+  // The others get the usual time to come back too.
+  private checkUntimed() {
+    if (this.game instanceof Quiz && !this.game.isTimed) this.checkAfterGrace();
+  }
+
+  private checkAfterGrace() {
+    setTimeout(() => {
+      this.game?.revealIfComplete();
+      this.onTimer();
+    }, DROP_GRACE_MS + 50);
   }
 
   markOffline(socketId: string): boolean {
@@ -159,10 +205,7 @@ export class Room {
     if (!player) return false;
     player.socketId = null;
     player.droppedAt = Date.now();
-    setTimeout(() => {
-      this.game?.revealIfComplete();
-      this.onTimer();
-    }, DROP_GRACE_MS + 50);
+    this.checkAfterGrace();
     return true;
   }
 
@@ -176,7 +219,7 @@ export class Room {
     const player = this.players.find((p) => p.id === playerId);
     if (!player) return undefined;
     const before = { ...player };
-    if (this.isPlaying) Object.assign(player, { hasLeft: true, socketId: null, droppedAt: 0, token: randomUUID() });
+    if (this.isPlaying) Object.assign(player, { hasLeft: true, socketId: null, droppedAt: 0, token: crypto.randomUUID() });
     else this.players = this.players.filter((p) => p !== player);
     this.game?.revealIfComplete();
     return before;
@@ -207,8 +250,16 @@ export class Room {
     return true;
   }
 
+  setSettings(settings: unknown): boolean {
+    // Who scores cannot change half-way. Waiting for Telio can: it starts from the next question, and stops at once.
+    if (!isSettings(settings) || (this.isPlaying && settings.isRace !== this.settings.isRace)) return false;
+    this.settings = { isRace: settings.isRace, waitsForVoice: settings.waitsForVoice };
+    if (!settings.waitsForVoice && this.game instanceof Quiz) this.game.endReading();
+    return true;
+  }
+
   setMatchLength(length: number): boolean {
-    if (!MATCH_LENGTHS[this.selectedGame].includes(length) || this.isPlaying) return false;
+    if (!singleMatchLengths(this.selectedGame).includes(length) || this.isPlaying) return false;
     this.matchLength[this.selectedGame] = length;
     return true;
   }
@@ -275,9 +326,9 @@ export class Room {
     if (this.isPlaying || !this.canStart()) return false;
     if (this.format === 'torneo') {
       this.tournament = new Tournament(this.lineup);
-      this.begin(this.lineup[0]);
+      this.begin(this.lineup[0], 'opening');
     } else {
-      this.begin({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] });
+      this.begin({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] }, 'opening');
     }
     return true;
   }
@@ -286,7 +337,9 @@ export class Room {
     if (typeof isOn !== 'boolean') return false;
     if (isOn) this.presenterHosts.add(socketId);
     else this.presenterHosts.delete(socketId);
-    if (this.intro && this.presenterHosts.size === 0) this.finishIntro(false);
+    if (this.presenterHosts.size > 0) return true;
+    if (this.intro) this.finishIntro(false);
+    if (this.game instanceof Quiz) this.game.endReading();
     return true;
   }
 
@@ -294,6 +347,10 @@ export class Room {
     if (this.intro?.state.id !== id || typeof isSkipped !== 'boolean') return false;
     this.finishIntro(isSkipped);
     return true;
+  }
+
+  endReading(index: number): boolean {
+    return this.game instanceof Quiz && this.game.endReading(index);
   }
 
   playAgain(): boolean {
@@ -326,7 +383,7 @@ export class Room {
     }
     const { nextGame } = this.tournament;
     if (!nextGame || !this.canStart()) return false;
-    this.begin(nextGame);
+    this.begin(nextGame, 'rules');
     return true;
   }
 
@@ -397,10 +454,10 @@ export class Room {
     return { screen: `standings-${played}`, durationMs: AUTO_STANDINGS_MS };
   }
 
-  // Telio speaks first, if he is on: the opening once per session, then the rules of a game not played yet.
-  private begin(entry: LineupEntry) {
-    const intro = this.presenterHosts.size === 0 ? null : !this.hasOpened ? this.opening(entry) : this.rules(entry);
-    if (!intro) return this.play(entry);
+  // Telio speaks first, if he is on.
+  private begin(entry: LineupEntry, kind: Intro['kind']) {
+    if (this.presenterHosts.size === 0) return this.play(entry);
+    const intro = kind === 'opening' ? this.opening(entry) : this.rules(entry);
     const timer = setTimeout(() => {
       this.finishIntro(false);
       this.onTimer();
@@ -408,30 +465,33 @@ export class Room {
     this.intro = { state: { ...intro, id: ++this.introCount }, entry, timer };
   }
 
-  private opening({ gameId }: LineupEntry): Omit<Intro, 'id'> {
+  private opening(entry: LineupEntry): Omit<Intro, 'id'> {
+    const intro = { ...this.introOf(entry), kind: 'opening' as const, lineup: this.tournament ? this.lineup.map((e) => e.gameId) : null };
     this.hasOpened = true;
     // In a tournament each game explains itself when it starts.
-    if (!this.tournament) this.explained.add(gameId);
-    const lineup = this.tournament ? this.lineup.map((e) => e.gameId) : null;
-    return { kind: 'opening', gameId, lineup, number: null };
+    if (!this.tournament) this.explained.add(entry.gameId);
+    return intro;
   }
 
-  private rules({ gameId }: LineupEntry): Omit<Intro, 'id'> | null {
-    if (this.explained.has(gameId)) return null;
-    this.explained.add(gameId);
-    const number = this.tournament ? this.tournament.toRecord().played + 1 : null;
-    return { kind: 'rules', gameId, lineup: null, number };
+  private rules(entry: LineupEntry): Omit<Intro, 'id'> {
+    const intro = { ...this.introOf(entry), kind: 'rules' as const, number: this.tournament!.toRecord().played + 1 };
+    this.explained.add(entry.gameId);
+    return intro;
   }
 
-  // A skip also skips the rules of the game that follows.
+  private introOf({ gameId, length }: LineupEntry) {
+    const isTimed = !isUntimed(gameId, length);
+    return { gameId, lineup: null, number: null, isTimed, isRace: this.settings.isRace, isFirst: !this.hasOpened, isKnown: this.explained.has(gameId) };
+  }
+
+  // The first game of a tournament gets its rules after the opening, unless they are known. A skip skips them too.
   private finishIntro(isSkipped: boolean) {
-    const { entry, timer } = this.intro!;
+    const { state, entry, timer } = this.intro!;
     clearTimeout(timer);
     this.intro = null;
-    if (isSkipped) {
-      this.explained.add(entry.gameId);
-      this.play(entry);
-    } else this.begin(entry);
+    if (!isSkipped && state.kind === 'opening' && !this.explained.has(entry.gameId)) return this.begin(entry, 'rules');
+    this.explained.add(entry.gameId);
+    this.play(entry);
   }
 
   private play({ gameId, length }: LineupEntry) {
@@ -441,9 +501,11 @@ export class Room {
       this.onTimer();
     };
     const avoid = this.tournament?.drawnWords;
-    if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer);
+    const { isRace } = this.settings;
+    const isRead = () => this.settings.waitsForVoice && this.presenterHosts.size > 0;
+    if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer, isRace, isRead);
     else {
-      const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, avoid);
+      const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, isRace, avoid);
       this.tournament?.addWords(game.hiddenWords);
       this.game = game;
     }

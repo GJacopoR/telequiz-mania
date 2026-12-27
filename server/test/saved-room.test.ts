@@ -85,6 +85,7 @@ describe('saved room', () => {
     ['a player without a token', broken((r) => delete r.players[0].token)],
     ['a team in solo mode', broken((r) => (r.players[0].teamId = 'a'))],
     ['no team in squadre mode', broken((r) => (r.mode = 'squadre'))],
+    ['settings of another kind', broken((r) => (r.settings = { isRace: 1, waitsForVoice: false }))],
     ['a bad lineup', broken((r) => (r.tournament.lineup[0].length = 99))],
     ['more games played than planned', broken((r) => (r.tournament.played = 3))],
     ['points that are not numbers', broken((r) => (r.tournament.totals.p1.points = '10'))],

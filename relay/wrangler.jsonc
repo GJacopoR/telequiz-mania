@@ -1,0 +1,61 @@
+{
+  // The online host (beta). How to publish it and how to go back: README.md in this folder.
+  // Nothing here says whose account it is: the address must not end up in the repository.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The top level only runs on this computer, with `npm run relay` and in the tests.
+  // Published by mistake, without --env, it would have no public address.
+  "name": "telequiz-local",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  // Cloudflare keeps no logs of the requests.
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../client/dist-relay/staging",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/relay/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "RelayRoom" },
+      { "name": "DOORMEN", "class_name": "Doorman" }
+    ]
+  },
+  // Each environment applies these on its own. `wrangler rollback` cannot go back past one of them.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RelayRoom", "Doorman"] }],
+  // Two Workers, each with its own address, pages and rooms. The free daily quota is one, for the whole account.
+  "env": {
+    "staging": {
+      "name": "telequiz-prova",
+      "workers_dev": true,
+      "assets": {
+        "directory": "../client/dist-relay/staging",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/relay/*"]
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "ROOMS", "class_name": "RelayRoom" },
+          { "name": "DOORMEN", "class_name": "Doorman" }
+        ]
+      }
+    },
+    "production": {
+      "name": "telequiz-mania",
+      "workers_dev": true,
+      "assets": {
+        "directory": "../client/dist-relay/production",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/relay/*"]
+      },
+      "durable_objects": {
+        "bindings": [
+          { "name": "ROOMS", "class_name": "RelayRoom" },
+          { "name": "DOORMEN", "class_name": "Doorman" }
+        ]
+      }
+    }
+  }
+}

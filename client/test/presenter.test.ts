@@ -34,15 +34,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  kind: 'quiz', step: 'question', index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', isTimed: true, isRace: false, step: 'question', isReading: false, index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
+  kind: 'quiz', isTimed: true, isRace: false, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', step, index: 0, total: 10, standings: list, teams: null });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', isTimed: true, isRace: false, step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState | CatenaState | FiloState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
@@ -93,6 +93,24 @@ describe('reveal', () => {
   });
 });
 
+describe('the reveal of a race', () => {
+  const race = (players: number, nickname = 'Anna') => {
+    const quiz = revealWith(1, players) as Extract<QuizState, { step: 'reveal' }>;
+    return { ...quiz, isRace: true, standings: [{ playerId: '0', nickname, score: 1500, rank: 1 }], results: quiz.results.map((r, i) => ({ ...r, points: i === 0 ? 1500 : 0 })) };
+  };
+
+  it('names whoever was first, or their team, in time for the next screen', () => {
+    expect(presenterLine(race(3))).toMatch(/^Canberra! La prende Anna!/);
+    const teams: TeamStanding[] = [{ teamId: 'b', score: 1500, rank: 1, gained: 1500 }, { teamId: 'a', score: 0, rank: 2, gained: 0 }];
+    expect(presenterLine({ ...race(3), teams })).toMatch(/^Canberra! Punto alla Squadra Turchese!/);
+    expect(presenterLine({ ...revealWith(0, 3), isRace: true })).toMatch(/^La risposta giusta è: Canberra\./);
+  });
+
+  it('leaves the curiosity alone', () => {
+    expect(presenterLine({ ...race(3), curiosita: 'Fu un compromesso.' })).toBe('Canberra! Fu un compromesso.');
+  });
+});
+
 describe('curiosity', () => {
   it('says only the answer and the curiosity, to fit the reveal', () => {
     const quiz = { ...revealWith(1, 3), curiosita: 'Fu scelta come compromesso tra Sydney e Melbourne.' } as QuizState;
@@ -103,21 +121,20 @@ describe('curiosity', () => {
 describe('leaderboard', () => {
   it('reads the top three only', () => {
     const list = standings(['Anna', 3000, 1], ['Bruno', 2000, 2], ['Carla', 1000, 3], ['Dino', 500, 4]);
-    expect(presenterLine(ranking('leaderboard', list))).toBe(
-      'In testa Anna con 3000 punti. Al secondo posto Bruno con 2000 punti. Al terzo posto Carla con 1000 punti.',
-    );
+    expect(presenterLine(ranking('leaderboard', list))).toMatch(/^In testa Anna\. Al secondo posto Bruno\. Al terzo posto Carla\.( |$)/);
+    expect(presenterLine(ranking('leaderboard', list))).not.toContain('Dino');
   });
 
   it('groups ties and shortens long lists of names', () => {
     expect(presenterLine(ranking('leaderboard', standings(['Anna', 1500, 1], ['Bruno', 1500, 1])))).toMatch(
-      /^In testa, a pari merito, Anna e Bruno con 1500 punti\./,
+      /^In testa, a pari merito, Anna e Bruno\./,
     );
     const five = standings(...['A1', 'B1', 'C1', 'D1', 'E1'].map((n) => [n, 900, 1] as [string, number, number]));
     expect(presenterLine(ranking('leaderboard', five))).toContain('5 giocatori');
   });
 
   it('copes with nobody having scored', () => {
-    expect(presenterLine(ranking('leaderboard', standings(['Anna', 0, 1])))).toMatch(/a zero/);
+    expect(presenterLine(ranking('leaderboard', standings(['Anna', 0, 1])))).toMatch(/^La classifica è ancora tutta da scrivere!/);
   });
 });
 
@@ -127,6 +144,7 @@ describe('podium', () => {
     expect(presenterLine(ranking('finished', standings(['Anna', 3000, 1], ['Bruno', 3000, 1])))).toContain('Vincono Anna e Bruno');
     expect(presenterLine(ranking('finished', standings(['Anna', 0, 1])))).toContain('Nessun punto');
     expect(presenterLine(ranking('finished', []))).toContain('Partita finita');
+    expect(presenterLine(ranking('finished', standings(['Anna', 1, 1], ['Bruno', 0, 2])))).toContain('Vince Anna con 1 punto!');
   });
 });
 
@@ -140,16 +158,15 @@ describe('teams', () => {
   } as QuizState);
 
   it('compares the two teams on the leaderboard', () => {
-    expect(presenterLine(teamGame('leaderboard', 900, 1200))).toBe(
-      'In testa la Squadra Turchese con 1200 punti, contro i 900 della Squadra Fucsia.',
-    );
-    expect(presenterLine(teamGame('leaderboard', 900, 900))).toContain('parità');
-    expect(presenterLine(teamGame('leaderboard', 0, 0))).toContain('a zero');
+    expect(presenterLine(teamGame('leaderboard', 900, 1200))).toMatch(/^In testa la Squadra Turchese\. Al secondo posto la Squadra Fucsia\./);
+    expect(presenterLine(teamGame('leaderboard', 900, 900))).toMatch(/^Squadre in perfetta parità!/);
+    expect(presenterLine(teamGame('leaderboard', 0, 0))).toMatch(/^La classifica è ancora tutta da scrivere!/);
   });
 
   it('announces the winning team and the MVP', () => {
-    expect(presenterLine(teamGame('finished', 2000, 1200))).toBe(
-      'Partita finita! Vince la Squadra Fucsia, 2000 punti a 1200! MVP della partita: Anna con 3000 punti. Un bell’applauso!',
+    // A joke may follow.
+    expect(presenterLine(teamGame('finished', 2000, 1200))).toMatch(
+      /^Partita finita! Vince la Squadra Fucsia, 2000 punti a 1200! MVP della partita: Anna con 3000 punti\. Un bell’applauso!( |$)/,
     );
     expect(presenterLine(teamGame('finished', 900, 900))).toContain('Finale in parità');
     expect(presenterLine(teamGame('finished', 0, 0))).toContain('Nessun punto');
@@ -175,15 +192,33 @@ describe('tournament', () => {
 
   it('reads the standings and the next game', () => {
     expect(tournamentLine(after(1, [['Anna', 10, 1], ['Bruno', 1, 2]]))).toMatch(
-      /^Classifica del torneo\. In testa Anna con 10 punti\. Al secondo posto Bruno con 1 punto\. (.+ )?Prossimo gioco: La Catena di Parole\.$/,
+      /^Classifica del torneo\. In testa Anna\. Al secondo posto Bruno\. (.+ )?Prossimo gioco: La Catena di Parole\.$/,
     );
     expect(tournamentLine(after(0, [['Anna', 0, 1]]))).toBe('Benvenuti al torneo! Si parte con Quiz a risposta multipla.');
   });
 
   it('compares the teams, also when a tie is broken', () => {
-    expect(tournamentLine(after(1, [], [0, 2, 3, 1]))).toContain('In testa la Squadra Turchese, 3 a 0!');
-    expect(tournamentLine(after(1, [], [3, 1, 3, 2]))).toContain('per un soffio è avanti la Squadra Fucsia');
+    expect(tournamentLine(after(1, [], [0, 2, 3, 1]))).toContain('In testa la Squadra Turchese. Al secondo posto la Squadra Fucsia.');
+    expect(tournamentLine(after(1, [], [3, 1, 3, 2]))).toContain('In testa la Squadra Fucsia. Al secondo posto la Squadra Turchese.');
     expect(tournamentLine(after(1, [], [1, 1, 1, 1]))).toContain('perfetta parità');
+  });
+
+  it('never says points or gaps before the end, in any kind of match, with any joke', () => {
+    const points = /\d|\bpunt[io]\b|zero|distacc|fuga|soffio|testa a testa/i;
+    const [solo, close, none] = [standings(['Anna', 3000, 1], ['Bruno', 900, 2], ['Carla', 1, 3]), standings(['Anna', 1, 1], ['Bruno', 1, 1]), standings(['Anna', 0, 1])];
+    const teamsOf = (a: number, b: number) =>
+      [{ teamId: 'a', score: a, rank: a >= b ? 1 : 2, gained: 0 }, { teamId: 'b', score: b, rank: b >= a ? 1 : 2, gained: 0 }].sort((x, y) => x.rank - y.rank) as TeamStanding[];
+    const lines = [null, teamsOf(3, 1), teamsOf(900, 1200), teamsOf(1, 1), teamsOf(0, 0)].flatMap((teams) =>
+      [solo, close, none].flatMap((list) =>
+        (['quiz', 'catena', 'filo'] as const).flatMap((kind) => {
+          presenterLine(questionAt(0));
+          const board = { kind, step: 'leaderboard', index: 4, total: 10, standings: list, teams } as QuizState;
+          tournamentLine(after(0, []));
+          return Array.from({ length: 12 }, () => [presenterLine(board), tournamentLine({ ...after(1, []), standings: list.map((s) => ({ ...s, gained: 7 })), teams })]).flat();
+        }),
+      ),
+    );
+    for (const line of new Set(lines)) expect(line).not.toMatch(points);
   });
 
   it('celebrates the winners', () => {
@@ -197,7 +232,7 @@ describe('tournament', () => {
 });
 
 describe('catena', () => {
-  const base = { kind: 'catena' as const, total: 10, standings: [], teams: null };
+  const base = { kind: 'catena' as const, isRace: false, total: 10, standings: [], teams: null };
   const wordAt = (index: number): CatenaState => ({
     ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0, teamWrong: null,
     endsAt: 0, durationMs: 30_000, serverNow: 0,
@@ -225,14 +260,22 @@ describe('catena', () => {
     expect(presenterLine(revealWithSolved(3))).toBe(`Perfetto! ${explanation}`);
   });
 
-  it('keeps the team reveal short, and names the team that scored', () => {
+  it('keeps the reveal of a race between teams short, and names the team that scored', () => {
     const withGains = (a: number, b: number) =>
       ({
-        ...revealWithSolved(1),
+        ...revealWithSolved(a + b > 0 ? 1 : 0),
+        isRace: true,
         teams: [{ teamId: 'a', score: a, rank: 1, gained: a }, { teamId: 'b', score: b, rank: 1, gained: b }],
       }) as CatenaState;
     expect(presenterLine(withGains(0, 1200))).toBe('Latte! Punto alla Squadra Turchese!');
     expect(presenterLine(withGains(0, 0))).toBe('Nessuno! Era Latte.');
+    // When everyone answers both teams can score, and the word is explained as in solo.
+    expect(presenterLine({ ...withGains(900, 1200), isRace: false } as CatenaState)).toBe('Era Latte: caffellatte, e poi latte e miele.');
+  });
+
+  it('names whoever was first in a race without teams', () => {
+    const race = { ...revealWithSolved(1), isRace: true, standings: [{ playerId: '0', nickname: 'Anna', score: 1000, rank: 1 }] } as CatenaState;
+    expect(presenterLine(race)).toBe('Latte! La prende Anna!');
   });
 
   it('shares the standings lines with the quiz', () => {
@@ -243,7 +286,7 @@ describe('catena', () => {
 });
 
 describe('filo', () => {
-  const base = { kind: 'filo' as const, total: 10, standings: [], teams: null };
+  const base = { kind: 'filo' as const, isRace: false, total: 10, standings: [], teams: null };
   const CLUES = ['Pesce', 'Quarto', 'Sbarco', 'Miele', 'Park'];
   const clueAt = (index: number, shown = 1): ClueStep => ({
     ...base, step: 'clue', index, clues: CLUES.slice(0, shown), length: shown >= 3 ? 4 : null, letter: shown >= 5 ? 'L' : null,
@@ -252,7 +295,7 @@ describe('filo', () => {
   const revealWithSolved = (solved: number): FiloState => ({
     ...base, step: 'reveal', index: 0, word: 'Luna',
     clues: CLUES.map((word) => ({ word, type: 'frase', text: `${word.toLowerCase()} luna` })),
-    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0, shown: i < solved ? 1 : 0 })),
+    results: [0, 1, 2].map((i) => ({ playerId: `${i}`, points: i < solved ? 1000 : 0, wrong: 0, charged: 0, shown: i < solved ? 1 : 0 })),
   });
 
   it('opens each word with its first clue, and names only the first and the last thread', () => {
@@ -275,15 +318,20 @@ describe('filo', () => {
     expect(presenterLine(revealWithSolved(3))).toBe('Perfetto! Era Luna! Indovinata da 3.');
   });
 
-  it('names the team that scored', () => {
+  it('names the team that scored in a race, or whoever was first', () => {
     const teams: TeamStanding[] = [{ teamId: 'a', score: 1000, rank: 1, gained: 1000 }, { teamId: 'b', score: 0, rank: 2, gained: 0 }];
-    expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Luna! Punto alla Squadra Fucsia!');
+    expect(presenterLine({ ...revealWithSolved(1), isRace: true, teams })).toBe('Luna! Punto alla Squadra Fucsia!');
+    expect(presenterLine({ ...revealWithSolved(1), isRace: true, standings: standings(['0', 1000, 1]) })).toBe('Luna! La prende 0!');
+    expect(presenterLine({ ...revealWithSolved(1), teams })).toBe('Era Luna! Indovinata da 1.');
   });
 });
 
 describe('opening', () => {
   const seconds = (line: string) => line.length / 14;
-  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null });
+  const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true, isRace: false, isFirst: true, isKnown: false });
+  const back = (intro: Intro, isKnown = true): Intro => ({ ...intro, isFirst: false, isKnown });
+  const rules = (gameId: PlayableGameId, number: number, isKnown = false): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true, isRace: false, isFirst: false, isKnown });
+  const lines = (intro: Intro, mode: 'solo' | 'squadre' = 'solo') => [...new Set(Array.from({ length: 200 }, () => introLine(intro, mode)))];
   const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
 
   it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
@@ -299,6 +347,32 @@ describe('opening', () => {
     expect(introLine(opening('filo'), 'solo')).toContain('cinque indizi');
   });
 
+  it('never says that speed counts when the quiz has no time limit', () => {
+    for (const mode of ['solo', 'squadre'] as const) {
+      const line = introLine({ ...opening('quiz'), isTimed: false }, mode);
+      expect(line).toContain('senza tempo');
+      expect(line).toContain('Ogni risposta giusta vale un punto.');
+      expect(line).not.toMatch(/veloc/);
+      expect(seconds(line)).toBeLessThanOrEqual(20);
+    }
+    expect(introLine({ ...rules('quiz', 1), isTimed: false }, 'solo')).toMatch(/senza tempo.* vale un punto\. Via!$/);
+    expect(introLine({ ...back(opening('quiz')), isTimed: false }, 'solo')).toMatch(/ Si gioca al Quiz senza tempo: ogni risposta giusta vale un punto! Pronti\? Via!$/);
+  });
+
+  it('says that only the first one scores, before a race of any kind', () => {
+    const rule = 'i punti vanno solo al primo che indovina!';
+    for (const gameId of ['quiz', 'catena', 'filo'] as const) {
+      for (const mode of ['solo', 'squadre'] as const) {
+        for (const intro of [opening(gameId), opening(gameId, LINEUPS[2]), back(opening(gameId)), rules(gameId, 1), rules(gameId, 1, true), { ...opening(gameId), isTimed: false }]) {
+          const line = introLine({ ...intro, isRace: true }, mode);
+          expect(line).toMatch(new RegExp(`${rule} (Pronti\\? )?Via!$`));
+          expect(introLine(intro, mode)).not.toContain(rule);
+          expect(seconds(line)).toBeLessThanOrEqual(26);
+        }
+      }
+    }
+  });
+
   it('presents the tournament lineup, and leaves the rules to each game', () => {
     expect(introLine(opening('quiz', ['quiz', 'catena', 'quiz']), 'solo')).toContain('in tre giochi: il Quiz, la Catena e ancora il Quiz.');
     for (const lineup of LINEUPS) {
@@ -311,10 +385,38 @@ describe('opening', () => {
     }
   });
 
-  it('gives the rules of a game at its start, with its number in a tournament', () => {
-    const rules = (gameId: PlayableGameId, number: number | null): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number });
+  it('gives the rules of each game of a tournament with its number, and only a reminder when they are known', () => {
     expect(introLine(rules('filo', 2), 'solo')).toMatch(/^Gioco 2: il Filo Comune\. Cinque indizi.* Via!$/);
-    expect(introLine(rules('catena', null), 'solo')).toMatch(/^Si cambia gioco: la Catena di Parole\. /);
+    const known = lines(rules('filo', 4, true));
+    expect(known.length).toBeGreaterThan(3);
+    for (const line of known) {
+      expect(line).toMatch(/^Gioco 4: il Filo Comune\. .*meno indizi vi servono, meglio è! Via!$/);
+      expect(seconds(line)).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it('welcomes everyone back before the other matches, never with the same words twice in a row', () => {
+    for (const mode of ['solo', 'squadre'] as const) {
+      for (const intro of [back(opening('catena')), back(opening('catena'), false), back(opening('quiz', LINEUPS[2]))]) {
+        const all = lines(intro, mode);
+        expect(all.length).toBeGreaterThan(5);
+        for (const line of all) {
+          expect(line).not.toMatch(/benvenuti a Telequiz|Oggi/);
+          expect(line.includes('Fucsia contro Turchese')).toBe(mode === 'squadre');
+          expect(line).toMatch(/ Pronti\? Via!$/);
+          expect(seconds(line)).toBeLessThanOrEqual(22);
+        }
+      }
+    }
+    expect(introLine(back(opening('catena')), 'solo')).toContain('Si gioca alla Catena di Parole: trovate l’anello che manca!');
+    expect(introLine(back(opening('catena'), false), 'solo')).toContain('Stavolta si gioca alla Catena di Parole: trovate la parola che unisce');
+    expect(introLine(back(opening('quiz', LINEUPS[0])), 'solo')).toContain('È l’ora del torneo, in due giochi: il Quiz e la Catena.');
+    let previous = '';
+    for (let i = 0; i < 100; i++) {
+      const line = introLine(back(opening('quiz')), 'solo');
+      expect(line).not.toBe(previous);
+      previous = line;
+    }
   });
 
   it('does not repeat the game number right after the rules', () => {
@@ -351,28 +453,29 @@ describe('jokes', () => {
     expect(new Set(said).size).toBe(said.length);
   });
 
-  it('get 2 more seconds in automatic mode, and only then ask for them', () => {
+  it('come with the longest names too, and ask for 2 more seconds only in automatic mode', () => {
     const extend = vi.fn();
     onExtendScreen(extend);
-    const crowded = board('leaderboard', ['Anna', 3000, 1], ['Bruno', 2900, 2], ['Carla', 2800, 3]);
+    const crowded = board('leaderboard', ['Giovanbattista', 3000, 1], ['Maria Cristina', 2900, 2], ['Pierfrancesco', 2800, 3]);
     newMatch();
-    const manual = Array.from({ length: 10 }, () => presenterLine(crowded)).filter(jokeOf);
+    const manual = Array.from({ length: 5 }, () => presenterLine(crowded)).filter(jokeOf);
+    expect(manual).toHaveLength(5);
     expect(extend).not.toHaveBeenCalled();
     newMatch();
-    const auto = Array.from({ length: 10 }, () => presenterLine(crowded, null, true)).filter(jokeOf);
-    expect(auto.length).toBeGreaterThan(manual.length);
+    const auto = Array.from({ length: 5 }, () => presenterLine(crowded, null, true)).filter(jokeOf);
+    expect(auto).toHaveLength(5);
     expect(extend).toHaveBeenCalledTimes(auto.length);
     for (const line of auto) expect(fitsScreen(line, SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS + JOKE_EXTRA_MS), line).toBe(true);
     onExtendScreen(() => {});
   });
 
-  it('suit the race: close, with someone ahead, or between teams', () => {
+  it('talk about who is chasing only when somebody is', () => {
     const jokes = (quiz: QuizState) => {
       newMatch();
       return Array.from({ length: 20 }, () => jokeOf(presenterLine(quiz))).filter(Boolean).join(' ');
     };
-    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 2600, 2]))).not.toMatch(/fuga|insegue|lassù/);
-    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 1000, 2]))).not.toMatch(/testa a testa|Distacchi|Pochi punti/);
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 1000, 2]))).toMatch(/insegue/);
+    expect(jokes(board('leaderboard', ['A', 3000, 1], ['B', 0, 2]))).not.toMatch(/insegue|lassù/);
   });
 
   it('are not repeated between the games of a tournament', () => {
@@ -385,8 +488,8 @@ describe('jokes', () => {
     });
     tournamentLine(at(0));
     const said = [1, 2, 3, 4].map((played) => jokeOf(tournamentLine(at(played)))).filter(Boolean);
-    expect(said.length).toBe(3);
-    expect(new Set(said).size).toBe(3);
+    expect(said.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(said).size).toBe(said.length);
     for (let played = 1; played <= 4; played++) expect(fitsScreen(tournamentLine(at(played)), STANDINGS_DELAY, AUTO_STANDINGS_MS)).toBe(true);
   });
 

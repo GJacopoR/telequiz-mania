@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import type { GameState, Player, TournamentState } from '@telequiz/shared';
 import { SPEECH_DELAY, clueLine, hintLine, presenterLine } from '../presenter';
 import { playChain, playFanfare, playHint, playQuestion, playReveal, playWrong } from '../sound';
-import { speak, usePresenter, useSpeech } from '../speech';
-import { useStore } from '../store';
+import { onSpeechEnd, speak, usePresenter, useSpeech } from '../speech';
+import { endReading, useStore } from '../store';
 import { HostCatena } from './HostCatena';
 import { HostFilo, hintTime } from './HostFilo';
 import { HostQuiz } from './HostQuiz';
@@ -15,9 +15,19 @@ export function HostGame({ game, players, tournament }: { game: GameState; playe
   useCatenaSounds(game);
   useFiloSounds(game);
   useSpeech(cue, () => presenterLine(game, tournament, useStore.getState().room?.isAuto), SPEECH_DELAY[game.step]);
+  useReadingEnd(game);
 
   if (game.kind === 'quiz') return <HostQuiz quiz={game} players={players} />;
   return game.kind === 'catena' ? <HostCatena game={game} players={players} /> : <HostFilo game={game} players={players} />;
+}
+
+// The room waits for Telio to finish the question. After `useSpeech`, which starts him.
+function useReadingEnd(game: GameState) {
+  const isReading = game.step === 'question' && game.isReading;
+
+  useEffect(() => {
+    if (isReading) return onSpeechEnd(SPEECH_DELAY.question, () => endReading(game.index));
+  }, [isReading, game.index]);
 }
 
 const STEP_SOUNDS = {

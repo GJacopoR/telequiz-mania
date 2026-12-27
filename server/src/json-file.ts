@@ -1,5 +1,6 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { JsonStore } from './json-store';
 
 // Undefined if the file does not exist. Throws if it cannot be read.
 export function readJson(path: string): unknown {
@@ -17,3 +18,10 @@ export function writeJson(path: string, value: unknown) {
   writeFileSync(`${path}.tmp`, JSON.stringify(value), { mode: 0o600 });
   renameSync(`${path}.tmp`, path);
 }
+
+export const jsonFile = (path: string): JsonStore => ({
+  name: path,
+  read: () => readJson(path),
+  write: (value) => writeJson(path, value),
+  remove: () => rmSync(path, { force: true }),
+});

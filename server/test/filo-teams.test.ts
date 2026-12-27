@@ -12,6 +12,7 @@ beforeEach(() => {
   room = new Room(() => {});
   room.selectGame('filo');
   room.setMode('squadre');
+  room.setSettings({ isRace: true, waitsForVoice: false });
   for (const [nickname, teamId] of [['Anna', 'a'], ['Aldo', 'a'], ['Bruno', 'b'], ['Bea', 'b']] as const) {
     const joined = room.join(room.code, nickname, nickname);
     if (!joined.ok) throw new Error(joined.error);
@@ -46,7 +47,7 @@ function guessWrong(nicknames: string[], times: number) {
 describe('shared guesses', () => {
   it('gives errors and tried words to the whole team, and to nobody else', () => {
     guess('Anna', ' Città ');
-    expect(own('Aldo')).toEqual(own('Anna'));
+    expect(own('Aldo')).toEqual({ ...own('Anna'), myWrong: 0 });
     expect(own('Aldo')).toMatchObject({ wrong: 1, tried: ['Città'] });
     expect(own('Bruno')).toMatchObject({ wrong: 0, tried: [] });
     expect(clueAt(state())).toMatchObject({ wrongGuesses: 1, teamWrong: { a: 1, b: 0 } });
@@ -70,10 +71,21 @@ describe('the race', () => {
     expect(team('a').gained).toBe(0);
   });
 
-  it('charges the errors of the whole team to whoever solves it', () => {
-    guessWrong(['Anna', 'Aldo'], 3);
+  it('gives each member a free error of their own', () => {
+    guessWrong(['Anna', 'Aldo'], 2);
+    expect(own('Aldo')).toMatchObject({ wrong: 2, charged: 0, myWrong: 1 });
     guess('Aldo', answer());
-    expect(team('a').gained).toBe(FILO_CLUE_POINTS[0] - 300);
+    expect(team('a').gained).toBe(FILO_CLUE_POINTS[0]);
+  });
+
+  it('charges the other errors of the whole team to whoever solves it', () => {
+    guessWrong(['Anna'], 3);
+    expect(own('Aldo')).toMatchObject({ wrong: 3, charged: 2, myWrong: 0 });
+    // The first one of Aldo is still free.
+    guessWrong(['Aldo'], 1);
+    expect(own('Aldo')).toMatchObject({ wrong: 4, charged: 2, myWrong: 1 });
+    guess('Aldo', answer());
+    expect(team('a').gained).toBe(FILO_CLUE_POINTS[0] - 200);
   });
 
   it(`keeps the solution up for ${FILO_REVEAL_SECONDS} seconds, as in solo`, () => {

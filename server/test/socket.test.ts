@@ -98,6 +98,8 @@ describe('host', () => {
     ['host:flag', { index: 0, isWrong: true }],
     ['host:setLineup', { lineup: [{ gameId: 'quiz', length: 5 }, { gameId: 'quiz', length: 5 }] }],
     ['host:setMatchLength', { length: 5 }],
+    ['host:setSettings', { isRace: true, waitsForVoice: true }],
+    ['host:endReading', { index: 0 }],
     ['host:startGame'],
     ['host:skipTimer'],
     ['host:next'],
@@ -292,9 +294,10 @@ describe('il filo comune', () => {
   });
 });
 
-describe('catena in teams', () => {
+describe('a race between teams in catena', () => {
   it('sends letters and tried words to teammates only', async () => {
     const { client: host } = await connectHost();
+    await host.emitWithAck('host:setSettings', { isRace: true, waitsForVoice: false });
     const players = { anna: await connectPlayer('Anna'), aldo: await connectPlayer('Aldo'), bruno: await connectPlayer('Bruno') };
     const { anna, aldo, bruno } = players;
     await host.emitWithAck('host:setMode', { mode: 'squadre' });

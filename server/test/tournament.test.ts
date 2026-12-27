@@ -401,7 +401,7 @@ describe('hidden words in a tournament', () => {
 
   it('allows a repeat rather than stopping when every word was already drawn', () => {
     const avoid = new Set(threads.slice(2).map((t) => normalizeGuess(t.word)));
-    const game = new Filo(3, new History(), new Blacklist(), () => [], () => {}, avoid);
+    const game = new Filo(3, new History(), new Blacklist(), () => [], () => {}, false, avoid);
     const drawn = game.hiddenWords.map(normalizeGuess);
     expect(drawn).toHaveLength(3);
     expect(drawn.filter((w) => !avoid.has(w)).sort()).toEqual(threads.slice(0, 2).map((t) => normalizeGuess(t.word)).sort());
