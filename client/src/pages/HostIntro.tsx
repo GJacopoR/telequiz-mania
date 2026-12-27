@@ -14,7 +14,7 @@ export function HostIntro({ intro, mode }: { intro: Intro; mode: GameMode }) {
   const online = useStore((s) => s.online);
   const text = useMemo(() => introLine(intro, mode), [intro.id]);
   const { title } = GAMES.find((g) => g.id === intro.gameId)!;
-  const heading = intro.kind === 'opening' ? (intro.lineup ? 'Benvenuti al torneo!' : 'Benvenuti!') : intro.number ? `Gioco ${intro.number}: ${title}` : title;
+  const heading = intro.kind === 'rules' ? `Gioco ${intro.number}: ${title}` : intro.lineup ? 'Benvenuti al torneo!' : intro.isFirst ? 'Benvenuti!' : 'Rieccoci!';
 
   useEffect(() => {
     speak(text, SPEECH_DELAY);

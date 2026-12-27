@@ -251,8 +251,10 @@ export class Room {
   }
 
   setSettings(settings: unknown): boolean {
-    if (!isSettings(settings) || this.isPlaying) return false;
+    // Who scores cannot change half-way. Waiting for Telio can: it starts from the next question, and stops at once.
+    if (!isSettings(settings) || (this.isPlaying && settings.isRace !== this.settings.isRace)) return false;
     this.settings = { isRace: settings.isRace, waitsForVoice: settings.waitsForVoice };
+    if (!settings.waitsForVoice && this.game instanceof Quiz) this.game.endReading();
     return true;
   }
 
@@ -324,9 +326,9 @@ export class Room {
     if (this.isPlaying || !this.canStart()) return false;
     if (this.format === 'torneo') {
       this.tournament = new Tournament(this.lineup);
-      this.begin(this.lineup[0]);
+      this.begin(this.lineup[0], 'opening');
     } else {
-      this.begin({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] });
+      this.begin({ gameId: this.selectedGame, length: this.matchLength[this.selectedGame] }, 'opening');
     }
     return true;
   }
@@ -381,7 +383,7 @@ export class Room {
     }
     const { nextGame } = this.tournament;
     if (!nextGame || !this.canStart()) return false;
-    this.begin(nextGame);
+    this.begin(nextGame, 'rules');
     return true;
   }
 
@@ -452,10 +454,10 @@ export class Room {
     return { screen: `standings-${played}`, durationMs: AUTO_STANDINGS_MS };
   }
 
-  // Telio speaks first, if he is on: the opening once per session, then the rules of a game not played yet.
-  private begin(entry: LineupEntry) {
-    const intro = this.presenterHosts.size === 0 ? null : !this.hasOpened ? this.opening(entry) : this.rules(entry);
-    if (!intro) return this.play(entry);
+  // Telio speaks first, if he is on.
+  private begin(entry: LineupEntry, kind: Intro['kind']) {
+    if (this.presenterHosts.size === 0) return this.play(entry);
+    const intro = kind === 'opening' ? this.opening(entry) : this.rules(entry);
     const timer = setTimeout(() => {
       this.finishIntro(false);
       this.onTimer();
@@ -463,30 +465,33 @@ export class Room {
     this.intro = { state: { ...intro, id: ++this.introCount }, entry, timer };
   }
 
-  private opening({ gameId, length }: LineupEntry): Omit<Intro, 'id'> {
+  private opening(entry: LineupEntry): Omit<Intro, 'id'> {
+    const intro = { ...this.introOf(entry), kind: 'opening' as const, lineup: this.tournament ? this.lineup.map((e) => e.gameId) : null };
     this.hasOpened = true;
     // In a tournament each game explains itself when it starts.
-    if (!this.tournament) this.explained.add(gameId);
-    const lineup = this.tournament ? this.lineup.map((e) => e.gameId) : null;
-    return { kind: 'opening', gameId, lineup, number: null, isTimed: !isUntimed(gameId, length), isRace: this.settings.isRace };
+    if (!this.tournament) this.explained.add(entry.gameId);
+    return intro;
   }
 
-  private rules({ gameId, length }: LineupEntry): Omit<Intro, 'id'> | null {
-    if (this.explained.has(gameId)) return null;
-    this.explained.add(gameId);
-    const number = this.tournament ? this.tournament.toRecord().played + 1 : null;
-    return { kind: 'rules', gameId, lineup: null, number, isTimed: !isUntimed(gameId, length), isRace: this.settings.isRace };
+  private rules(entry: LineupEntry): Omit<Intro, 'id'> {
+    const intro = { ...this.introOf(entry), kind: 'rules' as const, number: this.tournament!.toRecord().played + 1 };
+    this.explained.add(entry.gameId);
+    return intro;
   }
 
-  // A skip also skips the rules of the game that follows.
+  private introOf({ gameId, length }: LineupEntry) {
+    const isTimed = !isUntimed(gameId, length);
+    return { gameId, lineup: null, number: null, isTimed, isRace: this.settings.isRace, isFirst: !this.hasOpened, isKnown: this.explained.has(gameId) };
+  }
+
+  // The first game of a tournament gets its rules after the opening, unless they are known. A skip skips them too.
   private finishIntro(isSkipped: boolean) {
-    const { entry, timer } = this.intro!;
+    const { state, entry, timer } = this.intro!;
     clearTimeout(timer);
     this.intro = null;
-    if (isSkipped) {
-      this.explained.add(entry.gameId);
-      this.play(entry);
-    } else this.begin(entry);
+    if (!isSkipped && state.kind === 'opening' && !this.explained.has(entry.gameId)) return this.begin(entry, 'rules');
+    this.explained.add(entry.gameId);
+    this.play(entry);
   }
 
   private play({ gameId, length }: LineupEntry) {
@@ -496,8 +501,8 @@ export class Room {
       this.onTimer();
     };
     const avoid = this.tournament?.drawnWords;
-    const { isRace, waitsForVoice } = this.settings;
-    const isRead = () => waitsForVoice && this.presenterHosts.size > 0;
+    const { isRace } = this.settings;
+    const isRead = () => this.settings.waitsForVoice && this.presenterHosts.size > 0;
     if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer, isRace, isRead);
     else {
       const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, isRace, avoid);

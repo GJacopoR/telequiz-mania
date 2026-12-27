@@ -3,6 +3,7 @@ import { toggleSound, useSound } from '../sound';
 import { togglePresenter, usePresenter } from '../speech';
 import { backToLobby, setAuto, useStore } from '../store';
 import { Button } from './Button';
+import { SettingsButton } from './SettingsPanel';
 
 export function HostHeader({ children }: { children: ReactNode }) {
   const online = useStore((s) => s.online);
@@ -29,16 +30,23 @@ export function HostHeader({ children }: { children: ReactNode }) {
           Connessione al server in corso…
         </p>
       )}
-      <div className="flex flex-wrap gap-2 short:flex-nowrap">
-        <SoundToggle />
-        <PresenterToggle />
-        {room && <AutoToggle isOn={room.isAuto} />}
-        {isPlaying && !isOver && (
-          <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
-            Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
-          </Button>
-        )}
-      </div>
+      {room && !isPlaying && <SettingsButton room={room} />}
+      {isPlaying && (
+        <div className="flex gap-2">
+          {/* The same as in the settings, one tap away. On a phone there is only room for the settings. */}
+          <div className="hidden gap-2 sm:flex short:hidden">
+            <SoundToggle />
+            <PresenterToggle />
+            <AutoToggle isOn={room.isAuto} />
+          </div>
+          {!isOver && (
+            <Button variant="secondary" size="sm" disabled={!online} onClick={endMatch}>
+              Termina<span className="hidden sm:inline short:hidden"> {tournament ? 'torneo' : 'partita'}</span>
+            </Button>
+          )}
+          <SettingsButton room={room} isSmall />
+        </div>
+      )}
     </header>
   );
 }
@@ -108,7 +116,7 @@ function Toggle({ isOn, label, icon, onClick }: ToggleProps) {
       size="sm"
       aria-label={label}
       title={label}
-      className="flex min-w-[48px] items-center justify-center gap-2"
+      className="flex min-w-[max(2.75rem,48px)] items-center justify-center !px-2"
       onClick={onClick}
     >
       <svg
@@ -123,7 +131,6 @@ function Toggle({ isOn, label, icon, onClick }: ToggleProps) {
       >
         {icon}
       </svg>
-      <span className="hidden sm:inline short:hidden">{label}</span>
     </Button>
   );
 }

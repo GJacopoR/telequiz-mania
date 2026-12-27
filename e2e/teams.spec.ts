@@ -1,4 +1,4 @@
-import { answer, answers, button, chooseSetting, expect, guess, hiddenWord, joinTeam, readCode, startFilo, startMatch, startWithWordOf, test, threadOf } from './fixtures';
+import { answer, answers, button, chooseScoring, expect, guess, hiddenWord, joinTeam, readCode, startFilo, startMatch, startWithWordOf, test, threadOf } from './fixtures';
 
 test('a full team match, from choosing a team to the MVP', async ({ game }) => {
   const host = await game.openHost();
@@ -74,7 +74,7 @@ test('going back to solo removes the teams', async ({ game }) => {
 
 test('a catena race between teams: shared errors, a race for each word, a short reveal', async ({ game }) => {
   const host = await game.openHost();
-  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
+  await chooseScoring(host, 'Vince il primo');
   await button(host, 'Squadre').click();
   const anna = await game.join(host, 'Anna');
   await joinTeam(anna, 'Squadra Fucsia');
@@ -118,7 +118,7 @@ test('a catena race between teams: shared errors, a race for each word, a short 
 
 test('a filo race between teams: tried words for teammates only, a race for each word', async ({ game }) => {
   const host = await game.openHost();
-  await chooseSetting(host, 'Chi fa punti', 'Vince il primo');
+  await chooseScoring(host, 'Vince il primo');
   await button(host, 'Squadre').click();
   const anna = await game.join(host, 'Anna');
   await joinTeam(anna, 'Squadra Fucsia');

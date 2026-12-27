@@ -121,12 +121,12 @@ A match mixes categories and difficulties. What appeared on screen is remembered
 
 ## Settings
 
-"Impostazioni" in the lobby opens two choices, which hold for every game of a match or a tournament and cannot change while one is in progress. The button says what is chosen.
+"Impostazioni", at the top of the lobby, opens a panel at the side, and the button sums up what is chosen. The same panel opens during a match, and never pauses it. It holds audio, "Presentatore" and "Automatico", which on a TV also have their own buttons during a match, and two more choices:
 
-- **Chi fa punti:**
+- **Chi fa punti:** for every game of a match or a tournament. It cannot change while one is in progress.
   - "Rispondono tutti", the usual one: everyone can answer until the round ends, and speed gives more points. A team scores the average of its members.
   - "Vince il primo", a race: the first right answer takes the points, all of them for the team, and ends the round. In the quiz a wrong answer leaves out only the player who gave it, until the next question.
-- **Aspetta Telio:** only in the quiz, and only with the presenter on. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
+- **Aspetta Telio:** only in the quiz, and only with the presenter on: without him the switch is off and cannot be pressed. During a match it can be turned on, from the next question, or off, at once. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
 
 ## Quiz
 
@@ -194,10 +194,10 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 
 "Presentatore" on the host screen turns on Telio, who reads questions and results with the browser's Italian voice. A local voice such as Alice on macOS is preferred over Chrome's cloud voice. In dev mode the browser console logs the chosen voice and any error (`[Telio]`, "Verbose" level in Chrome). Lines are in `client/src/presenter.ts`.
 
-- **Opening:** once per session, before the first game, Telio says who he is and how the game is played, in about 15 to 20 seconds. Before a tournament he presents the lineup instead, and explains each game when it first starts. "Salta" skips both. A rematch, or a game already explained, starts at once.
+- **Opening:** before every match, rematches included. The first time in a session Telio says who he is and how the game is played, in about 15 to 20 seconds. Later he welcomes everyone back with a line that changes, and gives only a short reminder of the games that he has already explained. Before a tournament he presents the lineup, then each game when it starts. "Salta" skips him.
 - **No timers meanwhile:** the game starts only when Telio has finished, so its timers never run while he speaks. Automatic mode waits for him too. If his voice never ends, the game starts after 40 seconds anyway. It also starts at once if the presenter is turned off or the TV disconnects.
 - **Standings:** during a match and between the games of a tournament he says only places and names, never points or gaps. The points are on the screen, and he reads them at the podium.
-- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. A joke is added only if the whole line ends before the next screen, with a second to spare, and none is repeated in a match. In automatic mode a leaderboard, podium or tournament standings screen with a joke stays 2 seconds longer, once; in manual mode the host decides when to go on.
+- **Jokes:** only on the answer of the quiz, the leaderboard, the podium and between the games of a tournament, never while a question, word or clue is read. None is repeated in a match. On the answer of the quiz a joke is added only if the whole line ends before the next screen, with a second to spare. The other screens can wait 2 seconds more for it: in automatic mode they stay longer, once, and in manual mode the host decides when to go on.
 
 ## Updates
 

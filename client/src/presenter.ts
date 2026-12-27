@@ -165,10 +165,11 @@ let extendScreen: () => void = () => {};
 // Called when a joke makes an automatic screen longer.
 export const onExtendScreen = (extend: () => void) => (extendScreen = extend);
 
-// In automatic mode a screen without game timers gets JOKE_EXTRA_MS more, but only when Telio adds a joke.
-function withJoke(used: Set<string>, jokes: string[], [delayMs, screenMs]: [number, number], before: string, after = '', isAuto = false) {
+// A screen without game timers has JOKE_EXTRA_MS more for a joke. In automatic mode Telio asks for it, otherwise the host moves on when they like.
+// `isAuto` is null when the game itself times the screen.
+function withJoke(used: Set<string>, jokes: string[], [delayMs, screenMs]: [number, number], before: string, after = '', isAuto: boolean | null = null) {
   const join = (joke: string) => [before, joke, after].filter(Boolean).join(' ');
-  const budget = screenMs + (isAuto ? JOKE_EXTRA_MS : 0);
+  const budget = screenMs + (isAuto === null ? 0 : JOKE_EXTRA_MS);
   const fitting = jokes.filter((joke) => !used.has(joke) && fitsScreen(join(joke), delayMs, budget));
   if (fitting.length === 0) return join('');
   const joke = fitting[Math.floor(Math.random() * fitting.length)];
@@ -394,11 +395,24 @@ export function presenterLine(game: GameState, tournament: TournamentState | nul
 }
 
 const OPENING = 'Ciao a tutti, benvenuti a Telequiz Mania! Sono Telio, il vostro presentatore.';
+// The opening of every match after the first.
+const WELCOME_BACK = [
+  'Rieccoci! Sono sempre Telio, e non mi sono mosso di qui.',
+  'Bentornati! Vi siete sgranchiti? Io ho fatto due flessioni. Forse una.',
+  'Si riparte! Mi ero seduto un attimo, ma per voi mi rialzo volentieri.',
+  'Ancora voi? Che bello, speravo proprio in un’altra sfida!',
+  'Di nuovo in scena! Giacca a posto, sorriso a posto: sono pronto.',
+  'Silenzio in sala! Anzi no, fate pure rumore: si ricomincia!',
+  'Bentornati! Ho riordinato le schede e nascosto le soluzioni.',
+  'Un’altra sfida? Io ci sto: il microfono è ancora caldo!',
+  'Eccomi! Ho bevuto un tè, ho provato l’inchino e sono tutto vostro.',
+  'Bentrovati! La poltrona è ancora calda, ma io presento in piedi.',
+];
 const HOW_TO_PLAY: Record<PlayableGameId, string> = {
-  quiz: 'Oggi si gioca al Quiz a risposta multipla: quattro risposte per ogni domanda, si sceglie sul telefono. Giusto e veloce vale di più.',
+  quiz: 'si gioca al Quiz a risposta multipla: quattro risposte per ogni domanda, si sceglie sul telefono. Giusto e veloce vale di più.',
   catena:
-    'Oggi si gioca alla Catena di Parole: trovate la parola che unisce le due sullo schermo. Ogni errore costa punti, ma regala una lettera.',
-  filo: 'Oggi si gioca al Filo Comune: cinque indizi, uno alla volta, e una sola parola che li lega tutti. Meno indizi vi servono, più punti fate.',
+    'si gioca alla Catena di Parole: trovate la parola che unisce le due sullo schermo. Ogni errore costa punti, ma regala una lettera.',
+  filo: 'si gioca al Filo Comune: cinque indizi, uno alla volta, e una sola parola che li lega tutti. Meno indizi vi servono, più punti fate.',
 };
 const RULES: Record<PlayableGameId, string> = {
   quiz: 'Quattro risposte per ogni domanda: giusto e veloce vale di più.',
@@ -406,29 +420,48 @@ const RULES: Record<PlayableGameId, string> = {
   filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate.',
 };
 const UNTIMED_HOW_TO_PLAY =
-  'Oggi si gioca al Quiz a risposta multipla, senza tempo: quattro risposte per ogni domanda, si sceglie sul telefono. Ogni risposta giusta vale un punto.';
+  'si gioca al Quiz a risposta multipla, senza tempo: quattro risposte per ogni domanda, si sceglie sul telefono. Ogni risposta giusta vale un punto.';
 const UNTIMED_RULES = 'Quattro risposte per ogni domanda, senza tempo: ogni risposta giusta vale un punto.';
+// For a game already explained.
+const REMINDERS: Record<PlayableGameId, string> = {
+  quiz: 'giusto e veloce vale di più!',
+  catena: 'trovate l’anello che manca!',
+  filo: 'meno indizi vi servono, meglio è!',
+};
+const UNTIMED_REMINDER = 'ogni risposta giusta vale un punto!';
+const KNOWN_GAME = [
+  'Una vecchia conoscenza:',
+  'Ormai siete esperti:',
+  'Questo lo sapete già:',
+  'Qui vi voglio:',
+  'Le regole sono sempre quelle:',
+  'Un ripasso al volo:',
+];
 // After the rules of any game.
 const RACE_RULE = ' Attenzione: i punti vanno solo al primo che indovina!';
 const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune' };
+const PLAYING: Record<PlayableGameId, string> = { quiz: 'al Quiz', catena: 'alla Catena di Parole', filo: 'al Filo Comune' };
 const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune' };
 const COUNTS = ['', 'un', 'due', 'tre', 'quattro', 'cinque'];
 
 // The tournament opening leaves the rules to each game.
-function lineupLine(lineup: PlayableGameId[]) {
+function lineupLine(lineup: PlayableGameId[], isFirst: boolean) {
   const names = lineup.map((id, i) => `${lineup.indexOf(id) < i ? 'ancora ' : ''}${SHORT_NAMES[id]}`);
   const list = `${names.slice(0, -1).join(', ')} e ${names.at(-1)}`;
-  return `Oggi c’è il torneo, in ${COUNTS[lineup.length]} giochi: ${list}. In ogni gioco, più in alto arrivate, più punti in classifica.`;
+  return `${isFirst ? 'Oggi c’è il' : 'È l’ora del'} torneo, in ${COUNTS[lineup.length]} giochi: ${list}. In ogni gioco, più in alto arrivate, più punti in classifica.`;
 }
 
-export function introLine({ kind, gameId, lineup, number, isTimed, isRace }: Intro, mode: GameMode) {
+export function introLine({ kind, gameId, lineup, number, isTimed, isRace, isFirst, isKnown }: Intro, mode: GameMode) {
   const race = isRace ? RACE_RULE : '';
+  const reminder = isTimed ? REMINDERS[gameId] : UNTIMED_REMINDER;
   if (kind === 'rules') {
-    const title = number ? `Gioco ${number}: ${NAMES[gameId]}.` : `Si cambia gioco: ${NAMES[gameId]}.`;
-    return `${title} ${isTimed ? RULES[gameId] : UNTIMED_RULES}${race} Via!`;
+    const rules = isKnown ? `${pick(KNOWN_GAME)} ${reminder}` : isTimed ? RULES[gameId] : UNTIMED_RULES;
+    return `Gioco ${number}: ${NAMES[gameId]}. ${rules}${race} Via!`;
   }
   const teams = mode === 'squadre' ? ` A squadre: ${TEAMS[0].shortName} contro ${TEAMS[1].shortName}!` : '';
-  return `${OPENING}${teams} ${lineup ? lineupLine(lineup) : isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY}${race} Pronti? Via!`;
+  const howToPlay = `${isFirst ? 'Oggi' : 'Stavolta'} ${isTimed ? HOW_TO_PLAY[gameId] : UNTIMED_HOW_TO_PLAY}`;
+  const game = isKnown ? `Si gioca ${PLAYING[gameId]}${isTimed ? '' : ' senza tempo'}: ${reminder}` : howToPlay;
+  return `${isFirst ? OPENING : pick(WELCOME_BACK)}${teams} ${lineup ? lineupLine(lineup, isFirst) : game}${race} Pronti? Via!`;
 }
 
 function tournamentWinner({ standings, teams }: Scoreboard) {

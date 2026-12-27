@@ -67,11 +67,15 @@ export interface RoomState {
   intro: Intro | null;
 }
 
-// The opening once per session, then the rules of each game the first time it is played.
+// The opening comes before every match, and the rules before each game of a tournament. Both are shorter when Telio has already said them.
 export interface Intro {
   id: number;
   kind: 'opening' | 'rules';
   gameId: PlayableGameId;
+  // Telio has not said who he is yet.
+  isFirst: boolean;
+  // He has already explained this game.
+  isKnown: boolean;
   // The tournament lineup, only for its opening.
   lineup: PlayableGameId[] | null;
   // The game's place in the tournament, for its rules.

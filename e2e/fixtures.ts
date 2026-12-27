@@ -174,7 +174,7 @@ export async function readCode(host: Page) {
 // A reveal lasts 6 seconds, 12 with a curiosity.
 export const REVEAL_TIMEOUT = 15_000;
 
-export const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
+export const button = (page: Page | Locator, name: string | RegExp) => page.getByRole('button', { name });
 export const answers = (phone: Page): Locator => phone.locator('button[aria-pressed]');
 
 export async function correctIndex(phone: Page) {
@@ -190,8 +190,10 @@ export async function expectSameQuestion(host: Page, phones: Page[]) {
   for (const phone of phones) await expect(phone.getByRole('heading', { level: 1 })).toHaveText(question);
 }
 
+export const chooseLength = (host: Page, count: number) => button(host, new RegExp(`^${count} (domande|parole)`)).click();
+
 export async function startMatch(host: Page, questions = 5) {
-  await button(host, questions === 20 ? '20 domande · Senza tempo' : new RegExp(`^${questions}$`)).click();
+  await chooseLength(host, questions);
   await button(host, 'Inizia partita').click();
   await expect(host.getByText(`Domanda 1/${questions}`)).toBeVisible();
 }
@@ -202,14 +204,26 @@ export async function joinTeam(phone: Page, team: string) {
 }
 
 // The settings in the lobby, changed through their panel.
-export async function chooseSetting(host: Page, group: 'Chi fa punti' | 'Aspetta Telio', choice: string) {
+async function inSettings(host: Page, change: (panel: Locator) => Promise<void>) {
   await button(host, /^Impostazioni/).click();
-  const chosen = host.getByRole('dialog').getByRole('group', { name: group }).getByRole('button', { name: choice });
-  await chosen.click();
-  await expect(chosen).toHaveAttribute('aria-pressed', 'true');
+  await change(host.getByRole('dialog'));
   await button(host, 'Fatto').click();
   await expect(host.getByRole('dialog')).toHaveCount(0);
 }
+
+export const chooseScoring = (host: Page, choice: 'Rispondono tutti' | 'Vince il primo') =>
+  inSettings(host, async (panel) => {
+    await button(panel, choice).click();
+    await expect(button(panel, choice)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+export const turnOn = (host: Page, setting: 'Presentatore' | 'Aspetta Telio' | 'Automatico') =>
+  inSettings(host, async (panel) => {
+    const control = panel.getByRole('switch', { name: setting });
+    await expect(control).not.toBeChecked();
+    await control.click();
+    await expect(control).toBeChecked();
+  });
 
 export async function answer(phone: Page, kind: 'right' | 'wrong') {
   await expect(answers(phone)).toHaveCount(4);
@@ -219,7 +233,7 @@ export async function answer(phone: Page, kind: 'right' | 'wrong') {
 
 export async function startCatena(host: Page, length = 5) {
   await button(host, 'La Catena di Parole').click();
-  await button(host, new RegExp(`^${length}$`)).click();
+  await chooseLength(host, length);
   await button(host, 'Inizia partita').click();
   await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
 }
@@ -254,7 +268,7 @@ export async function expectLetters(page: Page, letters: string) {
 
 export async function startFilo(host: Page, length = 5) {
   await button(host, 'Il Filo Comune').click();
-  await button(host, new RegExp(`^${length}$`)).click();
+  await chooseLength(host, length);
   await button(host, 'Inizia partita').click();
   await expect(host.getByRole('heading', { name: `Parola 1/${length}` })).toBeVisible();
 }

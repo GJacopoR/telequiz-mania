@@ -56,7 +56,7 @@ function IntroWait({ intro }: { intro: Intro }) {
           <GameIcon key={i} gameId={gameId} className={icons.length > 3 ? 'h-12 w-12' : 'h-16 w-16 short:h-12 short:w-12'} />
         ))}
       </div>
-      <h1 className="font-display text-3xl leading-tight">{intro.kind === 'rules' ? `Telio spiega ${title}` : 'Telio presenta la sfida'}</h1>
+      <h1 className="font-display text-3xl leading-tight">{intro.kind === 'opening' ? 'Telio presenta la sfida' : `Telio ${intro.isKnown ? 'presenta' : 'spiega'} ${title}`}</h1>
       <p className="text-xl font-bold leading-snug text-plum">Guarda la TV: si comincia tra poco.</p>
     </section>
   );

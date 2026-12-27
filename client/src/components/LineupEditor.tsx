@@ -14,7 +14,7 @@ export function LineupEditor({ lineup }: { lineup: LineupEntry[] }) {
 
   return (
     <section aria-label="Giochi del torneo">
-      <ol className="grid gap-3 pr-1 sm:grid-cols-5">
+      <ol className="grid grid-cols-2 gap-3 sm:grid-flow-col sm:auto-cols-fr sm:grid-cols-none">
         {lineup.map(({ gameId, length }, i) => {
           const { title } = GAMES.find((g) => g.id === gameId)!;
           const units = `${length} ${MATCH_UNITS[gameId]}`;
@@ -25,7 +25,7 @@ export function LineupEditor({ lineup }: { lineup: LineupEntry[] }) {
                 type="button"
                 aria-label={`Gioco ${i + 1}: ${title}. Cambia gioco`}
                 onClick={() => replace(i, { gameId: nextGame, length: MATCH_LENGTHS[nextGame][0] })}
-                className={`${PART} flex min-h-[8.5rem] flex-1 flex-col items-center justify-center gap-1 py-2`}
+                className={`${PART} flex min-h-[7.5rem] flex-1 flex-col items-center justify-center gap-1 py-2`}
               >
                 <GameIcon gameId={gameId} className="h-12 w-12 short:h-8 short:w-8" />
                 <span className="text-xl leading-tight">{title}</span>
