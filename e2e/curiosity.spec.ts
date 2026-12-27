@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import app from '../package.json' with { type: 'json' };
 import quiz from '../server/src/bank/quiz.json' with { type: 'json' };
 import { answer, button, expect, startMatch, test } from './fixtures';
 import { expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
@@ -39,12 +40,13 @@ test('every curiosity follows its answer on the TV and on phones', async ({ game
   expect(shown).toBe(5);
 });
 
-test('the credits page lists the sources and their licenses', async ({ game }) => {
+test('the credits page lists the sources and their licenses, and says which version this is', async ({ game }) => {
   const page = await game.openPhone('/crediti');
   await expect(page.getByRole('heading', { name: 'Crediti' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Wikipedia in italiano' })).toHaveAttribute('href', 'https://it.wikipedia.org');
   await expect(page.getByRole('link', { name: 'Wikipedia in inglese' })).toHaveAttribute('href', 'https://en.wikipedia.org');
   await expect(page.getByText(/Condividi allo stesso modo 4\.0/)).toHaveCount(2);
+  await expect(page.getByText(`Telequiz Mania, versione ${app.version}`)).toBeVisible();
   const landing = await game.openPhone('/');
   await landing.getByRole('link', { name: 'Crediti e fonti delle domande' }).click();
   await expect(landing).toHaveURL(/\/crediti$/);

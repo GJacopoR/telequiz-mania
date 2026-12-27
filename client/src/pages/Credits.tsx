@@ -1,5 +1,7 @@
 import { Logo } from '../components/Logo';
 
+declare const __APP_VERSION__: string;
+
 const SOURCES = [
   {
     name: 'Wikidata',
@@ -52,6 +54,7 @@ export default function Credits() {
             </li>
           ))}
         </ul>
+        <p className="mt-6 text-center text-lg font-bold text-plum">Telequiz Mania, versione {__APP_VERSION__}</p>
       </section>
     </main>
   );

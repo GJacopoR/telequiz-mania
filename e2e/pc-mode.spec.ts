@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answer, button, expect, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, test, threadOf } from './fixtures';
 
-// The PC mode must stay as it was before the online host (beta), which shares its pages and its rules.
+// The PC mode must stay as it was before the online host, which shares its pages and its rules.
 
 const BUILD = join(import.meta.dirname, '../client/dist');
 
@@ -11,12 +11,12 @@ test('the lobby asks for the home Wi-Fi, and never mentions the online host', as
   const { host: address } = new URL(game.server.url);
   await expect(host.getByText('Stesso Wi-Fi della TV, oppure vai su')).toContainText(`${address}/play`);
   await expect(button(host, 'Copia il link')).toHaveCount(0);
-  await expect(host.getByText('Beta')).toHaveCount(0);
+  await expect(host.getByRole('note')).toHaveCount(0);
   await expect(host.getByText('Internet')).toHaveCount(0);
 
   const home = await game.openPhone('/');
   await expect(home.getByRole('link', { name: /Schermo Host/ })).toBeVisible();
-  await expect(home.getByText('Beta')).toHaveCount(0);
+  await expect(home.getByRole('note')).toHaveCount(0);
 
   // The store holds the player's token: only the trial environment shows it to the tests.
   const phone = await game.join(host, 'Anna');
