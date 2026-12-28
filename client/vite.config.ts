@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from 'tailwindcss';
@@ -14,6 +16,10 @@ const { version } = JSON.parse(readFileSync(new URL('../package.json', import.me
 // Set only by the `relay:build` scripts, to staging or production: the same pages, for the online host.
 const relayEnv = process.env.VITE_RELAY_ENV;
 
+// Where this build is written: a command can choose another folder.
+let outDir = '';
+const hashOf = (file: string) => `sha384-${createHash('sha384').update(readFileSync(join(outDir, file))).digest('base64')}`;
+
 export default defineConfig({
   mode: relayEnv && 'relay',
   define: { __BUILD_ID__: JSON.stringify(build), __APP_VERSION__: JSON.stringify(version) },
@@ -23,6 +29,9 @@ export default defineConfig({
       name: 'version',
       generateBundle() {
         this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build }) });
+      },
+      writeBundle({ dir }) {
+        outDir = dir!;
       },
     },
     VitePWA({
@@ -53,6 +62,13 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{html,js,css,woff2}'],
+        // While a deploy reaches every place, Cloudflare can answer with the page for a script that is not there yet.
+        // With its hash the browser refuses the wrong file, and tries again later.
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.map((entry) => (entry.url.startsWith('assets/') ? { ...entry, integrity: hashOf(entry.url) } : entry)),
+          }),
+        ],
         navigateFallbackDenylist: [/^\/socket\.io/, ...(relayEnv ? [/^\/relay\//] : [])],
       },
     }),
