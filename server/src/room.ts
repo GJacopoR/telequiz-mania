@@ -178,6 +178,8 @@ export class Room {
     return { ok: true, player };
   }
 
+  socketOf = (token: string) => this.players.find((p) => p.token === token)?.socketId ?? null;
+
   resume(token: string, socketId: string): { player: RoomPlayer; previousSocketId: string | null } | null {
     const player = this.players.find((p) => p.token === token);
     if (!player) return null;

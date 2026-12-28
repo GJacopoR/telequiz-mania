@@ -106,6 +106,30 @@ it('closes the old connection of a player who comes back, and keeps the seat', (
   expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
 });
 
+// The phone gave it up after 3 seconds without a reply, and opened a new one.
+it('does not give the seat back to an older connection, whose request arrives late', () => {
+  const { host, anna, playerToken } = openRoom();
+  const abandoned = new Device('anna-2');
+  const good = new Device('anna-3');
+  expect(good.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
+  expect(anna.isClosed).toBe(true);
+  expect(abandoned.ask('player:resume', { playerToken })).toBeUndefined();
+  expect([abandoned.isClosed, good.isClosed]).toEqual([true, false]);
+  expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+  host.ask('host:startGame');
+  expect(good.ask('player:answer', { index: 0, choice: correctChoice(good.state) })).toMatchObject({ ok: true });
+});
+
+it('lets an older connection come back when the newer one is gone', () => {
+  const { host, playerToken } = openRoom();
+  const older = new Device('anna-2');
+  const newer = new Device('anna-3');
+  newer.ask('player:resume', { playerToken });
+  newer.close();
+  expect(older.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
+  expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+});
+
 it.each(['toString', 'constructor', '__proto__', 'unknown'])('does not answer to an event called %s', (event) => {
   const { anna } = openRoom();
   expect(anna.ask(event)).toBeUndefined();
