@@ -6,7 +6,7 @@ import { raceNote, raceWinner } from '../race';
 import { playerAnswer, useMyTeam, useStore } from '../store';
 
 export function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
-  const { question, index, isRace, isReading, endsAt, durationMs } = quiz;
+  const { question, isRace, isReading, endsAt, durationMs } = quiz;
   const choice = useStore((s) => (s.own?.kind === 'quiz' ? s.own.choice : null));
   const online = useStore((s) => s.online);
   const seconds = useSecondsLeft(endsAt ?? Infinity);
@@ -32,7 +32,7 @@ export function AnswerPad({ quiz, me }: { quiz: QuestionStep; me: Standing }) {
             type="button"
             disabled={!isOpen || !online}
             aria-pressed={choice === i}
-            onClick={() => playerAnswer(index, i)}
+            onClick={() => playerAnswer(quiz, i)}
             className={`flex pop pop-press min-h-[5rem] min-w-0 tight:min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-3xl px-2 py-2 short:min-h-[3.5rem] short:flex-row short:gap-3 short:rounded-2xl short:px-3 short:py-0 ${OPTIONS[i].color} ${
               choice === i ? 'outline outline-4 outline-white' : isOpen ? '' : isReading ? 'opacity-75' : 'opacity-40'
             }`}

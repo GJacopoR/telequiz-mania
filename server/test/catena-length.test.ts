@@ -61,7 +61,7 @@ async function transcriptFor(hidden: string) {
   await server.io.close();
 
   const ids: string[] = [];
-  const text = JSON.stringify(received, (key, value) => (key === 'endsAt' || key === 'serverNow' ? 0 : value));
+  const text = JSON.stringify(received, (key, value) => (['endsAt', 'serverNow', 'matchId'].includes(key) ? 0 : value));
   return text.replaceAll(roomCode, 'CODE').replace(IDS, (id) => {
     if (!ids.includes(id)) ids.push(id);
     return `id${ids.indexOf(id)}`;

@@ -392,16 +392,21 @@ export class Room {
   skipTimer = () => this.game?.skipTimer() ?? false;
   ownMove = (playerId: string): OwnMove | null => this.game?.ownMove(playerId) ?? null;
 
-  answer(socketId: string, index: number, choice: number): number | null {
+  answer(socketId: string, index: number, choice: number, matchId?: number): number | null {
     const player = this.players.find((p) => p.socketId === socketId);
-    if (!player || !(this.game instanceof Quiz)) return null;
+    if (!player || !(this.game instanceof Quiz) || !this.isInPlay(matchId)) return null;
     return this.game.answer(player.id, index, choice);
   }
 
-  guess(socketId: string, index: number, text: string): GuessResult | FiloGuessResult {
+  guess(socketId: string, index: number, text: string, matchId?: number): GuessResult | FiloGuessResult {
     const player = this.players.find((p) => p.socketId === socketId);
-    if (!player || !(this.game instanceof Catena || this.game instanceof Filo)) return 'NOT_ALLOWED';
+    if (!player || !(this.game instanceof Catena || this.game instanceof Filo) || !this.isInPlay(matchId)) return 'NOT_ALLOWED';
     return this.game.guess(player.id, index, text);
+  }
+
+  // A slow line can bring a move made in the match before. An older page does not say which one it means, and is trusted.
+  private isInPlay(matchId?: number) {
+    return matchId === undefined || matchId === this.game?.matchId;
   }
 
   // Private moves of the connected players.

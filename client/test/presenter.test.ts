@@ -34,15 +34,15 @@ const standings = (...players: [nickname: string, score: number, rank: number][]
 const question = { category: 'Geografia', text: 'Qual è la capitale dell’Australia?', options: ['Sydney', 'Canberra', 'Perth', 'Melbourne'] };
 
 const questionAt = (index: number): QuizState => ({
-  kind: 'quiz', isTimed: true, isRace: false, step: 'question', isReading: false, index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
+  kind: 'quiz', matchId: 1, isTimed: true, isRace: false, step: 'question', isReading: false, index, total: 10, question, standings: [], teams: null, endsAt: 0, durationMs: 20_000, serverNow: 0, answeredIds: [],
 });
 
 const revealWith = (right: number, players: number): QuizState => ({
-  kind: 'quiz', isTimed: true, isRace: false, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
+  kind: 'quiz', matchId: 1, isTimed: true, isRace: false, step: 'reveal', index: 0, total: 10, question, standings: [], teams: null, correctIndex: 1, picks: [0, right, 0, 0], curiosita: null,
   results: Array.from({ length: players }, (_, i) => ({ playerId: `${i}`, choice: i < right ? 1 : null, points: 0 })),
 });
 
-const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', isTimed: true, isRace: false, step, index: 0, total: 10, standings: list, teams: null });
+const ranking = (step: 'leaderboard' | 'finished', list: Standing[]): QuizState => ({ kind: 'quiz', matchId: 1, isTimed: true, isRace: false, step, index: 0, total: 10, standings: list, teams: null });
 
 // Lines are picked at random, so collect every variant.
 const variants = (quiz: QuizState | CatenaState | FiloState) => [...new Set(Array.from({ length: 200 }, () => presenterLine(quiz)))];
@@ -232,7 +232,7 @@ describe('tournament', () => {
 });
 
 describe('catena', () => {
-  const base = { kind: 'catena' as const, isRace: false, total: 10, standings: [], teams: null };
+  const base = { kind: 'catena' as const, matchId: 1, isRace: false, total: 10, standings: [], teams: null };
   const wordAt = (index: number): CatenaState => ({
     ...base, step: 'word', index, before: 'Caffè', after: 'Miele', prefix: 'LA', solvedIds: [], wrongGuesses: 0, teamWrong: null,
     endsAt: 0, durationMs: 30_000, serverNow: 0,
@@ -286,7 +286,7 @@ describe('catena', () => {
 });
 
 describe('filo', () => {
-  const base = { kind: 'filo' as const, isRace: false, total: 10, standings: [], teams: null };
+  const base = { kind: 'filo' as const, matchId: 1, isRace: false, total: 10, standings: [], teams: null };
   const CLUES = ['Pesce', 'Quarto', 'Sbarco', 'Miele', 'Park'];
   const clueAt = (index: number, shown = 1): ClueStep => ({
     ...base, step: 'clue', index, clues: CLUES.slice(0, shown), length: shown >= 3 ? 4 : null, letter: shown >= 5 ? 'L' : null,

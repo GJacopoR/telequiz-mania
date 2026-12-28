@@ -1,12 +1,12 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { GUESS_MAX, MAX_WRONG_GUESSES, wrongGuessPenalty, type CatenaOwn, type FiloOwn } from '@telequiz/shared';
-import { playerGuess, useMyTeam, useStore } from '../store';
+import { playerGuess, useMyTeam, useStore, type Round } from '../store';
 import { Button } from './Button';
 
 type Own = CatenaOwn | FiloOwn;
 
 interface Props {
-  index: number;
+  round: Round;
   own: Own | null;
   isOpen: boolean;
   prompt: string;
@@ -26,7 +26,7 @@ function describeMiss(text: string, own: Own, extra: string | false) {
   return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
 }
 
-export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
+export function GuessForm({ round, own, isOpen, prompt, extraEffect }: Props) {
   const online = useStore((s) => s.online);
   // The word lives only here. A copy in the state would be written back over a letter that arrives together with news of the room.
   const field = useRef<HTMLInputElement>(null);
@@ -46,7 +46,7 @@ export function GuessForm({ index, own, isOpen, prompt, extraEffect }: Props) {
     const guess = input.value.trim();
     if (isSending.current || !guess) return;
     isSending.current = true;
-    const reply = await playerGuess(index, guess);
+    const reply = await playerGuess(round, guess);
     isSending.current = false;
     if (typeof reply === 'string') return setMessage(reply);
     if (reply.outcome === 'right') return;

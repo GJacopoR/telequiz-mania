@@ -215,14 +215,14 @@ export function createRoomServer(
     },
 
     'player:answer'(peer, payload, ack) {
-      const choice = room.answer(peer.id, payload.index, payload.choice);
+      const choice = room.answer(peer.id, payload.index, payload.choice, payload.matchId);
       ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
       broadcast();
     },
 
     'player:guess'(peer, payload, ack) {
       const text = asText(payload.text).slice(0, GUESS_MAX);
-      const guess = room.guess(peer.id, payload.index, text);
+      const guess = room.guess(peer.id, payload.index, text, payload.matchId);
       if (typeof guess === 'string') return ack({ ok: false, error: guess });
       ack({ ok: true, ...guess });
       if (guess.outcome === 'repeated') return;

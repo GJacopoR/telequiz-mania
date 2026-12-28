@@ -6,6 +6,7 @@ import {
   type ErrorCode,
   type GameId,
   type GameMode,
+  type GameState,
   type HostJoinResult,
   type LineupEntry,
   type MatchFormat,
@@ -81,11 +82,22 @@ socket.on('player:removed', () => endSession('L’host ti ha tolto dalla stanza.
 
 const ignoreAck = () => {};
 
+// `use` runs as soon as the reply comes: after an `await`, the reply would replace the newer states that can arrive together with it.
+const request = <R>(send: (reply: (error: Error | null, res: R) => void) => void, use: (res: R) => void) =>
+  new Promise<R>((resolve, reject) => {
+    send((error, res) => {
+      if (error) return reject(error);
+      use(res);
+      resolve(res);
+    });
+  });
+
 export async function hostJoin() {
-  const res: HostJoinResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('host:join');
-  if (!res.ok) return;
-  receiveRoom(res.room, { joinUrl: res.joinUrl });
-  setPresenter(isPresenterOn());
+  const res = await request<HostJoinResult>(
+    (reply) => socket.timeout(ACK_TIMEOUT).emit('host:join', reply),
+    (joined) => joined.ok && receiveRoom(joined.room, { joinUrl: joined.joinUrl }),
+  );
+  if (res.ok) setPresenter(isPresenterOn());
 }
 
 export const selectGame = (gameId: GameId) => socket.emit('host:selectGame', { gameId }, ignoreAck);
@@ -138,16 +150,20 @@ export async function playerJoin(code: string, rawNickname: string) {
   const nickname = normalizeNickname(rawNickname);
   setState({ notice: null });
   try {
-    const res: PlayerJoinResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:join', { code, nickname });
-    if (!res.ok) return setState({ notice: ERROR_MESSAGES[res.error] });
-    localStorage.setItem(TOKEN_KEY, res.playerToken);
-    localStorage.setItem(NICKNAME_KEY, nickname);
-    receiveRoom(res.room, {
-      playerToken: res.playerToken,
-      playerId: res.playerId,
-      own: res.own,
-      nickname,
-    });
+    await request<PlayerJoinResult>(
+      (reply) => socket.timeout(ACK_TIMEOUT).emit('player:join', { code, nickname }, reply),
+      (res) => {
+        if (!res.ok) return setState({ notice: ERROR_MESSAGES[res.error] });
+        localStorage.setItem(TOKEN_KEY, res.playerToken);
+        localStorage.setItem(NICKNAME_KEY, nickname);
+        receiveRoom(res.room, {
+          playerToken: res.playerToken,
+          playerId: res.playerId,
+          own: res.own,
+          nickname,
+        });
+      },
+    );
   } catch {
     setState({
       notice:
@@ -170,25 +186,38 @@ export const useMyTeam = (): TeamStanding | null =>
     return (room?.game ?? room?.tournament)?.teams?.find((t) => t.teamId === me?.teamId) ?? null;
   });
 
-export async function playerAnswer(index: number, choice: number) {
-  setState({ own: { kind: 'quiz', choice } });
-  try {
-    const res: PlayerAnswerResult = await socket
-      .timeout(ACK_TIMEOUT)
-      .emitWithAck('player:answer', { index, choice });
-    setState({ own: res.ok ? { kind: 'quiz', choice: res.choice } : null });
-  } catch {
-    setState({ own: null });
-  }
+// The question or the word that a move is for.
+export type Round = Pick<GameState, 'matchId' | 'index'>;
+
+// A late reply says nothing about the next one.
+function isOpen({ matchId, index }: Round) {
+  const game = getState().room?.game;
+  return game != null && 'serverNow' in game && game.matchId === matchId && game.index === index;
+}
+
+export function playerAnswer(round: Round, choice: number) {
+  const { matchId, index } = round;
+  const tapped: OwnMove = { kind: 'quiz', choice };
+  setState({ own: tapped });
+  socket.timeout(ACK_TIMEOUT).emit('player:answer', { matchId, index, choice }, (error: Error | null, res: PlayerAnswerResult) => {
+    if (!error && res.ok) {
+      if (isOpen(round)) setState({ own: { kind: 'quiz', choice: res.choice } });
+      return;
+    }
+    // Not if the room has said something since: the answer may have counted, and only the reply was lost.
+    if (getState().own === tapped) setState({ own: null });
+  });
 }
 
 // Returns a message when the guess could not be counted.
-export async function playerGuess(index: number, text: string) {
+export async function playerGuess(round: Round, text: string) {
+  const { matchId, index } = round;
   try {
-    const res: PlayerGuessResult = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:guess', { index, text });
-    if (!res.ok) return ERROR_MESSAGES[res.error];
-    setState({ own: res.own });
-    return res;
+    const res = await request<PlayerGuessResult>(
+      (reply) => socket.timeout(ACK_TIMEOUT).emit('player:guess', { matchId, index, text }, reply),
+      (guessed) => guessed.ok && isOpen(round) && setState({ own: guessed.own }),
+    );
+    return res.ok ? res : ERROR_MESSAGES[res.error];
   } catch {
     return 'Il server non risponde. Riprova.';
   }
