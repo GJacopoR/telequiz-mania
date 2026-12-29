@@ -15,6 +15,7 @@ import {
   type GameId,
   type GameMode,
   type Intro,
+  type LettereOwn,
   type LineupEntry,
   type MatchFormat,
   type OwnMove,
@@ -27,6 +28,7 @@ import {
 } from '@telequiz/shared';
 import { Catena, type GuessResult } from './catena';
 import { Filo, type FiloGuessResult } from './filo';
+import { Lettere, type LettereGuessResult } from './lettere';
 import { shuffle } from './draw';
 import { FlaggedItems } from './flagged-items';
 import { PlayedItems } from './played-items';
@@ -60,12 +62,16 @@ const generateCode = () =>
 
 const sameName = (a: string, b: string) => a.toLocaleLowerCase('it') === b.toLocaleLowerCase('it');
 
+type PlayedGame = Quiz | Catena | Filo | Lettere;
+
+const WORD_GAMES = { catena: Catena, filo: Filo, lettere: Lettere };
+
 export class Room {
   readonly code: string;
   private mode: GameMode = 'solo';
   private format: MatchFormat = 'partita';
   private selectedGame: PlayableGameId = 'quiz';
-  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10, filo: 5 };
+  private readonly matchLength: Record<PlayableGameId, number> = { quiz: 10, catena: 10, filo: 5, lettere: 5 };
   private lineup: LineupEntry[] = [
     { gameId: 'quiz', length: 5 },
     { gameId: 'catena', length: 5 },
@@ -73,7 +79,7 @@ export class Room {
   ];
   private settings: Settings = DEFAULT_SETTINGS;
   private players: RoomPlayer[] = [];
-  private game: Quiz | Catena | Filo | null = null;
+  private game: PlayedGame | null = null;
   private tournament: Tournament | null = null;
   private isAuto = false;
   private autoNext: { screen: string; endsAt: number; durationMs: number; timer: ReturnType<typeof setTimeout>; isExtended?: boolean } | null = null;
@@ -398,10 +404,21 @@ export class Room {
     return this.game.answer(player.id, index, choice);
   }
 
-  guess(socketId: string, index: number, text: string, matchId?: number): GuessResult | FiloGuessResult {
+  guess(socketId: string, index: number, text: string, matchId?: number): GuessResult | FiloGuessResult | LettereGuessResult {
     const player = this.players.find((p) => p.socketId === socketId);
-    if (!player || !(this.game instanceof Catena || this.game instanceof Filo) || !this.isInPlay(matchId)) return 'NOT_ALLOWED';
+    if (!player || !this.game || this.game instanceof Quiz || !this.isInPlay(matchId)) return 'NOT_ALLOWED';
     return this.game.guess(player.id, index, text);
+  }
+
+  call(socketId: string, index: number, letter: string, matchId: number): LettereOwn | null {
+    const player = this.players.find((p) => p.socketId === socketId);
+    if (!player || !(this.game instanceof Lettere) || matchId !== this.game.matchId) return null;
+    return this.game.call(player.id, index, letter);
+  }
+
+  stopBoard(socketId: string, index: number, matchId: number): boolean {
+    const player = this.players.find((p) => p.socketId === socketId);
+    return player !== undefined && this.game instanceof Lettere && matchId === this.game.matchId && this.game.stopBoard(player.id, index);
   }
 
   // A slow line can bring a move made in the match before. An older page does not say which one it means, and is trusted.
@@ -425,7 +442,7 @@ export class Room {
   }
 
   hint(): boolean {
-    return (this.game instanceof Catena || this.game instanceof Filo) && this.game.hint();
+    return this.game !== null && !(this.game instanceof Quiz) && this.game.hint();
   }
 
   private get isPlaying() {
@@ -447,8 +464,8 @@ export class Room {
     return this.game && id ? { game: this.gameId(this.game), id } : null;
   }
 
-  private gameId(game: Quiz | Catena | Filo): PlayableGameId {
-    return game instanceof Quiz ? 'quiz' : game instanceof Catena ? 'catena' : 'filo';
+  private gameId(game: PlayedGame): PlayableGameId {
+    return game instanceof Quiz ? 'quiz' : game instanceof Catena ? 'catena' : game instanceof Filo ? 'filo' : 'lettere';
   }
 
   private waitingScreen() {
@@ -512,7 +529,7 @@ export class Room {
     const isRead = () => this.settings.waitsForVoice && this.presenterHosts.size > 0;
     if (gameId === 'quiz') this.game = new Quiz(length, this.history, this.blacklist, getPlayers, onTimer, isRace, isRead);
     else {
-      const game = new (gameId === 'catena' ? Catena : Filo)(length, this.history, this.blacklist, getPlayers, onTimer, isRace, avoid);
+      const game = new WORD_GAMES[gameId](length, this.history, this.blacklist, getPlayers, onTimer, isRace, avoid);
       this.tournament?.addWords(game.hiddenWords);
       this.game = game;
     }

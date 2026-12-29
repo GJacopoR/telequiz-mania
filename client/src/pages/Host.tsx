@@ -107,7 +107,7 @@ function Lobby({ room, online }: { room: RoomState; online: boolean }) {
           <LineupEditor lineup={lineup} />
         ) : (
           <>
-            <section aria-label="Scegli il gioco" className="grid shrink-0 grid-cols-3 gap-3">
+            <section aria-label="Scegli il gioco" className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-4">
               {PLAYABLE.map((game) => (
                 <GameCard key={game.id} game={game} selected={game.id === selectedGame} onSelect={() => selectGame(game.id)} />
               ))}

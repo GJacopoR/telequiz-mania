@@ -2,7 +2,9 @@ import type { ClueStep, QuizState, RoomState, WordStep } from '@telequiz/shared'
 import chains from '../src/bank/catena.json';
 import threads from '../src/bank/filo.json';
 import bank from '../src/bank/quiz.json';
+import type { Lettere } from '../src/lettere';
 import { normalizeGuess } from '../src/normalize';
+import type { Room } from '../src/room';
 
 type Step = QuizState['step'];
 
@@ -44,3 +46,6 @@ export function leaksWord(payload: string, word: string) {
   const texts = (payload.match(/"(?:[^"\\]|\\.)*"/g) ?? []).map(normalizeGuess);
   return texts.some((text) => text.includes(normalizeGuess(word)));
 }
+
+// The board shows only some letters, and two phrases can look the same.
+export const phraseOf = (room: Room) => (room['game'] as Lettere)['current'];

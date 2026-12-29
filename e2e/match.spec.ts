@@ -3,7 +3,7 @@ import { answer, answers, button, expect, expectSameQuestion, readCode, REVEAL_T
 test('a full match, from the lobby to a second game', async ({ game }) => {
   const host = await game.openHost();
   await expect(button(host, 'Inizia partita')).toBeDisabled();
-  await expect(host.getByRole('region', { name: 'Scegli il gioco' }).getByRole('button')).toHaveText(['Quiz a risposta multipla', 'La Catena di Parole', 'Il Filo Comune']);
+  await expect(host.getByRole('region', { name: 'Scegli il gioco' }).getByRole('button')).toHaveText(['Quiz a risposta multipla', 'La Catena di Parole', 'Il Filo Comune', 'Lettera dopo lettera']);
 
   const anna = await game.join(host, 'Anna');
   const bruno = await game.join(host, 'Bruno');

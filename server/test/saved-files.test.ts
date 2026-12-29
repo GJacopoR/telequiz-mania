@@ -44,7 +44,8 @@ it('reads the questions already played in the same order, and writes them back i
   rmSync(path);
   // The latest one is already the last, so the list stays as it was.
   history.mark('quiz', saved.quiz.at(-1));
-  expect(readFileSync(path, 'utf8')).toBe(original('history.json'));
+  // This file is older than Lettera dopo lettera, whose list is added.
+  expect(readFileSync(path, 'utf8')).toBe(original('history.json').replace(/}\s*$/, ',"lettere":[]}'));
 });
 
 it('reads the reported questions, and keeps them all when it writes', () => {
@@ -54,8 +55,8 @@ it('reads the reported questions, and keeps them all when it writes', () => {
   expect(saved.quiz.filter((id: string) => blacklist.has('quiz', id))).toEqual(saved.quiz);
 
   blacklist.set('quiz', saved.quiz[0], true);
-  // This file is older than Il Filo Comune, whose list is added.
-  expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ ...saved, filo: [] });
+  // This file is older than Il Filo Comune and Lettera dopo lettera, whose lists are added.
+  expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual({ ...saved, filo: [], lettere: [] });
 });
 
 it('reads a tournament, brings the room back and writes back all it had', () => {

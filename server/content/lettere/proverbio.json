@@ -1,0 +1,18 @@
+[
+  {"id": "l-abito-non-fa-il-monaco", "label": "Proverbio", "text": "l’abito non fa il monaco", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "il-mattino-ha-l-oro-in-bocca", "label": "Proverbio", "text": "il mattino ha l’oro in bocca", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "l-appetito-vien-mangiando", "label": "Proverbio", "text": "l’appetito vien mangiando", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "il-silenzio-e-d-oro", "label": "Proverbio", "text": "il silenzio è d’oro", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "tale-padre-tale-figlio", "label": "Proverbio", "text": "tale padre, tale figlio", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "il-tempo-e-denaro", "label": "Proverbio", "text": "il tempo è denaro", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "molto-fumo-e-poco-arrosto", "label": "Proverbio", "text": "molto fumo e poco arrosto", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "l-occasione-fa-l-uomo-ladro", "label": "Proverbio", "text": "l’occasione fa l’uomo ladro", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "chiodo-scaccia-chiodo", "label": "Proverbio", "text": "chiodo scaccia chiodo", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "ogni-promessa-e-debito", "label": "Proverbio", "text": "ogni promessa è debito", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "una-rondine-non-fa-primavera", "label": "Proverbio", "text": "una rondine non fa primavera", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "tutto-il-mondo-e-paese", "label": "Proverbio", "text": "tutto il mondo è paese", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "la-paura-fa-novanta", "label": "Proverbio", "text": "la paura fa novanta", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "se-non-e-zuppa-e-pan-bagnato", "label": "Proverbio", "text": "se non è zuppa è pan bagnato", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "mente-sana-in-corpo-sano", "label": "Proverbio", "text": "mente sana in corpo sano", "difficulty": 3, "source": "manuale", "reviewed": true},
+  {"id": "vedi-napoli-e-poi-muori", "label": "Proverbio", "text": "vedi Napoli e poi muori", "difficulty": 3, "source": "manuale", "reviewed": true}
+]

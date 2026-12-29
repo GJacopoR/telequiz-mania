@@ -2,8 +2,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import threads from '../server/src/bank/filo.json' with { type: 'json' };
+import phrases from '../server/src/bank/lettere.json' with { type: 'json' };
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
-import { answer, answers, button, chooseLength, chooseScoring, expect, guess, hiddenWord, joinTeam, REVEAL_TIMEOUT, startCatena, startFilo, startMatch, test, threadOf, turnOn } from './fixtures';
+import { answer, answers, boardOf, button, callLetter, chooseLength, chooseScoring, expect, guess, guessPhrase, hiddenWord, joinTeam, phraseOf, REVEAL_TIMEOUT, startCatena, startFilo, startLettere, startMatch, test, threadOf, turnOn } from './fixtures';
 
 const LONG_QUESTION = 'In che anno l’Italia ha vinto i Mondiali di calcio nella finale di Berlino?';
 const LONG_OPTIONS = ['Michelangelo Buonarroti', 'La magnitudo dei terremoti', 'Pinguini Tattici Nucleari', 'Le sorelle Materassi'];
@@ -468,11 +469,97 @@ test('filo team screens fit in a race', { tag: '@layout' }, async ({ game }) => 
   await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
 });
 
+// The longest words, the longest kind, three full rows, and the punctuation.
+const WIDEST = ['rimboccarsi-le-maniche', 'la-treccia-di-raperonzolo', 'fare-orecchie-da-mercante', 'tale-padre-tale-figlio', 'il-cavallo-di-legno-di-troia'];
+
+for (const presenter of [false, true]) {
+  test(`lettere screens fit with the widest phrases, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {
+    test.slow();
+    // Telio is only on the TV: once is enough for the phones.
+    const phoneSizes = presenter ? [] : [...PORTRAIT, ...ROTATED];
+    const others = phrases.filter((p) => !WIDEST.includes(p.id)).map((p) => p.id);
+    expect(others).toHaveLength(phrases.length - WIDEST.length);
+    await game.server.stop();
+    writeFileSync(join(game.server.dataDir, 'blacklist.json'), JSON.stringify({ quiz: [], catena: [], filo: [], lettere: others }));
+    await game.server.start();
+    const host = await game.openHost();
+    if (presenter) await turnOn(host, 'Presentatore');
+    const phone = await game.join(host, 'Zia Giuseppina');
+    const other = await game.join(host, 'Marco');
+    await startLettere(host);
+
+    for (let i = 1; i <= WIDEST.length; i++) {
+      await expect(host.getByRole('heading', { name: `Frase ${i}/5` })).toBeVisible();
+      if (i === 1) {
+        await callLetter(phone, 'R');
+        await Promise.all([expectFits(host, 'call', [[844, 330], [1024, 700]]), expectFits(phone, 'called', [[320, 460], [568, 250]])]);
+        await phone.setViewportSize({ width: 390, height: 720 });
+        await host.setViewportSize({ width: 1366, height: 650 });
+        await callLetter(other, 'S');
+      } else await button(host, 'Salta').click();
+      const text = await phraseOf(host);
+      await guessPhrase(phone, 'una frase sbagliatissima');
+      await expect(phone.getByText('Errori 1/12 · −100')).toBeVisible();
+      await expect(boardOf(phone)).toBeVisible();
+      await Promise.all([expectFits(host, `board of ${text}`, [[390, 720], ...HOST_SIZES]), expectFits(phone, `board of ${text}`, phoneSizes)]);
+
+      await phone.getByLabel('La tua frase').focus();
+      for (const [width, height, visible] of presenter ? [] : KEYBOARD) {
+        await phone.setViewportSize({ width, height });
+        for (const control of [boardOf(phone), phone.getByLabel('La tua frase'), button(phone, 'Invia')]) {
+          const box = (await control.boundingBox())!;
+          expect(box.y, `${width}x${height}`).toBeGreaterThanOrEqual(0);
+          expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(visible);
+        }
+      }
+      await phone.setViewportSize({ width: 390, height: 720 });
+      await host.setViewportSize({ width: 1366, height: 650 });
+      await button(host, 'Salta').click();
+      await expect(host.getByRole('img', { name: text.toUpperCase(), exact: true })).toBeVisible();
+      await Promise.all([expectFits(host, `solution ${text}`, [[568, 250], [1024, 700]]), expectFits(phone, `feedback ${text}`, [[320, 460], [568, 250]])]);
+      await phone.setViewportSize({ width: 390, height: 720 });
+      await host.setViewportSize({ width: 1366, height: 650 });
+      // On a slow computer it has already moved on by itself.
+      if (i < WIDEST.length && (await button(host, 'Avanti').isVisible())) await button(host, 'Avanti').click();
+    }
+  });
+}
+
+test('lettere call pad fits in both orientations', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await game.join(host, 'Marco');
+  await startLettere(host);
+  await expectFits(phone, 'call', [...PORTRAIT, ...ROTATED]);
+});
+
+test('lettere team screens fit in a race', { tag: '@layout' }, async ({ game }) => {
+  const host = await game.openHost();
+  await chooseScoring(host, 'Vince il primo');
+  await button(host, 'Squadre').click();
+  const phone = await game.join(host, 'Zia Giuseppina');
+  await joinTeam(phone, 'Squadra Turchese');
+  const other = await game.join(host, 'Marco');
+  await joinTeam(other, 'Squadra Fucsia');
+  await startLettere(host);
+  await button(host, 'Salta').click();
+  await button(phone, 'Fermo!').click();
+  await expect(phone.getByLabel('La tua frase')).toBeFocused();
+  await expectFits(host, 'stopped', [[390, 720], ...HOST_SIZES]);
+  await guessPhrase(phone, 'una frase sbagliatissima');
+  await expect(phone.getByText(/^Errore: −100 punti/)).toBeVisible();
+  await expectFits(phone, 'waiting', [...PORTRAIT, ...ROTATED]);
+  await button(host, 'Salta').click();
+  await expect(phone.getByText('Nessuna squadra ha indovinato')).toBeVisible();
+  await expectFits(phone, 'feedback', [[320, 460], [390, 720], ...ROTATED]);
+});
+
 for (const { name, start, length } of [
   { name: 'quiz', start: startMatch, length: 15 },
   { name: 'untimed quiz', start: startMatch, length: 20 },
   { name: 'catena', start: startCatena, length: 15 },
   { name: 'filo', start: startFilo, length: 8 },
+  { name: 'lettere', start: startLettere, length: 8 },
 ]) {
   test(`${name} host header fits on the last turn, with many players`, { tag: '@layout' }, async ({ game }) => {
     const host = await game.openHost();

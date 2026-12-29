@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test as base, devices, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import chains from '../server/src/bank/catena.json' with { type: 'json' };
 import threads from '../server/src/bank/filo.json' with { type: 'json' };
+import phrases from '../server/src/bank/lettere.json' with { type: 'json' };
 import bank from '../server/src/bank/quiz.json' with { type: 'json' };
 
 export interface Options {
@@ -190,7 +191,7 @@ export async function expectSameQuestion(host: Page, phones: Page[]) {
   for (const phone of phones) await expect(phone.getByRole('heading', { level: 1 })).toHaveText(question);
 }
 
-export const chooseLength = (host: Page, count: number) => button(host, new RegExp(`^${count} (domande|parole)`)).click();
+export const chooseLength = (host: Page, count: number) => button(host, new RegExp(`^${count} (domande|parole|frasi)`)).click();
 
 export async function startMatch(host: Page, questions = 5) {
   await chooseLength(host, questions);
@@ -278,4 +279,33 @@ export async function threadOf(page: Page) {
   const first = (await page.locator('[data-clue]').first().textContent())!.trim();
   const [thread] = threads.filter((t) => first.startsWith(t.clues[0].word)).sort((a, b) => b.clues[0].word.length - a.clues[0].word.length);
   return thread;
+}
+
+export async function startLettere(host: Page, length = 5) {
+  await button(host, 'Lettera dopo lettera').click();
+  await chooseLength(host, length);
+  await button(host, 'Inizia partita').click();
+  await expect(host.getByRole('heading', { name: `Frase 1/${length}` })).toBeVisible();
+}
+
+export const boardOf = (page: Page) => page.getByRole('img', { name: /^Tabellone/ });
+
+// What the board shows can fit more than one phrase: then the host asks for more letters.
+export async function phraseOf(host: Page): Promise<string> {
+  const category = await host.getByRole('heading', { level: 2 }).first().textContent();
+  for (;;) {
+    const board = (await boardOf(host).getAttribute('aria-label'))!.replace('Tabellone: ', '');
+    const isIt = (text: string) => text.length === board.length && [...text.toUpperCase()].every((char, i) => char === board[i] || (board[i] === '_' && /\p{L}/u.test(char)));
+    const found = phrases.filter((p) => p.label === category && isIt(p.text));
+    if (found.length === 1) return found[0].text;
+    await button(host, 'Aiuto').click();
+    await expect(boardOf(host)).not.toHaveAccessibleName(`Tabellone: ${board}`);
+  }
+}
+
+export const callLetter = (phone: Page, letter: string) => phone.getByRole('button', { name: letter, exact: true }).click();
+
+export async function guessPhrase(phone: Page, text: string) {
+  await phone.getByLabel('La tua frase').fill(text);
+  await button(phone, 'Invia').click();
 }

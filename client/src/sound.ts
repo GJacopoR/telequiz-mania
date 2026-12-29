@@ -89,6 +89,15 @@ export const playChain = () =>
     [784, 0.3, 0.35],
   ]);
 
+// A letter that lights up by itself, every two seconds: softer than a hint.
+export const playLetter = () => play('triangle', 0.08, [[1047, 0, 0.12]]);
+
+export const playStop = () =>
+  play('square', 0.07, [
+    [659, 0, 0.09],
+    [440, 0.1, 0.25],
+  ]);
+
 export const playTick = () => play('square', 0.04, [[1000, 0, 0.06]]);
 
 export const playReveal = () =>

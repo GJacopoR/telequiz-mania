@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildBanks } from '../bank/banks';
-import { buildCatena, buildFilo, buildQuiz, checkChain, checkFact, checkQuestion, checkThread, factKey, pageOf, shapeOf, sourceFile, toJson } from '../bank/rules';
+import { buildCatena, buildFilo, buildLettere, buildQuiz, checkChain, checkFact, checkPhrase, checkQuestion, checkThread, factKey, pageOf, shapeOf, sourceFile, toJson } from '../bank/rules';
 import catena from '../src/bank/catena.json';
 import filo from '../src/bank/filo.json';
+import lettere from '../src/bank/lettere.json';
 import quiz from '../src/bank/quiz.json';
 
 const question = {
@@ -29,7 +30,7 @@ const thread = {
 const withClue = (index: number, clue: object) => ({ clues: thread.clues.map((c, i) => (i === index ? { ...c, ...clue } : c)) });
 
 describe('runtime banks', () => {
-  it.each([['quiz', quiz], ['catena', catena], ['filo', filo]])('%s is not empty', (_name, bank) => {
+  it.each([['quiz', quiz], ['catena', catena], ['filo', filo], ['lettere', lettere]])('%s is not empty', (_name, bank) => {
     expect(bank.length).toBeGreaterThan(0);
   });
 
@@ -39,7 +40,7 @@ describe('runtime banks', () => {
   });
 
   it('leave out what is only for editors', () => {
-    for (const item of [...quiz, ...catena, ...filo]) for (const key of ['source', 'reviewed', 'asOf', 'topic']) expect(item).not.toHaveProperty(key);
+    for (const item of [...quiz, ...catena, ...filo, ...lettere]) for (const key of ['source', 'reviewed', 'asOf', 'topic']) expect(item).not.toHaveProperty(key);
     for (const { clues } of filo) for (const clue of clues) expect(clue).not.toHaveProperty('field');
   });
 });
@@ -189,6 +190,43 @@ describe('Filo bank rules', () => {
   it('count every game as sent, also the ones not playable yet', () => {
     const filoChain = { ...chain, id: 'filo', words: ['Ago', 'Filo', 'Spinato'], links: [{ type: 'frase', text: 'ago e filo' }, { type: 'frase', text: 'filo spinato' }], accept: [] };
     expect(buildCatena([{ name: 'base.json', data: [chain, filoChain] }]).errors).toEqual(['base.json, filo: "filo" è contenuto in "filo": il test anti-cheat lo vedrebbe']);
+  });
+});
+
+describe('phrase rules', () => {
+  const phrase = { id: 'frase', label: 'Modo di dire', text: 'far ridere i polli', difficulty: 1, source: 'manuale', reviewed: true };
+  const TEXTS = [...'abcdefghilmnopqrst'].map((letter) => `una frase con la ${letter.repeat(2)}`);
+  const bank = (change: (i: number) => object = () => ({})) => [{ name: 'modo-di-dire.json', data: TEXTS.map((text, i) => ({ ...phrase, id: `frase-${i}`, text, ...change(i) })) }];
+
+  it('accept words, single spaces, commas and curly apostrophes', () => {
+    for (const text of ['far ridere i polli', 'tale padre, tale figlio', 'l’uovo di Colombo', 'purè di patate']) expect(checkPhrase({ ...phrase, text })).toEqual([]);
+  });
+
+  it.each([
+    [{ text: 'spaghetti' }, 'almeno due parole'],
+    [{ text: 'far  ridere i polli' }, 'spazi singoli'],
+    [{ text: "l'uovo di Colombo" }, 'apostrofi curvi'],
+    [{ text: 'le 7 meraviglie del mondo' }, 'solo lettere'],
+    [{ text: 'il buongiorno si vede dal mattino' }, 'supera 28 caratteri'],
+    [{ text: 'pesce blu' }, 'almeno 9 lettere'],
+    [{ text: 'una straordinarietà' }, 'una parola supera 13 caratteri'],
+    [{ label: '' }, 'manca label'],
+    [{ difficulty: 4 }, 'difficulty'],
+    [{ extra: 1 }, 'campo sconosciuto'],
+  ])('refuse %j', (change, error) => {
+    expect(checkPhrase({ ...phrase, ...change }).join()).toContain(error);
+  });
+
+  it('publish only what the game needs, and refuse too few phrases', () => {
+    const { items, errors } = buildLettere(bank());
+    expect(errors).toEqual([]);
+    expect(Object.keys(items[0]).sort()).toEqual(['difficulty', 'id', 'label', 'text']);
+    expect(buildLettere(bank((i) => ({ reviewed: i < 15 }))).errors).toEqual([expect.stringContaining('almeno 16')]);
+  });
+
+  it('refuse the same phrase twice, also inside a longer one', () => {
+    expect(buildLettere(bank((i) => (i === 1 ? { text: TEXTS[0].toUpperCase() } : {}))).errors).toEqual([expect.stringContaining('frase già usato')]);
+    expect(buildLettere(bank((i) => (i === 1 ? { text: `ancora ${TEXTS[0]}` } : {}))).errors).toEqual([expect.stringContaining('è dentro "ancora una frase con la aa"')]);
   });
 });
 

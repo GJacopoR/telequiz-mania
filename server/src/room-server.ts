@@ -37,6 +37,8 @@ const PAYLOAD_EVENTS = new Set([
   'player:chooseTeam',
   'player:answer',
   'player:guess',
+  'player:call',
+  'player:stop',
 ]);
 
 // Any device on the Wi-Fi can send anything, and an exception in a handler would stop the server.
@@ -227,6 +229,17 @@ export function createRoomServer(
       ack({ ok: true, ...guess });
       if (guess.outcome === 'repeated') return;
       sendOwn(room.teamMoves(peer.id));
+      broadcast();
+    },
+
+    'player:call'(peer, payload, ack) {
+      const own = room.call(peer.id, payload.index, asText(payload.letter), payload.matchId);
+      ack(own ? { ok: true, own } : { ok: false, error: 'NOT_ALLOWED' });
+      broadcast();
+    },
+
+    'player:stop'(peer, payload, ack) {
+      ack(result(room.stopBoard(peer.id, payload.index, payload.matchId)));
       broadcast();
     },
 

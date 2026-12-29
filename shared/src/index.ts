@@ -1,5 +1,5 @@
 export type GameId = 'quiz' | 'catena' | 'dimmi' | 'lettere' | 'filo';
-export type PlayableGameId = 'quiz' | 'catena' | 'filo';
+export type PlayableGameId = 'quiz' | 'catena' | 'filo' | 'lettere';
 export type Phase = 'lobby' | 'playing';
 export type GameMode = 'solo' | 'squadre';
 export type TeamId = 'a' | 'b';
@@ -16,8 +16,8 @@ export const GAMES: Game[] = [
   { id: 'quiz', title: 'Quiz a risposta multipla', available: true },
   { id: 'catena', title: 'La Catena di Parole', available: true },
   { id: 'filo', title: 'Il Filo Comune', available: true },
+  { id: 'lettere', title: 'Lettera dopo lettera', available: true },
   { id: 'dimmi', title: 'Dimmi la parola', available: false },
-  { id: 'lettere', title: 'Lettera dopo lettera', available: false },
 ];
 
 export const TEAMS: { id: TeamId; name: string; shortName: string }[] = [
@@ -90,6 +90,7 @@ export const MATCH_LENGTHS: Record<PlayableGameId, readonly number[]> = {
   quiz: [5, 10, 15],
   catena: [5, 10, 15],
   filo: [3, 5, 8],
+  lettere: [3, 5, 8],
 };
 
 // A quiz of this many questions has no time limit, and a right answer is worth one point. Only for a single match.
@@ -101,7 +102,7 @@ export const singleMatchLengths = (gameId: PlayableGameId): readonly number[] =>
 
 export const isUntimed = (gameId: PlayableGameId, length: number) => gameId === 'quiz' && length === UNTIMED_QUIZ_LENGTH;
 
-export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole', filo: 'parole' };
+export const MATCH_UNITS: Record<PlayableGameId, string> = { quiz: 'domande', catena: 'parole', filo: 'parole', lettere: 'frasi' };
 
 export interface LineupEntry {
   gameId: PlayableGameId;
@@ -295,7 +296,73 @@ export interface FiloStandingsStep extends FiloBase {
 
 export type FiloState = ClueStep | ThreadRevealStep | FiloStandingsStep;
 
-export type GameState = QuizState | CatenaState | FiloState;
+// Lettera dopo lettera: a hidden phrase lights up on a board, one letter at a time, while its prize goes down.
+export const CONSONANTS = [...'BCDFGHLMNPQRSTVZ'];
+// Everyone calls a consonant before the board starts.
+export const LETTERE_CALL_SECONDS = 10;
+// For each time the called letter is in the phrase.
+export const LETTERE_CALL_POINTS = 50;
+// A letter every two seconds, or sooner in a long phrase, so that they all come within LETTERE_MAX_LIGHTING_SECONDS.
+export const LETTERE_LETTER_SECONDS = 2;
+export const LETTERE_MAX_LIGHTING_SECONDS = 30;
+// After the last letter.
+export const LETTERE_LAST_SECONDS = 8;
+export const LETTERE_TOP_PRIZE = 1000;
+export const LETTERE_MIN_POINTS = 200;
+export const LETTERE_REVEAL_SECONDS = 7;
+// In a race: the time to write after "Fermo!", and the letters to wait for after a mistake.
+export const LETTERE_STOP_SECONDS = 10;
+export const LETTERE_WAIT_LETTERS = 2;
+// In the board, a letter still hidden.
+export const HIDDEN_LETTER = '_';
+
+interface LettereBase extends GameBase {
+  kind: 'lettere';
+  index: number;
+  total: number;
+}
+
+interface BoardBase extends LettereBase, Timing {
+  category: string;
+  // The phrase in capitals, with spaces and apostrophes, and HIDDEN_LETTER for what is still hidden.
+  board: string;
+}
+
+export interface CallStep extends BoardBase {
+  step: 'call';
+  calledIds: string[];
+}
+
+// The timing counts down to the end of the phrase, or to the end of the time to write while the board is stopped.
+export interface BoardStep extends BoardBase {
+  step: 'board';
+  prize: number;
+  // Letters that have come by themselves, and those still to come.
+  lit: number;
+  left: number;
+  solvedIds: string[];
+  wrongGuesses: number;
+  // Only in a race. Who stopped the board, and is writing.
+  stoppedBy: string | null;
+  // Only in a race: the mistakes of each side, a team or a player, and how many letters must have come before it can stop the board again.
+  mistakes: { sideId: string; wrong: number; from: number }[];
+}
+
+export interface PhraseRevealStep extends LettereBase {
+  step: 'reveal';
+  category: string;
+  phrase: string;
+  // `points` include `bonus`, those of the called letter.
+  results: { playerId: string; points: number; bonus: number; letter: string | null; wrong: number; isSolved: boolean }[];
+}
+
+export interface LettereStandingsStep extends LettereBase {
+  step: 'leaderboard' | 'finished';
+}
+
+export type LettereState = CallStep | BoardStep | PhraseRevealStep | LettereStandingsStep;
+
+export type GameState = QuizState | CatenaState | FiloState | LettereState;
 
 // What a player already did in the open round, or their team in a race. Sent only to them.
 export interface CatenaOwn {
@@ -320,7 +387,19 @@ export interface FiloOwn {
   // The answer, once guessed.
   word: string | null;
 }
-export type OwnMove = { kind: 'quiz'; choice: number } | CatenaOwn | FiloOwn;
+export interface LettereOwn {
+  kind: 'lettere';
+  // The called letter, and what it is worth.
+  letter: string | null;
+  bonus: number;
+  wrong: number;
+  tried: string[];
+  isBlocked: boolean;
+  // The phrase, once guessed.
+  word: string | null;
+}
+export type GuessOwn = CatenaOwn | FiloOwn | LettereOwn;
+export type OwnMove = { kind: 'quiz'; choice: number } | GuessOwn;
 
 export type ErrorCode = 'ROOM_NOT_FOUND' | 'INVALID_NICKNAME' | 'NICKNAME_TAKEN' | 'INVALID_TOKEN' | 'TOO_FAST' | 'NOT_ALLOWED';
 export type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: ErrorCode };
@@ -328,7 +407,8 @@ export type HostJoinResult = Result<{ room: RoomState; joinUrl: string | null }>
 export type PlayerJoinResult = Result<{ playerToken: string; playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerResumeResult = Result<{ playerId: string; own: OwnMove | null; room: RoomState }>;
 export type PlayerAnswerResult = Result<{ choice: number }>;
-export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: CatenaOwn | FiloOwn }>;
+export type PlayerGuessResult = Result<{ outcome: 'right' | 'wrong' | 'repeated'; own: GuessOwn }>;
+export type PlayerCallResult = Result<{ own: LettereOwn }>;
 type Ack<R = Result> = (result: R) => void;
 
 export interface ClientToServerEvents {
@@ -360,6 +440,9 @@ export interface ClientToServerEvents {
   // A page loaded before `matchId` existed does not send it.
   'player:answer': (payload: { matchId?: number; index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
   'player:guess': (payload: { matchId?: number; index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
+  'player:call': (payload: { matchId: number; index: number; letter: string }, ack: Ack<PlayerCallResult>) => void;
+  // In a race at Lettera dopo lettera: stops the board to write the phrase.
+  'player:stop': (payload: { matchId: number; index: number }, ack: Ack) => void;
   'player:leave': (ack: Ack) => void;
 }
 

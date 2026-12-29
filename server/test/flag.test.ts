@@ -43,9 +43,9 @@ describe('flagging a wrong question', () => {
     expect(room.toState().isFlagged).toBe(false);
     expect(room.flag(0, true)).toBe(true);
     expect(room.toState().isFlagged).toBe(true);
-    expect(saved()).toEqual({ quiz: [id], catena: [], filo: [] });
+    expect(saved()).toEqual({ quiz: [id], catena: [], filo: [], lettere: [] });
     room.flag(0, false);
-    expect(saved()).toEqual({ quiz: [], catena: [], filo: [] });
+    expect(saved()).toEqual({ quiz: [], catena: [], filo: [], lettere: [] });
   });
 
   it('works on the reveal and the leaderboard too, but not on another question', () => {
@@ -94,7 +94,7 @@ describe('flagging a wrong question', () => {
     room.selectGame('catena');
     room.startGame();
     room.flag(0, true);
-    expect(saved()).toEqual({ quiz: [], catena: [chainAt(room.toState()).id], filo: [] });
+    expect(saved()).toEqual({ quiz: [], catena: [chainAt(room.toState()).id], filo: [], lettere: [] });
   });
 
   it('flags threads of Il Filo Comune, which are never drawn again', () => {
@@ -103,7 +103,7 @@ describe('flagging a wrong question', () => {
     room.startGame();
     const flagged = threadAt(room.toState()).id;
     room.flag(0, true);
-    expect(saved()).toEqual({ quiz: [], catena: [], filo: [flagged] });
+    expect(saved()).toEqual({ quiz: [], catena: [], filo: [flagged], lettere: [] });
     for (let match = 0; match < threads.length / 5; match++) {
       room.backToLobby();
       room.startGame();

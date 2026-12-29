@@ -2,7 +2,7 @@
 
 ## Content
 
-The questions and the chains of La Catena di Parole are written for this game, and are licensed under CC BY-SA 4.0: see `server/content/LICENSE`. They draw on these sources:
+The questions, the chains of La Catena di Parole, the threads of Il Filo Comune and the list of phrases of Lettera dopo lettera are put together for this game, and are licensed under CC BY-SA 4.0: see `server/content/LICENSE`. They draw on these sources:
 
 - **Wikidata** (https://www.wikidata.org), CC0: facts that `npm run bank:build` uses to check answers, such as capitals, authors and directors.
 - **Italian Wikipedia** (https://it.wikipedia.org), CC BY-SA 4.0: the source of most questions. Questions in `server/content/quiz/cc-by-sa` are adapted from Wikipedia texts, including the "Lo sapevi che" section, and are distributed under CC BY-SA 4.0; see the `LICENSE.md` in that folder. Every question links to its source in `source`.

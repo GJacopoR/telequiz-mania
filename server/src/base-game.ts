@@ -68,8 +68,12 @@ export abstract class BaseGame<Move extends { points: number }> {
   }
 
   revealIfComplete() {
+    if (this.everyonePresent((id) => this.isDone(id))) this.skipTimer();
+  }
+
+  protected everyonePresent(check: (playerId: string) => boolean) {
     const present = this.getPlayers().filter((p) => p.present);
-    if (present.length > 0 && present.every((p) => this.isDone(p.id))) this.skipTimer();
+    return present.length > 0 && present.every((p) => check(p.id));
   }
 
   // After a move: in a race the first right one ends the round, otherwise the last one of those present does.

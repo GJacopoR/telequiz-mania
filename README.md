@@ -68,7 +68,7 @@ Check by hand before game night:
 ## Structure
 
 - `shared`: types, Socket.IO event contract, game list
-- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts` and `catena.ts`. The room and the games use nothing from Node, so that they can also run in a browser: `npm run typecheck` checks it
+- `server`: Express, Socket.IO, in-memory room (a restart creates a new room, unless a tournament is in progress). Each game extends `BaseGame`, in `quiz.ts`, `catena.ts`, `filo.ts` and `lettere.ts`. The room and the games use nothing from Node, so that they can also run in a browser: `npm run typecheck` checks it
 - `client`: React pages `/`, `/host`, `/play`, `/crediti`. `src/relay` is used only in the build for the online host
 - `relay`: the online host, with its own packages. The PC mode does not need them
 
@@ -96,6 +96,8 @@ Edit the files in `server/content`, then run `npm run bank:build`. It checks eve
 
   It also warns when a hidden word is a hidden word of La Catena too, since a tournament could show it twice. The review checks the rest: links are compound words, idioms, fixed phrases or associations everyone knows, never generic descriptions; no clue is an adjective; a child knows the last two clues.
 
+- `lettere/*.json`, for Lettera dopo lettera: each phrase has its `text`, a `label` that says what kind of phrase it is ("Modo di dire", "Proverbio", "A tavola"…), the only clue on the board, and a `difficulty` from 1 to 3. A text has at least two words and 9 letters, at most 28 characters with no word over 13, and only letters, spaces, commas and curly apostrophes. `bank:build` refuses a phrase that is inside another one. The review checks that everyone knows the phrase word for word, articles included.
+
 A hidden word may not appear inside the `id` of another chain or thread, nor inside the words the game always sends to the phones: the names of all the games (also those not playable yet), the match formats, the modes and the phases. `bank:build` refuses it, because a player could read it before guessing.
 
 Every item also has:
@@ -115,7 +117,7 @@ Every item also has:
 
 ### Wrong questions
 
-"Segnala" on the host screen, during a question or a chain or at its solution, adds it to `server/content/blacklist.json`, and it is never drawn again. Pressing it again takes the report back. `npm run bank:build` leaves out what is in the list; commit both. Set `BLACKLIST` to keep the list elsewhere.
+"Segnala" on the host screen, during a question, a word or a phrase or at its solution, adds it to `server/content/blacklist.json`, and it is never drawn again. Pressing it again takes the report back. `npm run bank:build` leaves out what is in the list; commit both. Set `BLACKLIST` to keep the list elsewhere.
 
 A match mixes categories and difficulties. What appeared on screen is remembered in `server/data/history.json`, even after a restart, and nothing repeats until everything has been played. Then the oldest come back first. Delete the file, with the server stopped, to start again.
 
@@ -125,7 +127,7 @@ A match mixes categories and difficulties. What appeared on screen is remembered
 
 - **Chi fa punti:** for every game of a match or a tournament. It cannot change while one is in progress.
   - "Rispondono tutti", the usual one: everyone can answer until the round ends, and speed gives more points. A team scores the average of its members.
-  - "Vince il primo", a race: the first right answer takes the points, all of them for the team, and ends the round. In the quiz a wrong answer leaves out only the player who gave it, until the next question.
+  - "Vince il primo", a race: the first right answer takes the points, all of them for the team, and ends the round. In the quiz a wrong answer leaves out only the player who gave it, until the next question. In Lettera dopo lettera a player stops the board first, then writes.
 - **Aspetta Telio:** only in the quiz, and only with the presenter on: without him the switch is off and cannot be pressed. During a match it can be turned on, from the next question, or off, at once. The question is on the screens while Telio reads it, but nobody can answer. When he finishes everyone can, and the time starts. "Salta lettura" opens the answers at once. They also open if he is turned off, if the TV disconnects, or a few seconds later than he should need if his voice never ends.
 
 ## Quiz
@@ -189,6 +191,20 @@ Five clues appear one at a time, from the hardest to the easiest, and players lo
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
 - **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. In a race between teams each member has a free guess of their own, and the other errors of the whole team count.
 - **Tournament:** a hidden word of La Catena or Il Filo Comune never comes back in the same tournament, while there are others to draw.
+
+## Lettera dopo lettera
+
+A hidden phrase lights up on a board one letter at a time, and players write it as soon as they know it. The rules are constants in `shared/src/index.ts` and at the top of `server/src/lettere.ts`.
+
+- **Called letter:** first everyone calls a consonant on their phone, all together, in 10 seconds. The board opens as soon as everyone has called, or when the host presses "Salta". A called letter is worth 50 points for each time it is in the phrase, also to those who do not find the phrase. In a race those points go only to the winner.
+- **What lights up at once:** the letters called by most players, up to a third of the phrase, so that a big group does not uncover it all. The other called letters are the first to come.
+- **Board:** a letter every 2 seconds, or sooner in a long phrase, so that they all come within 30. The first letter of each word comes last. It stops at three quarters of the phrase, and players have 8 seconds more.
+- **Prize:** from 1000 down to 200 with each letter that comes by itself, minus 100 per wrong guess (at most 800), never below 200. Repeated guesses are free, and after 12 wrong ones the player waits for the solution.
+- **Typing:** case, accents, apostrophes, commas and spaces do not count. In a phrase of 12 letters or more one typing mistake is forgiven: a letter wrong, missing or too many, or two swapped.
+- **Aiuto:** shows the next letter at once, and the prize goes down with it.
+- **Race:** nobody can write before pressing "Fermo!". The board stops for everyone, and that player has 10 seconds. After a mistake, or if nothing is written, the board starts again: 100 points less, and that player, or the whole team, waits for two letters before trying again. When nobody can try any more, the phrase ends.
+- **Reveal:** 7 seconds.
+- **Teams:** the average of the members, called letters included. In a race a team shares its mistakes and its waits.
 
 ## Presenter
 
