@@ -38,7 +38,7 @@ export function FiloPad({ game, me }: { game: ClueStep; me: Standing }) {
             Indovinato! In attesa degli altri…
           </p>
         ) : (
-          <GuessForm index={game.index} own={own} isOpen={seconds > 0 || game.clues.length < 5} prompt="Che parola lega gli indizi?" />
+          <GuessForm round={game} own={own} isOpen={seconds > 0 || game.clues.length < 5} prompt="Che parola lega gli indizi?" />
         )}
       </div>
     </div>

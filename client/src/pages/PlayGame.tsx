@@ -13,7 +13,7 @@ export function PlayGame({ game }: { game: GameState }) {
 
   if (game.step === 'question') return <AnswerPad key={game.question.text} quiz={game} me={me} />;
   if (game.step === 'word') return <GuessPad key={game.endsAt} game={game} me={me} />;
-  if (game.step === 'clue') return <FiloPad key={game.index} game={game} me={me} />;
+  if (game.step === 'clue') return <FiloPad key={`${game.matchId} ${game.index}`} game={game} me={me} />;
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 short:gap-2">

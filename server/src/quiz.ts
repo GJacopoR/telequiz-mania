@@ -66,6 +66,7 @@ export class Quiz extends BaseGame<{ choice: number; points: number }> {
   toState(): QuizState {
     const base = {
       kind: 'quiz' as const,
+      matchId: this.matchId,
       isTimed: this.isTimed,
       isRace: this.isRace,
       index: this.index,

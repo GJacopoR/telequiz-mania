@@ -269,6 +269,24 @@ test.describe('a deploy', () => {
     await expectInSync(host, guests);
     expect(deploy.loads).toBe(3);
   });
+
+  testDeploy('a script that is not there yet does not enter the copy as a page', async (deploy) => {
+    const { site, pages, host, guests } = deploy;
+    const older = await deploy.versions();
+    site.isMissing = true;
+    await deploy.publish();
+    await wait(4_000);
+    expect(await deploy.versions()).toEqual(older);
+    const wrong = () => Promise.all(pages.map((page) => page.evaluate(async () => {
+      const copies = await Promise.all((await caches.keys()).map((key) => caches.open(key)));
+      const files = (await Promise.all(copies.map(async (copy) => Promise.all((await copy.keys()).map(async (r) => [r.url, (await copy.match(r))!.headers.get('content-type')]))))).flat();
+      return files.filter(([url, type]) => url!.includes('/assets/') && type!.startsWith('text/html')).length;
+    })));
+    expect(await wrong()).toEqual([0, 0, 0]);
+    site.isMissing = false;
+    await expect.poll(deploy.versions, { timeout: 60_000 }).toEqual([site.entry, site.entry, site.entry]);
+    await expectInSync(host, guests);
+  });
 });
 
 test('a page that opens while its scripts are being replaced loads again by itself, once', async ({ stage }) => {

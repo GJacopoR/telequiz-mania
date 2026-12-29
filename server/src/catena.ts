@@ -63,6 +63,7 @@ export class Catena extends BaseGame<{ points: number }> {
     const { words, links } = this.current;
     const base = {
       kind: 'catena' as const,
+      matchId: this.matchId,
       index: this.index,
       total: this.chains.length,
       isRace: this.isRace,

@@ -40,7 +40,7 @@ export function GuessPad({ game, me }: { game: WordStep; me: Standing }) {
         </p>
       ) : (
         <GuessForm
-          index={game.index}
+          round={game}
           own={own}
           isOpen={seconds > 0}
           prompt="Che parola le unisce?"
