@@ -277,6 +277,25 @@ describe('guessing when everyone answers', () => {
     expect([long >= 3, short >= 1]).toEqual([true, true]);
   });
 
+  it('accepts another version of the phrase with words of the same length, and shows the usual one', () => {
+    const [anna] = join('Anna', 'Bruno');
+    const others = phrases.filter((p) => !('accept' in p)).map((p) => p.id);
+    const played = new Set<string>();
+    for (const id of others) room['blacklist'].set('lettere', id, true);
+    start(8);
+    while (game().step !== 'finished') {
+      const { text, accept = [] } = phraseOf(room);
+      openBoard();
+      expect(guess('Anna', accept[0])).toMatchObject({ outcome: 'right', own: { word: text } });
+      expect(leaksWord(JSON.stringify(state()), accept[0])).toBe(false);
+      played.add(text);
+      room.skipTimer();
+      expect(reveal().results.find((r) => r.playerId === anna.id)!.isSolved).toBe(true);
+      while (game().step !== 'call' && game().step !== 'finished') room.next();
+    }
+    expect(played.size).toBe(8);
+  });
+
   it('never lets anyone stop the board', () => {
     join('Anna');
     start();

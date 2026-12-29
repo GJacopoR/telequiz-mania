@@ -213,6 +213,9 @@ describe('phrase rules', () => {
     [{ label: '' }, 'manca label'],
     [{ difficulty: 4 }, 'difficulty'],
     [{ extra: 1 }, 'campo sconosciuto'],
+    [{ accept: [] }, 'elenco di frasi'],
+    [{ accept: ['fare ridere i polli'] }, 'non ha parole lunghe come'],
+    [{ accept: ['Far ridere i polli'] }, 'accettata ripetuta'],
   ])('refuse %j', (change, error) => {
     expect(checkPhrase({ ...phrase, ...change }).join()).toContain(error);
   });

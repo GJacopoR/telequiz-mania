@@ -470,7 +470,7 @@ test('filo team screens fit in a race', { tag: '@layout' }, async ({ game }) => 
 });
 
 // The longest words, the longest kind, three full rows, and the punctuation.
-const WIDEST = ['rimboccarsi-le-maniche', 'la-treccia-di-raperonzolo', 'fare-orecchie-da-mercante', 'tale-padre-tale-figlio', 'il-cavallo-di-legno-di-troia'];
+const WIDEST = ['rimboccarsi-le-maniche', 'la-treccia-di-raperonzolo', 'fare-orecchie-da-mercante', 'tale-padre-tale-figlio', 'la-scoperta-dell-acqua-calda'];
 
 for (const presenter of [false, true]) {
   test(`lettere screens fit with the widest phrases, presenter ${presenter ? 'on' : 'off'}`, { tag: '@layout' }, async ({ game }) => {

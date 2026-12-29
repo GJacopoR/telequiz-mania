@@ -13,7 +13,7 @@ const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'd
 const CHAIN_FIELDS = [...COMMON_FIELDS, 'words', 'links', 'accept'];
 const THREAD_FIELDS = [...COMMON_FIELDS, 'word', 'clues', 'accept', 'topic', 'difficulty'];
 const CLUE_FIELDS = ['word', 'type', 'text', 'field'];
-const PHRASE_FIELDS = [...COMMON_FIELDS, 'label', 'text', 'difficulty'];
+const PHRASE_FIELDS = [...COMMON_FIELDS, 'label', 'text', 'accept', 'difficulty'];
 
 // Questions adapted from texts under this license live apart, with its notice.
 export const SHARE_ALIKE = 'cc-by-sa/';
@@ -223,7 +223,7 @@ export function checkThread(item: Item): string[] {
 
 // `label` is the only clue on the board, besides the letters.
 export function checkPhrase(item: Item): string[] {
-  const { label, text, difficulty } = item;
+  const { label, text, accept, difficulty } = item;
   const errors = checkCommon(item, PHRASE_FIELDS);
   if (item.source !== 'manuale' && !isSource(item.source)) errors.push('source deve essere "manuale" o un link https');
   if (!isText(label)) errors.push('manca label');
@@ -233,6 +233,13 @@ export function checkPhrase(item: Item): string[] {
   if (text.length > MAX_PHRASE) errors.push(`la frase supera ${MAX_PHRASE} caratteri`);
   if (normalizeGuess(text).length < MIN_PHRASE_LETTERS) errors.push(`la frase deve avere almeno ${MIN_PHRASE_LETTERS} lettere`);
   if (text.split(' ').some((word) => word.length > MAX_PHRASE_WORD)) errors.push(`una parola supera ${MAX_PHRASE_WORD} caratteri`);
+  if (accept !== undefined) {
+    if (!Array.isArray(accept) || accept.length === 0 || !accept.every(isText)) return [...errors, 'accept deve essere un elenco di frasi, o mancare'];
+    // The board shows how long the words are: another version of the phrase is fair only if it fits the same tiles.
+    const shape = (phrase: string) => phrase.replace(/\p{L}/gu, '_');
+    for (const other of accept) if (shape(other) !== shape(text)) errors.push(`"${other}" non ha parole lunghe come quelle di "${text}"`);
+    if (hasRepeats([text, ...accept].map(normalizeGuess))) errors.push('risposta accettata ripetuta');
+  }
   return errors;
 }
 
@@ -418,7 +425,7 @@ export function buildLettere(files: ContentFile[], excluded: string[] = []) {
       if (longer) errors.push(`${file}, ${item.id}: "${item.text}" è dentro "${longer.item.text}"`);
     }
   }
-  return publish(entries.map((e) => e.item), errors, excluded, MIN_PHRASES, ({ id, label, text, difficulty }) => ({ id, label, text, difficulty }));
+  return publish(entries.map((e) => e.item), errors, excluded, MIN_PHRASES, ({ id, label, text, accept, difficulty }) => ({ id, label, text, ...(accept && { accept }), difficulty }));
 }
 
 // One item per line, so that changes are easy to review.

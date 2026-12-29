@@ -6,7 +6,7 @@
   {"id": "il-golfo-di-napoli", "label": "Luoghi e monumenti", "text": "il golfo di Napoli", "difficulty": 1, "source": "manuale", "reviewed": true},
   {"id": "le-cinque-terre", "label": "Luoghi e monumenti", "text": "le Cinque Terre", "difficulty": 1, "source": "manuale", "reviewed": true},
   {"id": "la-valle-d-aosta", "label": "Luoghi e monumenti", "text": "la Valle d’Aosta", "difficulty": 1, "source": "manuale", "reviewed": true},
-  {"id": "il-vulcano-etna", "label": "Luoghi e monumenti", "text": "il vulcano Etna", "difficulty": 1, "source": "manuale", "reviewed": true},
+  {"id": "la-torre-di-pisa", "label": "Luoghi e monumenti", "text": "la Torre di Pisa", "difficulty": 1, "source": "manuale", "reviewed": true},
   {"id": "le-cascate-del-niagara", "label": "Luoghi e monumenti", "text": "le cascate del Niagara", "difficulty": 1, "source": "manuale", "reviewed": true},
   {"id": "il-canale-di-panama", "label": "Luoghi e monumenti", "text": "il Canale di Panama", "difficulty": 2, "source": "manuale", "reviewed": true},
   {"id": "monaco-di-baviera", "label": "Luoghi e monumenti", "text": "Monaco di Baviera", "difficulty": 2, "source": "manuale", "reviewed": true},
@@ -18,8 +18,10 @@
   {"id": "il-teatro-alla-scala", "label": "Luoghi e monumenti", "text": "il Teatro alla Scala", "difficulty": 2, "source": "manuale", "reviewed": true},
   {"id": "il-tunnel-della-manica", "label": "Luoghi e monumenti", "text": "il tunnel della Manica", "difficulty": 2, "source": "manuale", "reviewed": true},
   {"id": "il-campanile-di-giotto", "label": "Luoghi e monumenti", "text": "il campanile di Giotto", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "il-ponte-di-rialto", "label": "Luoghi e monumenti", "text": "il Ponte di Rialto", "difficulty": 2, "source": "manuale", "reviewed": true},
+  {"id": "la-reggia-di-caserta", "label": "Luoghi e monumenti", "text": "la Reggia di Caserta", "difficulty": 2, "source": "manuale", "reviewed": true},
   {"id": "il-corno-d-africa", "label": "Luoghi e monumenti", "text": "il Corno d’Africa", "difficulty": 3, "source": "manuale", "reviewed": true},
-  {"id": "le-colonne-d-ercole", "label": "Luoghi e monumenti", "text": "le colonne d’Ercole", "difficulty": 3, "source": "manuale", "reviewed": true},
+  {"id": "le-colonne-d-ercole", "label": "Luoghi e monumenti", "text": "le Colonne d’Ercole", "difficulty": 3, "source": "manuale", "reviewed": true},
   {"id": "il-faro-di-alessandria", "label": "Luoghi e monumenti", "text": "il faro di Alessandria", "difficulty": 3, "source": "manuale", "reviewed": true},
   {"id": "il-muro-del-pianto", "label": "Luoghi e monumenti", "text": "il Muro del pianto", "difficulty": 3, "source": "manuale", "reviewed": true}
 ]

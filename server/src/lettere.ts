@@ -38,6 +38,8 @@ export interface Phrase {
   // What kind of phrase it is.
   label: string;
   text: string;
+  // Other versions as well known, with words of the same length.
+  accept?: string[];
   difficulty: number;
 }
 
@@ -185,8 +187,8 @@ export class Lettere extends BaseGame<{ points: number; isSolved: boolean }> {
     if (this.moves.has(playerId)) return reply('right');
     if (this.isRace ? this.stop?.playerId !== playerId : this.isOut(playerId)) return 'NOT_ALLOWED';
 
-    const { text: phrase } = this.current;
-    const attempt = this.attempts.check(playerId, text, [phrase], this.letters.length >= TYPO_LETTERS);
+    const { text: phrase, accept = [] } = this.current;
+    const attempt = this.attempts.check(playerId, text, [phrase, ...accept], this.letters.length >= TYPO_LETTERS);
     if (attempt === 'TOO_FAST') return attempt;
     if (attempt === 'repeated') return reply(attempt);
 
