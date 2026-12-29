@@ -36,7 +36,7 @@ const findProblems = (page: Page) =>
       const isHidden = el.clientWidth <= 1;
       if (!isHidden && el.scrollWidth > el.clientWidth + 1) problems.push(`text "${el.textContent!.slice(0, 30)}" is wider than its box`);
     }
-    for (const tile of document.querySelectorAll('p[role=img] > span')) {
+    for (const tile of document.querySelectorAll('p[role=img] > span, [data-tile]')) {
       if (tile.scrollWidth > tile.clientWidth + 1) problems.push(`letter "${tile.textContent}" spills out of its tile`);
     }
     const clues = [...document.querySelectorAll('[data-clue]')];

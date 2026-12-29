@@ -9,6 +9,7 @@ import {
   type ClueStep,
   type FiloState,
   type Intro,
+  type LettereState,
   type PlayableGameId,
   type QuizState,
   type Standing,
@@ -25,6 +26,7 @@ import {
   markRulesSpoken,
   onExtendScreen,
   presenterLine,
+  stopLine,
   tournamentLine,
 } from '../src/presenter';
 
@@ -210,7 +212,7 @@ describe('tournament', () => {
       [{ teamId: 'a', score: a, rank: a >= b ? 1 : 2, gained: 0 }, { teamId: 'b', score: b, rank: b >= a ? 1 : 2, gained: 0 }].sort((x, y) => x.rank - y.rank) as TeamStanding[];
     const lines = [null, teamsOf(3, 1), teamsOf(900, 1200), teamsOf(1, 1), teamsOf(0, 0)].flatMap((teams) =>
       [solo, close, none].flatMap((list) =>
-        (['quiz', 'catena', 'filo'] as const).flatMap((kind) => {
+        (['quiz', 'catena', 'filo', 'lettere'] as const).flatMap((kind) => {
           presenterLine(questionAt(0));
           const board = { kind, step: 'leaderboard', index: 4, total: 10, standings: list, teams } as QuizState;
           tournamentLine(after(0, []));
@@ -326,16 +328,46 @@ describe('filo', () => {
   });
 });
 
+describe('lettere', () => {
+  const base = { kind: 'lettere' as const, matchId: 1, isRace: false, total: 5, standings: [], teams: null };
+  const timing = { endsAt: 0, durationMs: 10_000, serverNow: 0 };
+  const callAt = (index: number): LettereState => ({ ...base, ...timing, step: 'call', index, category: 'Modo di dire', board: '____’____', calledIds: [] });
+  const revealWithSolved = (solved: number): LettereState => ({
+    ...base, step: 'reveal', index: 1, category: 'Modo di dire', phrase: 'far ridere i polli',
+    results: Array.from({ length: 3 }, (_, i) => ({ playerId: `${i}`, points: 50, bonus: 50, letter: 'R', wrong: 0, isSolved: i < solved })),
+  });
+  const variants = (state: LettereState) => [...new Set(Array.from({ length: 100 }, () => presenterLine(state)))];
+
+  it('says what kind of phrase it is and how long, and asks for a letter while there is time to call it', () => {
+    for (const line of variants(callAt(1))) {
+      expect(line).toMatch(/Modo di dire, 8 lettere\. Chiamate una consonante!$/);
+      expect(fitsScreen(line, 650, 10_000)).toBe(true);
+    }
+    expect(variants(callAt(0)).every((l) => /prima frase/i.test(l))).toBe(true);
+    expect(variants(callAt(4)).every((l) => /ultima frase/i.test(l))).toBe(true);
+  });
+
+  it('says the phrase at the reveal, and counts only who found it', () => {
+    expect(presenterLine(revealWithSolved(0))).toBe('Nessuno! Era: far ridere i polli.');
+    expect(presenterLine(revealWithSolved(1))).toBe('Era: far ridere i polli! Indovinata da 1.');
+    expect(presenterLine(revealWithSolved(3))).toBe('Perfetto! Era: far ridere i polli! Indovinata da 3.');
+  });
+
+  it('says who stopped the board', () => {
+    expect(stopLine('Anna')).toMatch(/ Risponde Anna\.$/);
+  });
+});
+
 describe('opening', () => {
   const seconds = (line: string) => line.length / 14;
   const opening = (gameId: PlayableGameId, lineup: PlayableGameId[] | null = null): Intro => ({ id: 1, kind: 'opening', gameId, lineup, number: null, isTimed: true, isRace: false, isFirst: true, isKnown: false });
   const back = (intro: Intro, isKnown = true): Intro => ({ ...intro, isFirst: false, isKnown });
   const rules = (gameId: PlayableGameId, number: number, isKnown = false): Intro => ({ id: 2, kind: 'rules', gameId, lineup: null, number, isTimed: true, isRace: false, isFirst: false, isKnown });
   const lines = (intro: Intro, mode: 'solo' | 'squadre' = 'solo') => [...new Set(Array.from({ length: 200 }, () => introLine(intro, mode)))];
-  const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena']];
+  const LINEUPS: PlayableGameId[][] = [['quiz', 'catena'], ['quiz', 'catena', 'filo'], ['quiz', 'catena', 'filo', 'quiz', 'catena'], ['quiz', 'lettere', 'filo', 'catena', 'lettere']];
 
   it('introduces Telio and explains the one game in about 15 to 20 seconds', () => {
-    for (const gameId of ['quiz', 'catena', 'filo'] as const) {
+    for (const gameId of ['quiz', 'catena', 'filo', 'lettere'] as const) {
       for (const mode of ['solo', 'squadre'] as const) {
         const line = introLine(opening(gameId), mode);
         expect(line).toMatch(/^Ciao a tutti, benvenuti a Telequiz Mania! Sono Telio, .* Pronti\? Via!$/);
@@ -345,6 +377,7 @@ describe('opening', () => {
       }
     }
     expect(introLine(opening('filo'), 'solo')).toContain('cinque indizi');
+    expect(introLine(opening('lettere'), 'solo')).toContain('chiamate una consonante');
   });
 
   it('never says that speed counts when the quiz has no time limit', () => {
@@ -361,7 +394,7 @@ describe('opening', () => {
 
   it('says that only the first one scores, before a race of any kind', () => {
     const rule = 'i punti vanno solo al primo che indovina!';
-    for (const gameId of ['quiz', 'catena', 'filo'] as const) {
+    for (const gameId of ['quiz', 'catena', 'filo', 'lettere'] as const) {
       for (const mode of ['solo', 'squadre'] as const) {
         for (const intro of [opening(gameId), opening(gameId, LINEUPS[2]), back(opening(gameId)), rules(gameId, 1), rules(gameId, 1, true), { ...opening(gameId), isTimed: false }]) {
           const line = introLine({ ...intro, isRace: true }, mode);
@@ -378,9 +411,9 @@ describe('opening', () => {
     for (const lineup of LINEUPS) {
       for (const mode of ['solo', 'squadre'] as const) {
         const line = introLine(opening(lineup[0], lineup), mode);
-        expect(line).not.toMatch(/risposte|indizi|errore/);
+        expect(line).not.toMatch(/risposte|indizi|errore|consonante/);
         expect(seconds(line)).toBeGreaterThanOrEqual(14);
-        expect(seconds(line)).toBeLessThanOrEqual(22);
+        expect(seconds(line)).toBeLessThanOrEqual(23);
       }
     }
   });

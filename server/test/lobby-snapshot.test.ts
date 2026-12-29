@@ -54,7 +54,7 @@ test('Telio does not introduce himself twice in an evening', () => {
   expect(next.toState().intro).toMatchObject({ kind: 'opening', isFirst: false, isKnown: true });
 });
 
-test.each(['quiz', 'catena', 'filo'] as const)('a match of %s does not come back, and the next one starts from zero', (gameId) => {
+test.each(['quiz', 'catena', 'filo', 'lettere'] as const)('a match of %s does not come back, and the next one starts from zero', (gameId) => {
   const { room, tokens } = open((r) => void r.selectGame(gameId));
   room.startGame();
   if (gameId === 'quiz') for (let choice = 0; choice < 2; choice++) room.answer(`s${choice}`, 0, choice);

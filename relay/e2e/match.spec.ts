@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { answer, answers, button, correctIndex, expectSameQuestion, guess, hiddenWord, readCode, startCatena, startFilo, startMatch, threadOf } from '../../e2e/fixtures';
+import { answer, answers, boardOf, button, callLetter, chooseScoring, correctIndex, expectSameQuestion, guess, guessPhrase, hiddenWord, phraseOf, readCode, startCatena, startFilo, startLettere, startMatch, threadOf } from '../../e2e/fixtures';
 import { createSealer, toBytes } from '../../client/src/relay/crypto';
 import { expect, expectInSync, note, quizOf, roomOf, stateOf, test } from './stage';
 
@@ -135,6 +135,25 @@ for (const [title, selectedGame, start, wordOf] of [
     expect(await roomOf(anna.page)).toMatchObject({ phase: 'lobby', selectedGame });
   });
 }
+
+test('Lettera dopo lettera works through the relay: the letters called, the board stopped by one phone, and the phrase', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  await chooseScoring(host.page, 'Vince il primo');
+  await startLettere(host.page);
+  await callLetter(anna.page, 'R');
+  await callLetter(bruno.page, 'S');
+  await expect(boardOf(host.page)).toBeVisible();
+  const phrase = await phraseOf(host.page);
+  await button(anna.page, 'Fermo!').click();
+  await expect(anna.page.getByLabel('La tua frase')).toBeFocused();
+  await expect(bruno.page.getByText('Risponde Anna Prova…')).toBeVisible();
+  await guessPhrase(anna.page, phrase);
+  await expect(anna.page.getByText('L’hai indovinata tu!')).toBeVisible();
+  await expect(bruno.page.getByText('L’ha indovinata Anna Prova!')).toBeVisible();
+  await host.page.reload();
+  await expectInSync(host.page, [anna.page, bruno.page]);
+  expect(await roomOf(anna.page)).toMatchObject({ phase: 'lobby', selectedGame: 'lettere' });
+});
 
 for (const [title, start] of [['La Catena', startCatena], ['Il Filo Comune', startFilo]] as const) {
   test(`${title}: a word stays in the field when the room changes while it is typed`, async ({ stage }) => {

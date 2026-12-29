@@ -1,4 +1,4 @@
-import { CURIOSITY, GAMES, LINK_TYPES, MATCH_FORMATS, MATCH_LENGTHS } from '@telequiz/shared';
+import { CURIOSITY, GAMES, GUESS_MAX, LINK_TYPES, MATCH_FORMATS, MATCH_LENGTHS } from '@telequiz/shared';
 import { normalizeGuess } from '../src/normalize';
 
 export interface ContentFile {
@@ -13,6 +13,7 @@ const QUESTION_FIELDS = [...COMMON_FIELDS, 'text', 'options', 'correctIndex', 'd
 const CHAIN_FIELDS = [...COMMON_FIELDS, 'words', 'links', 'accept'];
 const THREAD_FIELDS = [...COMMON_FIELDS, 'word', 'clues', 'accept', 'topic', 'difficulty'];
 const CLUE_FIELDS = ['word', 'type', 'text', 'field'];
+const PHRASE_FIELDS = [...COMMON_FIELDS, 'label', 'text', 'accept', 'difficulty'];
 
 // Questions adapted from texts under this license live apart, with its notice.
 export const SHARE_ALIKE = 'cc-by-sa/';
@@ -21,6 +22,11 @@ export const SHARE_ALIKE = 'cc-by-sa/';
 export const MAX_QUESTION = 100;
 export const MAX_OPTION = 30;
 export const MAX_CURIOSITY = 140;
+
+// What the board of Lettera dopo lettera has room for. Two characters less than a guess can have, for a typing mistake.
+export const MAX_PHRASE = GUESS_MAX - 2;
+export const MAX_PHRASE_WORD = 13;
+const MIN_PHRASE_LETTERS = 9;
 
 // At most one Curiosità question in five can be hard.
 const MAX_HARD_CURIOSITIES = 0.2;
@@ -34,6 +40,7 @@ const SOURCE_HOSTS = ['it.wikipedia.org', 'en.wikipedia.org', 'www.wikidata.org'
 const MIN_QUESTIONS = Math.max(...MATCH_LENGTHS.quiz);
 const MIN_CHAINS = 2 * Math.max(...MATCH_LENGTHS.catena);
 const MIN_THREADS = 2 * Math.max(...MATCH_LENGTHS.filo);
+const MIN_PHRASES = 2 * Math.max(...MATCH_LENGTHS.lettere);
 
 // The mix asked for Il Filo Comune: few threads about cooking, few hard ones.
 const COOKING = 'cucina';
@@ -214,6 +221,28 @@ export function checkThread(item: Item): string[] {
   return errors;
 }
 
+// `label` is the only clue on the board, besides the letters.
+export function checkPhrase(item: Item): string[] {
+  const { label, text, accept, difficulty } = item;
+  const errors = checkCommon(item, PHRASE_FIELDS);
+  if (item.source !== 'manuale' && !isSource(item.source)) errors.push('source deve essere "manuale" o un link https');
+  if (!isText(label)) errors.push('manca label');
+  if (![1, 2, 3].includes(difficulty)) errors.push('difficulty deve essere 1, 2 o 3');
+  if (!isText(text)) return [...errors, 'frase vuota o con spazi ai lati'];
+  if (!/^\p{L}+(?:(?: |, |’)\p{L}+)+$/u.test(text)) errors.push('la frase vuole almeno due parole, e solo lettere, spazi singoli, virgole e apostrofi curvi');
+  if (text.length > MAX_PHRASE) errors.push(`la frase supera ${MAX_PHRASE} caratteri`);
+  if (normalizeGuess(text).length < MIN_PHRASE_LETTERS) errors.push(`la frase deve avere almeno ${MIN_PHRASE_LETTERS} lettere`);
+  if (text.split(' ').some((word) => word.length > MAX_PHRASE_WORD)) errors.push(`una parola supera ${MAX_PHRASE_WORD} caratteri`);
+  if (accept !== undefined) {
+    if (!Array.isArray(accept) || accept.length === 0 || !accept.every(isText)) return [...errors, 'accept deve essere un elenco di frasi, o mancare'];
+    // The board shows how long the words are: another version of the phrase is fair only if it fits the same tiles.
+    const shape = (phrase: string) => phrase.replace(/\p{L}/gu, '_');
+    for (const other of accept) if (shape(other) !== shape(text)) errors.push(`"${other}" non ha parole lunghe come quelle di "${text}"`);
+    if (hasRepeats([text, ...accept].map(normalizeGuess))) errors.push('risposta accettata ripetuta');
+  }
+  return errors;
+}
+
 function checkMix(threads: Item[]): string[] {
   const reviewed = threads.filter((t) => t.reviewed);
   const over = (count: number, share: number) => count > share * reviewed.length;
@@ -379,6 +408,24 @@ export function buildFilo(files: ContentFile[], excluded: string[] = [], chainWo
     .filter(({ item }) => isObject(item) && isText(item.word) && inChains.has(normalizeGuess(item.word)))
     .map(({ file, item }) => `${file}, ${item.id}: "${item.word}" è anche una parola nascosta della Catena`);
   return { ...bank, warnings };
+}
+
+export function buildLettere(files: ContentFile[], excluded: string[] = []) {
+  const errors: string[] = [];
+  const entries = files.flatMap(({ name, data }) => {
+    if (!Array.isArray(data)) errors.push(`${name}: serve un elenco di frasi`);
+    return Array.isArray(data) ? data.map((item: unknown) => ({ file: name, item })) : [];
+  });
+  errors.push(...checkItems(entries, checkPhrase, { frase: (p) => normalizeGuess(p.text) }));
+  if (errors.length === 0) {
+    const phrases = (entries as { file: string; item: Item }[]).map(({ file, item }) => ({ file, item, letters: normalizeGuess(item.text) }));
+    // "Un ritorno di fiamma" is the same phrase as "ritorno di fiamma".
+    for (const { file, item, letters } of phrases) {
+      const longer = phrases.find((p) => p.item !== item && p.letters.includes(letters));
+      if (longer) errors.push(`${file}, ${item.id}: "${item.text}" è dentro "${longer.item.text}"`);
+    }
+  }
+  return publish(entries.map((e) => e.item), errors, excluded, MIN_PHRASES, ({ id, label, text, accept, difficulty }) => ({ id, label, text, ...(accept && { accept }), difficulty }));
 }
 
 // One item per line, so that changes are easy to review.

@@ -14,6 +14,8 @@ import {
   type GameMode,
   type GameState,
   type Intro,
+  type LettereState,
+  type PhraseRevealStep,
   type PlayableGameId,
   type QuizState,
   type RevealStep,
@@ -148,7 +150,7 @@ const BETWEEN_GAMES = [
 export const JOKES = [ALL_RIGHT, SOME_RIGHT, NONE_RIGHT, RACE, TEAM_RACE, ABOUT_TELIO, PODIUM, BETWEEN_GAMES].flat();
 
 // Each step is read after its sound.
-export const SPEECH_DELAY = { question: 650, word: 650, clue: 650, reveal: 750, leaderboard: 250, finished: 2300 };
+export const SPEECH_DELAY = { question: 650, word: 650, clue: 650, call: 650, board: 650, reveal: 750, leaderboard: 250, finished: 2300 };
 export const STANDINGS_DELAY = 900;
 // Telio's voice reads about this many characters a second.
 const CHARS_PER_SECOND = 14;
@@ -187,14 +189,14 @@ function joinNames(group: Standing[]) {
 }
 
 // Who was first, or their team. Null when nobody was.
-function raceAward(game: RevealStep | WordRevealStep | ThreadRevealStep) {
+function raceAward(game: RevealStep | WordRevealStep | ThreadRevealStep | PhraseRevealStep) {
   const team = raceTeam(game);
   if (team) return `Punto alla ${teamOf(team.teamId).name}!`;
   const winner = raceWinner(game);
   return winner ? `La prende ${winner.nickname}!` : null;
 }
 
-const raceLine = (game: WordRevealStep | ThreadRevealStep, word: string) => {
+const raceLine = (game: WordRevealStep | ThreadRevealStep | PhraseRevealStep, word: string) => {
   const award = raceAward(game);
   return award ? `${word}! ${award}` : `Nessuno! Era ${word}.`;
 };
@@ -311,6 +313,30 @@ const LAST_THREAD = [
 ];
 const CLUE_HINT = ['Ecco un indizio in più!', 'Un aiutino: nuovo indizio!', 'Arriva un altro indizio!', 'Un indizio in regalo!'];
 
+const FIRST_PHRASE = [
+  'Si comincia! Prima frase.',
+  'Benvenuti in studio! Ecco la prima frase.',
+  'Telefono pronto? Prima frase!',
+  'Si parte con la prima frase!',
+];
+const NEXT_PHRASE = [
+  'Nuova frase!',
+  'Andiamo avanti!',
+  'Tabellone pulito!',
+  'E adesso?',
+  'Eccone un’altra!',
+  'Avanti con la prossima!',
+  'Occhi al tabellone!',
+  'Vediamo questa!',
+];
+const LAST_PHRASE = [
+  'Attenzione, ultima frase!',
+  'Ci siamo, è l’ultima frase!',
+  'Gran finale con l’ultima frase!',
+  'Ultima frase: diamo il massimo!',
+];
+const STOPPED = ['Fermi tutti!', 'Tabellone fermo!', 'Alt!', 'Silenzio in studio!'];
+
 function quizLine(quiz: QuizState): string {
   switch (quiz.step) {
     case 'question': {
@@ -366,6 +392,29 @@ function filoLine(game: FiloState): string {
   }
 }
 
+function lettereLine(game: LettereState): string {
+  switch (game.step) {
+    case 'call':
+    case 'board': {
+      const intro = game.index === 0 ? FIRST_PHRASE : game.index === game.total - 1 ? LAST_PHRASE : NEXT_PHRASE;
+      const what = `${pick(intro)} ${game.category}, ${game.board.match(/[_\p{L}]/gu)!.length} lettere.`;
+      return game.step === 'call' ? `${what} Chiamate una consonante!` : what;
+    }
+    case 'reveal': {
+      if (game.isRace) return raceLine(game, game.phrase);
+      const solved = game.results.filter((r) => r.isSolved).length;
+      if (solved === 0) return `Nessuno! Era: ${game.phrase}.`;
+      return `${solved === game.results.length ? 'Perfetto! ' : ''}Era: ${game.phrase}! Indovinata da ${solved}.`;
+    }
+    case 'leaderboard':
+      return leaderboardLine(game);
+    case 'finished':
+      return winnerLine(game);
+  }
+}
+
+export const stopLine = (nickname: string) => `${pick(STOPPED)} Risponde ${nickname}.`;
+
 // Each new clue after the first, with the length and the first letter when they come.
 export function clueLine(game: ClueStep, isHint = false) {
   const shown = game.clues.length;
@@ -386,9 +435,9 @@ export function presenterLine(game: GameState, tournament: TournamentState | nul
     return withJoke(usedJokes, raceJokes(game), [SPEECH_DELAY.leaderboard, AUTO_LEADERBOARD_MS], leaderboardLine(game), '', isAuto);
   }
   if (game.step === 'finished') return withJoke(usedJokes, PODIUM, [SPEECH_DELAY.finished, AUTO_PODIUM_MS], winnerLine(game), '', isAuto);
-  const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word' || game.step === 'clue');
+  const isOpening = game.index === 0 && (game.step === 'question' || game.step === 'word' || game.step === 'clue' || game.step === 'call');
   if (isOpening) usedJokes.clear();
-  const line = game.kind === 'quiz' ? quizLine(game) : game.kind === 'catena' ? catenaLine(game) : filoLine(game);
+  const line = game.kind === 'quiz' ? quizLine(game) : game.kind === 'catena' ? catenaLine(game) : game.kind === 'filo' ? filoLine(game) : lettereLine(game);
   const hasNumber = tournament && isOpening && !hasJustExplained;
   if (isOpening) hasJustExplained = false;
   return hasNumber ? `Gioco ${tournament.played + 1} di ${tournament.lineup.length}. ${line}` : line;
@@ -413,11 +462,14 @@ const HOW_TO_PLAY: Record<PlayableGameId, string> = {
   catena:
     'si gioca alla Catena di Parole: trovate la parola che unisce le due sullo schermo. Ogni errore costa punti, ma regala una lettera.',
   filo: 'si gioca al Filo Comune: cinque indizi, uno alla volta, e una sola parola che li lega tutti. Meno indizi vi servono, più punti fate.',
+  lettere:
+    'si gioca a Lettera dopo lettera: chiamate una consonante, poi la frase si scopre da sola. Prima la indovinate, più punti fate.',
 };
 const RULES: Record<PlayableGameId, string> = {
   quiz: 'Quattro risposte per ogni domanda: giusto e veloce vale di più.',
   catena: 'Trovate la parola che unisce le due sullo schermo: ogni errore costa punti, ma regala una lettera.',
   filo: 'Cinque indizi, una sola parola che li lega: meno indizi vi servono, più punti fate.',
+  lettere: 'Chiamate una consonante, poi la frase si scopre una lettera alla volta: prima indovinate, più punti fate.',
 };
 const UNTIMED_HOW_TO_PLAY =
   'si gioca al Quiz a risposta multipla, senza tempo: quattro risposte per ogni domanda, si sceglie sul telefono. Ogni risposta giusta vale un punto.';
@@ -427,6 +479,7 @@ const REMINDERS: Record<PlayableGameId, string> = {
   quiz: 'giusto e veloce vale di più!',
   catena: 'trovate l’anello che manca!',
   filo: 'meno indizi vi servono, meglio è!',
+  lettere: 'prima indovinate la frase, meglio è!',
 };
 const UNTIMED_REMINDER = 'ogni risposta giusta vale un punto!';
 const KNOWN_GAME = [
@@ -439,9 +492,10 @@ const KNOWN_GAME = [
 ];
 // After the rules of any game.
 const RACE_RULE = ' Attenzione: i punti vanno solo al primo che indovina!';
-const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune' };
-const PLAYING: Record<PlayableGameId, string> = { quiz: 'al Quiz', catena: 'alla Catena di Parole', filo: 'al Filo Comune' };
-const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune' };
+const STOP_RULE = ' Per rispondere si preme «Fermo!»: i punti vanno solo al primo che indovina!';
+const NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena di Parole', filo: 'il Filo Comune', lettere: 'Lettera dopo lettera' };
+const PLAYING: Record<PlayableGameId, string> = { quiz: 'al Quiz', catena: 'alla Catena di Parole', filo: 'al Filo Comune', lettere: 'a Lettera dopo lettera' };
+const SHORT_NAMES: Record<PlayableGameId, string> = { quiz: 'il Quiz', catena: 'la Catena', filo: 'il Filo Comune', lettere: 'Lettera dopo lettera' };
 const COUNTS = ['', 'un', 'due', 'tre', 'quattro', 'cinque'];
 
 // The tournament opening leaves the rules to each game.
@@ -452,7 +506,7 @@ function lineupLine(lineup: PlayableGameId[], isFirst: boolean) {
 }
 
 export function introLine({ kind, gameId, lineup, number, isTimed, isRace, isFirst, isKnown }: Intro, mode: GameMode) {
-  const race = isRace ? RACE_RULE : '';
+  const race = !isRace ? '' : gameId === 'lettere' && !lineup ? STOP_RULE : RACE_RULE;
   const reminder = isTimed ? REMINDERS[gameId] : UNTIMED_REMINDER;
   if (kind === 'rules') {
     const rules = isKnown ? `${pick(KNOWN_GAME)} ${reminder}` : isTimed ? RULES[gameId] : UNTIMED_RULES;

@@ -1,23 +1,22 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { GUESS_MAX, MAX_WRONG_GUESSES, wrongGuessPenalty, type CatenaOwn, type FiloOwn } from '@telequiz/shared';
+import { GUESS_MAX, MAX_WRONG_GUESSES, wrongGuessPenalty, type GuessOwn } from '@telequiz/shared';
 import { playerGuess, useMyTeam, useStore, type Round } from '../store';
 import { Button } from './Button';
 
-type Own = CatenaOwn | FiloOwn;
-
 interface Props {
   round: Round;
-  own: Own | null;
+  own: GuessOwn | null;
   isOpen: boolean;
   prompt: string;
+  label?: string;
   // What else a wrong guess brought, if anything.
-  extraEffect?: (own: Own) => string | false;
+  extraEffect?: (own: GuessOwn) => string | false;
 }
 
 // The wrong guesses that cost points. In Il Filo Comune the first one of each player is free.
-const chargedOf = (own: Own) => (own.kind === 'filo' ? own.charged : own.wrong);
+const chargedOf = (own: GuessOwn) => (own.kind === 'filo' ? own.charged : own.wrong);
 
-function describeMiss(text: string, own: Own, extra: string | false) {
+function describeMiss(text: string, own: GuessOwn, extra: string | false) {
   const isFree = own.kind === 'filo' && own.myWrong === 1;
   const lost = isFree ? 0 : wrongGuessPenalty(chargedOf(own)) - wrongGuessPenalty(chargedOf(own) - 1);
   const effects = [isFree && 'il primo errore non costa punti', lost > 0 && `−${lost} punti`, extra].filter(Boolean);
@@ -26,7 +25,7 @@ function describeMiss(text: string, own: Own, extra: string | false) {
   return `“${text}” non è giusta${effects.length ? `: ${effects.join(', ')}` : ''}.${warning}`;
 }
 
-export function GuessForm({ round, own, isOpen, prompt, extraEffect }: Props) {
+export function GuessForm({ round, own, isOpen, prompt, label = 'La tua parola', extraEffect }: Props) {
   const online = useStore((s) => s.online);
   // The word lives only here. A copy in the state would be written back over a letter that arrives together with news of the room.
   const field = useRef<HTMLInputElement>(null);
@@ -63,7 +62,7 @@ export function GuessForm({ round, own, isOpen, prompt, extraEffect }: Props) {
       <div className="flex gap-2">
         <input
           ref={field}
-          aria-label="La tua parola"
+          aria-label={label}
           name="guess"
           className="h-14 min-w-0 flex-1 rounded-2xl border-[3px] border-ink bg-white px-4 font-display text-2xl text-ink disabled:bg-lilac short:h-12"
           disabled={isBlocked}

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildCatena, buildFilo, buildQuiz, type Bank, type ContentFile, type Facts } from './rules';
+import { buildCatena, buildFilo, buildLettere, buildQuiz, type Bank, type ContentFile, type Facts } from './rules';
 
 const CONTENT_DIR = join(import.meta.dirname, '../content');
 const OUTPUT_DIR = join(import.meta.dirname, '../src/bank');
@@ -21,7 +21,7 @@ function readContent(game: string): { files: ContentFile[]; errors: string[] } {
   return { files, errors };
 }
 
-type Game = 'quiz' | 'catena' | 'filo';
+type Game = 'quiz' | 'catena' | 'filo' | 'lettere';
 
 function build(game: Game, buildBank: (files: ContentFile[], excluded: string[], facts: Facts) => Bank<unknown>) {
   const { files, errors } = readContent(game);
@@ -41,5 +41,5 @@ const readBlacklist = (): Partial<Record<Game, string[]>> => {
 export function buildBanks() {
   const catena = build('catena', buildCatena);
   const chainWords = (catena.items as { words: string[] }[]).map((chain) => chain.words[1]);
-  return [build('quiz', buildQuiz), catena, build('filo', (files, excluded) => buildFilo(files, excluded, chainWords))];
+  return [build('quiz', buildQuiz), catena, build('filo', (files, excluded) => buildFilo(files, excluded, chainWords)), build('lettere', buildLettere)];
 }

@@ -1,7 +1,7 @@
-import type { RevealStep, Standing, TeamStanding, ThreadRevealStep, WordRevealStep } from '@telequiz/shared';
+import type { PhraseRevealStep, RevealStep, Standing, TeamStanding, ThreadRevealStep, WordRevealStep } from '@telequiz/shared';
 import { teamOf } from './teams';
 
-type Reveal = RevealStep | WordRevealStep | ThreadRevealStep;
+type Reveal = RevealStep | WordRevealStep | ThreadRevealStep | PhraseRevealStep;
 
 // Who was first with the right answer, if anyone was.
 export function raceWinner({ results, standings }: Reveal): Standing | undefined {

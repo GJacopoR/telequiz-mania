@@ -3,6 +3,7 @@ import { FinishedActions, Newcomer, PlayerBar, ScoreCard } from '../components/P
 import { useStore } from '../store';
 import { CatenaFeedback, GuessPad } from './PlayCatena';
 import { FiloFeedback, FiloPad } from './PlayFilo';
+import { BoardPad, CallPad, LettereFeedback } from './PlayLettere';
 import { AnswerPad, QuizFeedback } from './PlayQuiz';
 
 export function PlayGame({ game }: { game: GameState }) {
@@ -13,6 +14,8 @@ export function PlayGame({ game }: { game: GameState }) {
 
   if (game.step === 'question') return <AnswerPad key={game.question.text} quiz={game} me={me} />;
   if (game.step === 'word') return <GuessPad key={game.endsAt} game={game} me={me} />;
+  if (game.step === 'call') return <CallPad key={`${game.matchId} ${game.index}`} game={game} me={me} />;
+  if (game.step === 'board') return <BoardPad key={`${game.matchId} ${game.index}`} game={game} me={me} />;
   if (game.step === 'clue') return <FiloPad key={`${game.matchId} ${game.index}`} game={game} me={me} />;
 
   return (
@@ -24,8 +27,10 @@ export function PlayGame({ game }: { game: GameState }) {
             <QuizFeedback quiz={game} me={me} />
           ) : game.kind === 'catena' ? (
             <CatenaFeedback game={game} me={me} />
-          ) : (
+          ) : game.kind === 'filo' ? (
             <FiloFeedback game={game} me={me} />
+          ) : (
+            <LettereFeedback game={game} me={me} />
           ))}
         <ScoreCard me={me} players={game.standings.length} isFinished={game.step === 'finished'} />
       </div>

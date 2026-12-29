@@ -12,6 +12,7 @@ import {
   type MatchFormat,
   type OwnMove,
   type PlayerAnswerResult,
+  type PlayerCallResult,
   type PlayerGuessResult,
   type PlayerJoinResult,
   type Result,
@@ -221,6 +222,25 @@ export async function playerGuess(round: Round, text: string) {
   } catch {
     return 'Il server non risponde. Riprova.';
   }
+}
+
+// False when the letter could not be called.
+export async function playerCall({ matchId, index }: Round, letter: string): Promise<boolean> {
+  try {
+    const res = await request<PlayerCallResult>(
+      (reply) => socket.timeout(ACK_TIMEOUT).emit('player:call', { matchId, index, letter }, reply),
+      (called) => called.ok && isOpen({ matchId, index }) && setState({ own: called.own }),
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// False when someone else was faster, or the letters are over.
+export async function playerStop({ matchId, index }: Round): Promise<boolean> {
+  const res: Result = await socket.timeout(ACK_TIMEOUT).emitWithAck('player:stop', { matchId, index }).catch(() => ({ ok: false, error: 'NOT_ALLOWED' }));
+  return res.ok;
 }
 
 export function playerLeave() {
