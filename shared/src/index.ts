@@ -165,6 +165,8 @@ export interface Timing {
 
 // What the games have in common.
 interface GameBase extends Scoreboard {
+  // Tells this game from every other one, also in the same tournament: the index starts again in each of them.
+  matchId: number;
   isRace: boolean;
 }
 
@@ -355,8 +357,9 @@ export interface ClientToServerEvents {
   'player:join': (payload: { code: string; nickname: string }, ack: Ack<PlayerJoinResult>) => void;
   'player:resume': (payload: { playerToken: string }, ack: Ack<PlayerResumeResult>) => void;
   'player:chooseTeam': (payload: { teamId: TeamId }, ack: Ack) => void;
-  'player:answer': (payload: { index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
-  'player:guess': (payload: { index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
+  // A page loaded before `matchId` existed does not send it.
+  'player:answer': (payload: { matchId?: number; index: number; choice: number }, ack: Ack<PlayerAnswerResult>) => void;
+  'player:guess': (payload: { matchId?: number; index: number; text: string }, ack: Ack<PlayerGuessResult>) => void;
   'player:leave': (ack: Ack) => void;
 }
 

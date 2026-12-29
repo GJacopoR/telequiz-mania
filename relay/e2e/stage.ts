@@ -55,11 +55,14 @@ export class Site {
   delayMs = 0;
   // The scripts do not arrive, while everything else does.
   isBroken = false;
+  // The scripts are not there yet, as in the seconds that a deploy takes to reach every place.
+  isMissing = false;
   private readonly server = createHttpServer(async (req, res) => {
     const path = new URL(req.url!, 'http://site').pathname;
     const file = join(this.dir, path);
     // Like Cloudflare: a file that is not there, or not any more, gives the page.
-    const found = path !== '/' && existsSync(file) ? file : join(this.dir, 'index.html');
+    const isThere = path !== '/' && existsSync(file) && !(this.isMissing && path.startsWith('/assets/'));
+    const found = isThere ? file : join(this.dir, 'index.html');
     if (path.startsWith('/assets/')) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     if (path.startsWith('/assets/') && this.isBroken) return void res.writeHead(503).end();
     res.writeHead(200, { 'content-type': TYPES[extname(found)] ?? 'application/octet-stream', 'cache-control': 'public, max-age=0, must-revalidate' });

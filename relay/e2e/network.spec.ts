@@ -1,4 +1,4 @@
-import { answer, answers, button, roomCode, startCatena, startMatch, turnOn } from '../../e2e/fixtures';
+import { answer, answers, button, roomCode, startCatena, startFilo, startMatch, turnOn } from '../../e2e/fixtures';
 import { CLOSE } from '../src/codes';
 import { expect, expectInSync, note, notice, quizOf, roomOf, seconds, stateOf, test, type Device } from './stage';
 
@@ -125,6 +125,54 @@ for (const [kind, how] of [['chrome', 'comes back after a drop'], ['safari', 'co
     expect((await quizOf(host.page)).results.find((r: any) => r.playerId === playerId).points).toBeGreaterThan(0);
   });
 }
+
+for (const kind of ['chrome', 'safari'] as const) {
+  test(`an answer that counted stays locked when the line drops before its reply, ${kind}`, async ({ stage }) => {
+    const { host, anna, bruno } = await stage.party();
+    const phone = kind === 'chrome' ? anna : bruno;
+    let isLost = false;
+    await phone.page.routeWebSocket(/\/relay\//, (ws) => {
+      const relay = ws.connectToServer();
+      relay.onMessage((message) => void (isLost && `${message}`.includes('"d"') || ws.send(message)));
+    });
+    phone.wire.cut();
+    await expect.poll(() => online(phone)).toBe(false);
+    phone.wire.restore();
+    await expectInSync(host.page, [anna.page, bruno.page]);
+    await startMatch(host.page);
+    await expect(answers(phone.page).first()).toBeEnabled();
+
+    isLost = true;
+    const { playerId } = await stateOf(phone.page);
+    const tapped = Date.now();
+    await answer(phone.page, 'right');
+    await expect.poll(async () => (await quizOf(host.page)).answeredIds).toEqual([playerId]);
+    phone.wire.cut();
+    await expect.poll(() => online(phone), { intervals: [50] }).toBe(false);
+    isLost = false;
+    phone.wire.restore();
+    await expect.poll(() => online(phone), { intervals: [50] }).toBe(true);
+    // The page waits 3 seconds for each reply.
+    await phone.page.waitForTimeout(Math.max(500, 4_000 - (Date.now() - tapped)));
+    await expect(phone.page.getByRole('status')).toHaveText('Risposta inviata — in attesa…');
+    await expect(answers(phone.page).and(phone.page.locator('[aria-pressed=true]'))).toHaveCount(1);
+  });
+}
+
+test('a word typed and not sent does not stay in the box of the next match', async ({ stage }) => {
+  const { host, anna, bruno } = await stage.party();
+  await startFilo(host.page);
+  const box = anna.page.getByLabel('La tua parola');
+  await box.fill('vecchia');
+  anna.wire.cut();
+  await expect.poll(() => online(anna)).toBe(false);
+  await button(host.page, /^Termina/).click();
+  await startFilo(host.page);
+  await expect(box).toHaveValue('vecchia');
+  anna.wire.restore();
+  await expectInSync(host.page, [anna.page, bruno.page]);
+  await expect(box).toHaveValue('');
+});
 
 test('the Internet connection is down for everyone for 30 seconds', async ({ stage }) => {
   const { host, anna, bruno } = await stage.party();

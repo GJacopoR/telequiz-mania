@@ -77,6 +77,7 @@ export class Filo extends BaseGame<{ points: number; shown: number }> {
     const { word, clues } = this.current;
     const base = {
       kind: 'filo' as const,
+      matchId: this.matchId,
       index: this.index,
       total: this.threads.length,
       isRace: this.isRace,

@@ -62,6 +62,9 @@ export function createRoomServer(
   const hosts = new Set<string>();
   // Who receives the state of the room.
   const members = new Map<string, Peer>();
+  // The order in which the devices connected.
+  const arrivals = new WeakMap<Peer, number>();
+  let arrived = 0;
   const room: Room = new Room(() => broadcast(), savedRoom?.load(), history, blacklist, lobby?.saved);
   // Every change ends here, so this is also where it gets saved.
   const broadcast = () => {
@@ -194,6 +197,9 @@ export function createRoomServer(
     },
 
     'player:resume'(peer, payload, ack) {
+      // On a slow line this can arrive after the phone gave the connection up, and came back on a new one: that one keeps the seat.
+      const seated = members.get(room.socketOf(payload.playerToken) ?? '');
+      if (seated && arrivals.get(peer)! < arrivals.get(seated)!) return peer.close();
       const resumed = room.resume(payload.playerToken, peer.id);
       if (!resumed) return ack({ ok: false, error: 'INVALID_TOKEN' });
       const { player, previousSocketId } = resumed;
@@ -209,14 +215,14 @@ export function createRoomServer(
     },
 
     'player:answer'(peer, payload, ack) {
-      const choice = room.answer(peer.id, payload.index, payload.choice);
+      const choice = room.answer(peer.id, payload.index, payload.choice, payload.matchId);
       ack(choice === null ? { ok: false, error: 'NOT_ALLOWED' } : { ok: true, choice });
       broadcast();
     },
 
     'player:guess'(peer, payload, ack) {
       const text = asText(payload.text).slice(0, GUESS_MAX);
-      const guess = room.guess(peer.id, payload.index, text);
+      const guess = room.guess(peer.id, payload.index, text, payload.matchId);
       if (typeof guess === 'string') return ack({ ok: false, error: guess });
       ack({ ok: true, ...guess });
       if (guess.outcome === 'repeated') return;
@@ -236,6 +242,7 @@ export function createRoomServer(
     room,
 
     open(peer: Peer) {
+      arrivals.set(peer, ++arrived);
       peer.send('server:version', build);
     },
 

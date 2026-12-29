@@ -1,4 +1,5 @@
 import { TEAMS, type GameState, type OwnMove, type Standing, type TeamId, type TeamStanding } from '@telequiz/shared';
+import { randomInt } from './random';
 import { byScore, ranked } from './ranking';
 
 const BASE_POINTS = 1000;
@@ -14,6 +15,8 @@ export interface GamePlayer {
 
 // Shared by every game: timed rounds, one scoring move per player, reveal and standings.
 export abstract class BaseGame<Move extends { points: number }> {
+  // Only digits, which can never spell a hidden word.
+  readonly matchId = randomInt(2 ** 32);
   protected step: 'round' | 'reveal' | 'leaderboard' | 'finished' = 'round';
   protected moves = new Map<string, Move>();
   protected results: { playerId: string; move?: Move }[] = [];

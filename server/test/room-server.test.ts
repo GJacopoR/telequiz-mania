@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { RoomState } from '@telequiz/shared';
 import { Room } from '../src/room';
 import { createRoomServer, type Peer } from '../src/room-server';
-import { correctChoice } from './helpers';
+import { correctChoice, hiddenWord, threadAt } from './helpers';
 
 // Devices in memory: the room must work whatever carries the messages.
 let server: ReturnType<typeof createRoomServer>;
@@ -104,6 +104,60 @@ it('closes the old connection of a player who comes back, and keeps the seat', (
   expect(again.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
   expect(anna.isClosed).toBe(true);
   expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+});
+
+// The phone gave it up after 3 seconds without a reply, and opened a new one.
+it('does not give the seat back to an older connection, whose request arrives late', () => {
+  const { host, anna, playerToken } = openRoom();
+  const abandoned = new Device('anna-2');
+  const good = new Device('anna-3');
+  expect(good.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
+  expect(anna.isClosed).toBe(true);
+  expect(abandoned.ask('player:resume', { playerToken })).toBeUndefined();
+  expect([abandoned.isClosed, good.isClosed]).toEqual([true, false]);
+  expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+  host.ask('host:startGame');
+  expect(good.ask('player:answer', { index: 0, choice: correctChoice(good.state) })).toMatchObject({ ok: true });
+});
+
+it('lets an older connection come back when the newer one is gone', () => {
+  const { host, playerToken } = openRoom();
+  const older = new Device('anna-2');
+  const newer = new Device('anna-3');
+  newer.ask('player:resume', { playerToken });
+  newer.close();
+  expect(older.ask('player:resume', { playerToken })).toMatchObject({ ok: true });
+  expect(host.state.players).toMatchObject([{ nickname: 'Anna', connected: true }]);
+});
+
+const MOVES = {
+  quiz: (state: RoomState) => ['player:answer', { choice: correctChoice(state) }] as const,
+  catena: (state: RoomState) => ['player:guess', { text: hiddenWord(state) }] as const,
+  filo: (state: RoomState) => ['player:guess', { text: threadAt(state).word }] as const,
+};
+
+// The number of the question alone is the same in every match.
+it.each(['quiz', 'catena', 'filo'] as const)('does not count in a match of %s what was sent for the one before', (gameId) => {
+  const { host, anna } = openRoom();
+  host.ask('host:selectGame', { gameId });
+  host.ask('host:startGame');
+  const { matchId: old, step } = anna.state.game!;
+  host.ask('host:backToLobby');
+  host.ask('host:startGame');
+  const [event, move] = MOVES[gameId](anna.state);
+  expect(anna.ask(event, { ...move, index: 0, matchId: old })).toEqual({ ok: false, error: 'NOT_ALLOWED' });
+  expect(anna.state.game).toMatchObject({ step, index: 0 });
+  expect(anna.ask(event, { ...move, index: 0, matchId: anna.state.game!.matchId })).toMatchObject({ ok: true });
+  expect(anna.state.game).toMatchObject({ step: 'reveal' });
+});
+
+// In a tournament the phones keep their page after the PC is updated.
+it.each(['quiz', 'catena', 'filo'] as const)('still counts a move in %s from a page that does not name its match', (gameId) => {
+  const { host, anna } = openRoom();
+  host.ask('host:selectGame', { gameId });
+  host.ask('host:startGame');
+  const [event, move] = MOVES[gameId](anna.state);
+  expect(anna.ask(event, { ...move, index: 0 })).toMatchObject({ ok: true });
 });
 
 it.each(['toString', 'constructor', '__proto__', 'unknown'])('does not answer to an event called %s', (event) => {
