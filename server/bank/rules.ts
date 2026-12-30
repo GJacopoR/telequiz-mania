@@ -1,4 +1,4 @@
-import { CURIOSITY, GAMES, GUESS_MAX, LINK_TYPES, MATCH_FORMATS, MATCH_LENGTHS } from '@telequiz/shared';
+import { CURIOSITY, GAMES, GUESS_MAX, LETTERE_SHOWN_SHARE, LINK_TYPES, MATCH_FORMATS, MATCH_LENGTHS } from '@telequiz/shared';
 import { normalizeGuess } from '../src/normalize';
 
 export interface ContentFile {
@@ -221,6 +221,9 @@ export function checkThread(item: Item): string[] {
   return errors;
 }
 
+// What the board shows of a phrase before any letter comes.
+const shape = (phrase: string) => phrase.replace(/\p{L}/gu, '_');
+
 // `label` is the only clue on the board, besides the letters.
 export function checkPhrase(item: Item): string[] {
   const { label, text, accept, difficulty } = item;
@@ -236,7 +239,6 @@ export function checkPhrase(item: Item): string[] {
   if (accept !== undefined) {
     if (!Array.isArray(accept) || accept.length === 0 || !accept.every(isText)) return [...errors, 'accept deve essere un elenco di frasi, o mancare'];
     // The board shows how long the words are: another version of the phrase is fair only if it fits the same tiles.
-    const shape = (phrase: string) => phrase.replace(/\p{L}/gu, '_');
     for (const other of accept) if (shape(other) !== shape(text)) errors.push(`"${other}" non ha parole lunghe come quelle di "${text}"`);
     if (hasRepeats([text, ...accept].map(normalizeGuess))) errors.push('risposta accettata ripetuta');
   }
@@ -424,6 +426,15 @@ export function buildLettere(files: ContentFile[], excluded: string[] = []) {
       const longer = phrases.find((p) => p.item !== item && p.letters.includes(letters));
       if (longer) errors.push(`${file}, ${item.id}: "${item.text}" è dentro "${longer.item.text}"`);
     }
+    // Two phrases of the same kind and shape, such as "il Mar Morto" and "il Mar Rosso", must differ in more letters than those still hidden at the end.
+    phrases.forEach(({ file, item, letters }, i) => {
+      const hidden = letters.length - Math.floor(letters.length * LETTERE_SHOWN_SHARE);
+      const twin = phrases.slice(i + 1).find((p) => {
+        if (p.item.label !== item.label || shape(p.item.text) !== shape(item.text)) return false;
+        return [...letters].filter((letter, at) => letter !== p.letters[at]).length <= hidden;
+      });
+      if (twin) errors.push(`${file}, ${item.id}: "${item.text}" e "${twin.item.text}" possono restare uguali sul tabellone fino alla fine`);
+    });
   }
   return publish(entries.map((e) => e.item), errors, excluded, MIN_PHRASES, ({ id, label, text, accept, difficulty }) => ({ id, label, text, ...(accept && { accept }), difficulty }));
 }

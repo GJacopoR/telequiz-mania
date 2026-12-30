@@ -8,6 +8,7 @@ import {
   LETTERE_MAX_LIGHTING_SECONDS,
   LETTERE_MIN_POINTS,
   LETTERE_REVEAL_SECONDS,
+  LETTERE_SHOWN_SHARE,
   LETTERE_STOP_SECONDS,
   LETTERE_TOP_PRIZE,
   LETTERE_WAIT_LETTERS,
@@ -26,9 +27,8 @@ import type { PlayedItems } from './played-items';
 const PHRASES_PER_LEADERBOARD = 5;
 // Out of ten phrases: four easy, four medium, two hard.
 const DIFFICULTY_WEIGHTS: Record<number, number> = { 1: 4, 2: 4, 3: 2 };
-// How much of the phrase the called letters can light at once, and how much is on the board at the end.
+// How much of the phrase the called letters can light at once.
 const CALLED_SHARE = 1 / 3;
-const SHOWN_SHARE = 3 / 4;
 const MIN_LIT = 3;
 // A phrase this long can be guessed with a typing mistake.
 const TYPO_LETTERS = 12;
@@ -339,7 +339,7 @@ export class Lettere extends BaseGame<{ points: number; isSolved: boolean }> {
     const rank = (i: number) => (isCalled.has(i) ? 0 : isInitial(i) ? 2 : 1);
     this.queue = shuffle(hidden).sort((a, b) => rank(a) - rank(b));
     // Something always stays hidden.
-    this.toLight = Math.min(hidden.length - 1, Math.max(MIN_LIT, Math.floor(letters.length * SHOWN_SHARE) - this.shown.size));
+    this.toLight = Math.min(hidden.length - 1, Math.max(MIN_LIT, Math.floor(letters.length * LETTERE_SHOWN_SHARE) - this.shown.size));
     this.isCalling = false;
     this.runBoard();
   }
