@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import threads from '../server/src/bank/filo.json' with { type: 'json' };
 import phrases from '../server/src/bank/lettere.json' with { type: 'json' };
+import questions from '../server/src/bank/quiz.json' with { type: 'json' };
 import { DESKTOP, expectFits, HOST_SIZES, PORTRAIT, ROTATED } from './fit';
 import { answer, answers, boardOf, button, callLetter, chooseLength, chooseScoring, expect, guess, guessPhrase, hiddenWord, joinTeam, phraseOf, REVEAL_TIMEOUT, startCatena, startFilo, startLettere, startMatch, test, threadOf, turnOn } from './fixtures';
 
@@ -81,6 +82,30 @@ test('screens without a time limit fit', { tag: '@layout' }, async ({ game }) =>
   await answers(phone).locator('span:last-child').evaluateAll((els, texts) => els.forEach((el, i) => (el.textContent = texts[i])), LONG_OPTIONS);
   await expectFits(host, 'question', [[390, 720], ...HOST_SIZES]);
   await expectFits(phone, 'question', [...PORTRAIT, ...ROTATED]);
+});
+
+test('the quiz with the longest answers fits on the smallest TV, with Telio, also at the reveal', { tag: '@layout' }, async ({ game }) => {
+  // The ones that came closest to the edge of their box, among all the questions.
+  const widest = ['curiosita-557', 'curiosita-069', 'animali-001', 'animali-008', 'scienza-094'];
+  const others = questions.map((q) => q.id).filter((id) => !widest.includes(id));
+  expect(others).toHaveLength(questions.length - widest.length);
+  await game.server.stop();
+  writeFileSync(join(game.server.dataDir, 'blacklist.json'), JSON.stringify({ quiz: others, catena: [], filo: [] }));
+  await game.server.start();
+  const host = await game.openHost();
+  await turnOn(host, 'Presentatore');
+  await game.join(host, 'Anna');
+  await startMatch(host);
+  for (let i = 1; i <= widest.length; i++) {
+    await expect(host.getByText(`Domanda ${i}/5`)).toBeVisible();
+    const text = (await host.getByRole('heading', { level: 1 }).textContent())!;
+    await expectFits(host, text, ROTATED);
+    await button(host, 'Salta il tempo').click();
+    await expect(button(host, 'Salta il tempo')).toHaveCount(0);
+    await expectFits(host, `reveal of ${text}`, ROTATED);
+    // On a slow computer it has already moved on by itself.
+    if (i < widest.length && (await button(host, 'Prossima domanda').isVisible())) await button(host, 'Prossima domanda').click();
+  }
 });
 
 test('player match screens fit in both orientations', { tag: '@layout' }, async ({ game }) => {

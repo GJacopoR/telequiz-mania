@@ -11,10 +11,10 @@ export function FiloPad({ game, me }: { game: ClueStep; me: Standing }) {
   const seconds = useSecondsLeft(game.endsAt);
   const word = own?.word ?? null;
 
-  // Everything stays at the top, where the on-screen keyboard cannot cover it: while typing, the clues get smaller too.
+  // Everything stays at the top, where the on-screen keyboard cannot cover it. Upright, nothing changes size or place when it opens.
   // In landscape the clues are on the left, the word and the input on the right.
   return (
-    <div className="group -mx-2 flex w-auto flex-col gap-3 focus-within:gap-1.5 short:mx-0 short:grid short:grid-cols-2 short:items-start short:gap-x-3 short:gap-y-1.5">
+    <div className="group -mx-2 flex w-auto flex-col gap-1.5 short:mx-0 short:grid short:grid-cols-2 short:items-start short:gap-x-3 short:gap-y-1.5">
       <div className="short:col-span-2 short:group-focus-within:hidden">
         <PlayerBar me={me} seconds={seconds} />
       </div>
@@ -23,15 +23,15 @@ export function FiloPad({ game, me }: { game: ClueStep; me: Standing }) {
       </div>
       <ClueList
         clues={game.clues}
-        className="animate-rise rounded-2xl border-[3px] border-ink bg-cream px-3 py-2 text-xl leading-tight text-ink group-focus-within:py-0.5 group-focus-within:text-base group-focus-within:leading-tight tight:py-1 tight:text-base tight:leading-tight short:py-1 short:text-lg short:leading-tight short:group-focus-within:text-sm short:group-focus-within:leading-tight"
+        className="animate-rise rounded-2xl border-[3px] border-ink bg-cream px-3 py-0.5 text-base leading-tight text-ink short:py-1 short:text-lg short:leading-tight short:group-focus-within:text-sm short:group-focus-within:leading-tight"
       />
-      <div className="flex min-w-0 flex-col gap-3 group-focus-within:gap-2 short:gap-1.5">
+      <div className="flex min-w-0 flex-col gap-2 short:gap-1.5">
         <WordSlots
           key={word ? 'solved' : 'open'}
           length={game.length}
           letter={game.letter}
           word={word}
-          className="mx-auto max-w-[20rem] text-2xl group-focus-within:text-lg tight:text-lg short:max-w-[14rem] short:text-base"
+          className="mx-auto max-w-[20rem] text-lg short:max-w-[14rem] short:text-base"
         />
         {word ? (
           <p role="status" className="pop-text text-center font-display text-2xl short:text-xl">

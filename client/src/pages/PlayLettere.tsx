@@ -19,7 +19,8 @@ import { TimerBar, useSecondsLeft } from '../components/Timer';
 import { raceNote } from '../race';
 import { playerCall, playerStop, useMyTeam, useStore } from '../store';
 
-const PAD = 'group -mx-2 flex w-auto flex-col gap-3 focus-within:gap-1.5 short:mx-0 short:grid short:grid-cols-2 short:items-start short:gap-x-3 short:gap-y-1.5';
+// Upright, nothing changes size or place when the keyboard opens.
+const PAD = 'group -mx-2 flex w-auto flex-col gap-2 short:mx-0 short:grid short:grid-cols-2 short:items-start short:gap-x-3 short:gap-y-1.5';
 const NOTE = 'text-center text-lg font-bold leading-tight short:text-base short:leading-tight';
 
 const useOwn = () => useStore((s) => (s.own?.kind === 'lettere' ? s.own : null));
@@ -33,8 +34,8 @@ function callNote({ letter, bonus }: LettereOwn, isRace: boolean) {
 
 function BoardCard({ category, prize, board, isSolved = false }: { category: string; prize: number; board: string; isSolved?: boolean }) {
   return (
-    <section aria-label="Frase" className="flex min-w-0 flex-col gap-2 group-focus-within:gap-1 short:gap-1.5">
-      <p className="flex items-center justify-between gap-3 font-display text-lg leading-tight group-focus-within:text-base short:text-base short:leading-tight">
+    <section aria-label="Frase" className="flex min-w-0 flex-col gap-1.5">
+      <p className="flex items-center justify-between gap-3 font-display text-lg leading-tight short:text-base short:leading-tight">
         <span className="min-w-0">{category}</span>
         <span className="whitespace-nowrap text-gold">{`Premio ${prize}`}</span>
       </p>
@@ -105,7 +106,7 @@ export function BoardPad({ game, me }: { game: BoardStep; me: Standing }) {
         <TimerBar endsAt={game.endsAt} durationMs={game.durationMs} />
       </div>
       <BoardCard key={word ? 'solved' : 'open'} category={game.category} prize={game.prize} board={word ? word.toUpperCase() : game.board} isSolved={word !== null} />
-      <div className="flex min-w-0 flex-col gap-3 group-focus-within:gap-2 short:gap-1.5">
+      <div className="flex min-w-0 flex-col gap-2 short:gap-1.5">
         {word ? (
           <p role="status" className="pop-text text-center font-display text-2xl short:text-xl">
             Indovinato! In attesa degli altri…

@@ -10,9 +10,9 @@ import { entryOf, expect, expectInSync, quizOf, Relay, roomOf, Site, Stage, test
 
 const note = (page: Page) => page.getByRole('note');
 
-test('the lobby and the home page say what the online host needs, and what it cannot resume', async ({ stage }) => {
+test('the first page says what the online host needs, and what it cannot resume, and the lobby does not repeat it', async ({ stage }) => {
   const host = await stage.host();
-  for (const text of ['Serve Internet', 'la partita si perde']) await expect(note(host.page)).toContainText(text);
+  await expect(note(host.page)).toHaveCount(0);
   await expect(host.page.getByText(/\bbeta\b/i)).toHaveCount(0);
   const link = await stage.link(host);
   for (const name of ['Zia Giuseppina', 'Nonno Ettore', 'Marco', 'Chiara']) await stage.guest('chrome', link, name);
@@ -25,17 +25,12 @@ test('the lobby and the home page say what the online host needs, and what it ca
   await expectFits(host.page, 'lobby of six', [[1920, 1080], [1366, 650]]);
   // A phone as the host: Android phones are at least 360 pixels wide.
   await expectFits(host.page, 'lobby on a phone', PORTRAIT.slice(1));
-  await expect(note(host.page)).toBeVisible();
   await host.page.setViewportSize({ width: 1366, height: 650 });
   await button(host.page, 'Torneo').click();
   await expectFits(host.page, 'tournament lobby', DESKTOP);
-  // Not in the way during a match.
-  await button(host.page, 'Partita').click();
-  await startMatch(host.page);
-  await expect(note(host.page)).toHaveCount(0);
 
   await host.page.goto(host.wire.url);
-  await expect(note(host.page)).toContainText('Serve Internet');
+  for (const text of ['Serve Internet', 'la partita si perde']) await expect(note(host.page)).toContainText(text);
   await expect(host.page.getByText(/\bbeta\b/i)).toHaveCount(0);
 });
 
@@ -57,7 +52,6 @@ test('the lobby still fits while a team has nobody, and with two long names in o
     expect(await host.page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
   await host.page.setViewportSize({ width: 1366, height: 650 });
-  await expect(note(host.page).filter({ visible: true })).toHaveCount(1);
   await joinTeam(anna.page, 'Squadra Fucsia');
   await stage.guest('chrome', link, 'Marco');
   await expect(notice).toHaveCount(0);

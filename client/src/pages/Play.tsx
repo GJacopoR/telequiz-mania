@@ -17,7 +17,7 @@ export default function Play() {
   const playerToken = useStore((s) => s.playerToken);
 
   return (
-    <main className={`screen flex flex-col ${room?.phase === 'playing' ? 'screen-fit' : ''}`}>
+    <main className={`screen screen-still flex flex-col ${room?.phase === 'playing' ? 'screen-fit' : ''}`}>
       {!playerToken ? (
         <>
           <Logo className="pt-2 text-center text-5xl short:hidden" />
