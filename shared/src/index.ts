@@ -247,7 +247,7 @@ export type CatenaState = WordStep | WordRevealStep | CatenaStandingsStep;
 // Il Filo Comune: a new clue every FILO_CLUE_SECONDS, then FILO_LAST_CLUE_SECONDS after the fifth.
 export const FILO_CLUES = 5;
 export const FILO_CLUE_SECONDS = 10;
-export const FILO_LAST_CLUE_SECONDS = 15;
+export const FILO_LAST_CLUE_SECONDS = 20;
 // The reveal shows five whole phrases.
 export const FILO_REVEAL_SECONDS = 10;
 // Points by how many clues were on screen when the word was guessed.
@@ -307,8 +307,8 @@ export const LETTERE_LETTER_SECONDS = 2;
 export const LETTERE_MAX_LIGHTING_SECONDS = 30;
 // How much of the phrase is on the board at the end.
 export const LETTERE_SHOWN_SHARE = 3 / 4;
-// After the last letter.
-export const LETTERE_LAST_SECONDS = 8;
+// After the last letter: enough for those who type slowly.
+export const LETTERE_LAST_SECONDS = 13;
 export const LETTERE_TOP_PRIZE = 1000;
 export const LETTERE_MIN_POINTS = 200;
 export const LETTERE_REVEAL_SECONDS = 7;

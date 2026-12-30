@@ -48,13 +48,26 @@
     min-height: 100dvh;
     padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
       max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
-    background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.16), transparent 55%),
-      repeating-conic-gradient(from 6deg at 50% 40%, theme('colors.grape') 0deg 12deg, #5a1fd0 12deg 24deg);
+    --glow: farthest-corner;
+    --center: 40%;
+    background: radial-gradient(circle var(--glow) at 50% var(--center), rgba(255, 255, 255, 0.16), transparent 55%),
+      repeating-conic-gradient(from 6deg at 50% var(--center), theme('colors.grape') 0deg 12deg, #5a1fd0 12deg 24deg);
   }
 
-  @media (orientation: landscape) and (max-height: 480px) {
+  /* On a phone the keyboard makes the page shorter: with a center that follows its height, the whole background would jump. */
+  .screen.screen-still {
+    --glow: 32rem;
+    --center: 19.5rem;
+  }
+
+  /* Not on a phone held upright, where a keyboard can leave less height than width. */
+  @screen short {
     .screen {
       --gutter: 0.6rem;
+    }
+
+    .screen.screen-still {
+      --center: 9rem;
     }
   }
 

@@ -181,12 +181,12 @@ Players have 30 seconds to find the word that links the two on screen. The rules
 
 Five clues appear one at a time, from the hardest to the easiest, and players look for the word that links them all. The rules are constants in `shared/src/index.ts`.
 
-- **Clues:** a new one every 10 seconds. After the fifth, players have 15 seconds more.
+- **Clues:** a new one every 10 seconds. After the fifth, players have 20 seconds more, enough for those who type slowly.
 - **Word:** its length appears with the third clue, its first letter with the fifth.
 - **Score:** 1000, 850, 700, 550 or 400 by the clues on screen when the word is found, minus 100 per wrong guess after the first (at most 800), never below 200.
 - **Free guess:** the first wrong guess of each player on each word costs nothing. Empty and repeated guesses do not use it up. The next word brings a new one, a reconnection does not.
 - **Wrong guesses:** as in La Catena, 12 at most and repeated guesses are free, but they reveal nothing.
-- **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone the list shrinks while the player types, so that the input stays above the keyboard.
+- **Screens:** the clues are a list with one word per row, on the TV and on the phones. On a phone held upright they are small enough for the input to stay above the keyboard, and nothing changes size or place when it opens: it would look like a zoom.
 - **Aiuto:** shows the next clue to everyone at once.
 - **Reveal:** about 10 seconds, with the five phrases that tie each clue to the word, and their kind.
 - **Teams:** as in La Catena, but the solution stays up for the same 10 seconds. In a race between teams each member has a free guess of their own, and the other errors of the whole team count.
@@ -198,7 +198,7 @@ A hidden phrase lights up on a board one letter at a time, and players write it 
 
 - **Called letter:** first everyone calls a consonant on their phone, all together, in 10 seconds. The board opens as soon as everyone has called, or when the host presses "Salta". A called letter is worth 50 points for each time it is in the phrase, also to those who do not find the phrase. In a race those points go only to the winner.
 - **What lights up at once:** the letters called by most players, up to a third of the phrase, so that a big group does not uncover it all. The other called letters are the first to come.
-- **Board:** a letter every 2 seconds, or sooner in a long phrase, so that they all come within 30. The first letter of each word comes last. It stops at three quarters of the phrase, and players have 8 seconds more.
+- **Board:** a letter every 2 seconds, or sooner in a long phrase, so that they all come within 30. The first letter of each word comes last. It stops at three quarters of the phrase, and players have 13 seconds more, enough for those who type slowly.
 - **Prize:** from 1000 down to 200 with each letter that comes by itself, minus 100 per wrong guess (at most 800), never below 200. Repeated guesses are free, and after 12 wrong ones the player waits for the solution.
 - **Typing:** case, accents, apostrophes, commas and spaces do not count. In a phrase of 12 letters or more one typing mistake is forgiven: a letter wrong, missing or too many, or two swapped.
 - **Aiuto:** shows the next letter at once, and the prize goes down with it.

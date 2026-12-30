@@ -184,7 +184,7 @@ describe('the board', () => {
     expect(reveal().phrase).toBe(phrase());
   });
 
-  it('never lasts more than 30 seconds plus the last 8, and the first letters of the words come last', () => {
+  it('never lasts more than 30 seconds plus the last 13, and the first letters of the words come last', () => {
     join('Anna');
     start(8);
     for (let i = 0; i < 8; i++) {
