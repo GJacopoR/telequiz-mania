@@ -1,5 +1,5 @@
 import { MAX_WRONG_GUESSES } from '@telequiz/shared';
-import { normalizeGuess } from './normalize';
+import { isNearlyEqual, normalizeGuess } from './normalize';
 
 const GUESS_INTERVAL_MS = 500;
 
@@ -47,8 +47,8 @@ export class Attempts {
     this.lastAt.clear();
   }
 
-  // Keeps the guess if it is wrong.
-  check(playerId: string, text: string, answers: readonly string[]): Attempt {
+  // Keeps the guess if it is wrong. A long phrase can have a typing mistake.
+  check(playerId: string, text: string, answers: readonly string[], allowsTypo = false): Attempt {
     const guess = normalizeGuess(text);
     const side = this.sideOf(playerId);
     const tried = this.triedBy(side);
@@ -58,7 +58,8 @@ export class Attempts {
     if (now - (this.lastAt.get(playerId) ?? 0) < GUESS_INTERVAL_MS) return 'TOO_FAST';
     this.lastAt.set(playerId, now);
 
-    if (answers.some((answer) => normalizeGuess(answer) === guess)) return 'right';
+    const isSame = (answer: string) => answer === guess || (allowsTypo && isNearlyEqual(answer, guess));
+    if (answers.some((answer) => isSame(normalizeGuess(answer)))) return 'right';
     this.wrong.set(side, new Map(tried).set(guess, text.trim()));
     this.byPlayer.set(playerId, this.madeBy(playerId) + 1);
     return 'wrong';

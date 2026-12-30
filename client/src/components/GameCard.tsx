@@ -13,10 +13,10 @@ export function GameCard({ game: { id, title }, selected, onSelect }: Props) {
       type="button"
       aria-pressed={selected}
       onClick={onSelect}
-      className={`pop pop-press flex min-w-0 flex-col items-center justify-center gap-2 rounded-3xl px-1 py-3 text-center text-ink short:gap-1 short:py-1.5 ${selected ? 'bg-gold' : 'bg-cream'}`}
+      className={`pop pop-press flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-3xl px-1 py-2 text-center text-ink short:gap-1 short:py-1.5 ${selected ? 'bg-gold' : 'bg-cream'}`}
     >
-      <GameIcon gameId={id} className="h-14 w-14 short:h-10 short:w-10" />
-      <span className="font-display text-lg leading-tight sm:text-[1.35rem] sm:leading-none short:text-xl">{title}</span>
+      <GameIcon gameId={id} className="h-12 w-12 short:h-10 short:w-10" />
+      <span className="font-display text-lg leading-tight sm:text-[1.2rem] sm:leading-none short:text-lg short:leading-none">{title}</span>
     </button>
   );
 }

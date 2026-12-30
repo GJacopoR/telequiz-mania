@@ -42,6 +42,9 @@ test('the host builds the lineup', async ({ game }) => {
   await button(host, 'Gioco 2: 3 parole. Cambia durata').click();
   await expect(button(host, 'Gioco 2: 5 parole. Cambia durata')).toBeVisible();
   await button(host, 'Gioco 2: Il Filo Comune. Cambia gioco').click();
+  await expect(button(host, 'Gioco 2: Lettera dopo lettera. Cambia gioco')).toBeVisible();
+  await expect(button(host, 'Gioco 2: 3 frasi. Cambia durata')).toBeVisible();
+  await button(host, 'Gioco 2: Lettera dopo lettera. Cambia gioco').click();
   await expect(button(host, 'Gioco 2: Quiz a risposta multipla. Cambia gioco')).toBeVisible();
   await button(host, 'Gioco 2: 5 domande. Cambia durata').click();
   await expect(button(host, 'Gioco 2: 10 domande. Cambia durata')).toBeVisible();
