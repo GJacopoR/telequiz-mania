@@ -305,6 +305,8 @@ export const LETTERE_CALL_POINTS = 50;
 // A letter every two seconds, or sooner in a long phrase, so that they all come within LETTERE_MAX_LIGHTING_SECONDS.
 export const LETTERE_LETTER_SECONDS = 2;
 export const LETTERE_MAX_LIGHTING_SECONDS = 30;
+// How much of the phrase is on the board at the end.
+export const LETTERE_SHOWN_SHARE = 3 / 4;
 // After the last letter.
 export const LETTERE_LAST_SECONDS = 8;
 export const LETTERE_TOP_PRIZE = 1000;

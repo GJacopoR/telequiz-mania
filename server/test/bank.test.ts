@@ -196,7 +196,7 @@ describe('Filo bank rules', () => {
 describe('phrase rules', () => {
   const phrase = { id: 'frase', label: 'Modo di dire', text: 'far ridere i polli', difficulty: 1, source: 'manuale', reviewed: true };
   const TEXTS = [...'abcdefghilmnopqrst'].map((letter) => `una frase con la ${letter.repeat(2)}`);
-  const bank = (change: (i: number) => object = () => ({})) => [{ name: 'modo-di-dire.json', data: TEXTS.map((text, i) => ({ ...phrase, id: `frase-${i}`, text, ...change(i) })) }];
+  const bank = (change: (i: number) => object = () => ({})) => [{ name: 'modo-di-dire.json', data: TEXTS.map((text, i) => ({ ...phrase, id: `frase-${i}`, label: `Tipo ${i}`, text, ...change(i) })) }];
 
   it('accept words, single spaces, commas and curly apostrophes', () => {
     for (const text of ['far ridere i polli', 'tale padre, tale figlio', 'l’uovo di Colombo', 'purè di patate']) expect(checkPhrase({ ...phrase, text })).toEqual([]);
@@ -230,6 +230,16 @@ describe('phrase rules', () => {
   it('refuse the same phrase twice, also inside a longer one', () => {
     expect(buildLettere(bank((i) => (i === 1 ? { text: TEXTS[0].toUpperCase() } : {}))).errors).toEqual([expect.stringContaining('frase già usato')]);
     expect(buildLettere(bank((i) => (i === 1 ? { text: `ancora ${TEXTS[0]}` } : {}))).errors).toEqual([expect.stringContaining('è dentro "ancora una frase con la aa"')]);
+  });
+
+  it('refuse two phrases of the same kind that could look the same to the end', () => {
+    const pair = (label: string, [one, two]: string[]) => bank((i) => (i < 2 ? { label, text: [one, two][i] } : {}));
+    expect(buildLettere(pair('Luoghi', ['il Mar Morto', 'il Mar Rosso'])).errors).toEqual([expect.stringContaining('possono restare uguali')]);
+    expect(buildLettere(pair('Sport', ['palla a mano', 'palla a muro'])).errors).toEqual([expect.stringContaining('possono restare uguali')]);
+    // Another kind, another shape, or more letters that tell them apart.
+    expect(buildLettere(bank((i) => (i < 2 ? { text: ['il Mar Morto', 'il Mar Rosso'][i] } : {}))).errors).toEqual([]);
+    expect(buildLettere(pair('Sport', ['cartellino rosso', 'cartellino giallo'])).errors).toEqual([]);
+    expect(buildLettere(pair('Giochi', ['scacco matto', 'salto triplo'])).errors).toEqual([]);
   });
 });
 
