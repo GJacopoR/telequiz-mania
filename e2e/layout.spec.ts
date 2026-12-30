@@ -585,16 +585,20 @@ for (const { name, start, wordOf } of [
     const other = await game.join(host, 'Marco');
     await joinTeam(other, 'Squadra Fucsia');
     await start(host);
-    for (const word of ['prima', 'seconda', await wordOf(phone)]) {
+    const hidden = await wordOf(phone);
+    for (const [i, word] of ['prima', 'seconda'].entries()) {
       await guess(phone, word);
+      await expect(phone.getByText(`Errori ${i + 1}/12`)).toBeVisible();
       // The server refuses faster guesses.
       await phone.waitForTimeout(600);
     }
+    await guess(phone, hidden);
+    await expect(phone.getByText('Indovinato!')).toBeVisible();
     await button(host, 'Salta').click();
-    // The next word would come by itself: the screens stay as they are.
-    for (const page of [phone, other]) await page.context().setOffline(true);
     await expect(phone.getByText(/2 errori: −[12]00$/)).toBeVisible();
     await expect(other.getByText('Squadra: +0 pt')).toBeVisible();
+    // The next word would come by itself: the screens stay as they are.
+    for (const page of [phone, other]) await page.context().setOffline(true);
     await expectFits(phone, 'found', [...PORTRAIT, ...ROTATED]);
     await expectFits(other, 'missed', [[320, 460], [390, 720], ...ROTATED]);
   });

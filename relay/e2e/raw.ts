@@ -21,5 +21,7 @@ export async function rawHost(port: number, room: string, ip?: string) {
   const host = await raw(port, room, 'host', ip);
   host.send({ t: 'claim', token: TOKEN });
   await wait(300);
+  // A slow computer takes longer to let it in, or to close the door.
+  for (let i = 0; i < 100 && host.frames.length === 0 && !host.closed; i++) await wait(50);
   return host;
 }
