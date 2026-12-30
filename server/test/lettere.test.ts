@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CONSONANTS,
   DEFAULT_SETTINGS,
   HIDDEN_LETTER,
   LETTERE_CALL_POINTS,
@@ -26,9 +27,6 @@ import { leaksWord, phraseOf } from './helpers';
 const CALL_MS = LETTERE_CALL_SECONDS * 1000;
 const LAST_MS = LETTERE_LAST_SECONDS * 1000;
 const STOP_MS = LETTERE_STOP_SECONDS * 1000;
-// Not in any phrase of these tests, so that calling it lights nothing.
-const ABSENT = 'Q';
-
 let room: Room;
 
 beforeEach(() => {
@@ -76,6 +74,8 @@ const ownOf = (playerId: string) => {
 const letterMs = () => Math.min(LETTERE_LETTER_SECONDS, LETTERE_MAX_LIGHTING_SECONDS / (board().lit + board().left)) * 1000;
 const count = (letter: string) => letters().filter((l) => l === letter).length;
 const consonants = () => [...new Set(letters())].filter((l) => 'BCDFGLMNPRSTV'.includes(l));
+// Calling it lights nothing.
+const absent = () => CONSONANTS.find((l) => !letters().includes(l))!;
 const prizeAt = (lit: number, total: number) => Math.round((LETTERE_TOP_PRIZE - ((LETTERE_TOP_PRIZE - LETTERE_MIN_POINTS) * lit) / total) / 10) * 10;
 // Nobody calls: the host opens the board.
 const openBoard = () => expect(room.skipTimer()).toBe(true);
@@ -103,8 +103,8 @@ describe('the called letter', () => {
 
     room.skipTimer();
     room.next();
-    call('Anna', ABSENT);
-    call('Bruno', ABSENT);
+    call('Anna', absent());
+    call('Bruno', absent());
     expect(at('call')).toMatchObject({ calledIds: { length: 2 } });
     room.markOffline('Carla');
     vi.advanceTimersByTime(3_050);
@@ -117,7 +117,7 @@ describe('the called letter', () => {
     const [letter, other] = consonants();
     expect(call('Anna', letter)).toMatchObject({ letter, bonus: LETTERE_CALL_POINTS * count(letter) });
     expect(call('Anna', other)).toMatchObject({ letter });
-    call('Bruno', ABSENT);
+    call('Bruno', absent());
     expect(shown()).toBe(count(letter));
     room.skipTimer();
     const bonus = LETTERE_CALL_POINTS * count(letter);
@@ -148,7 +148,7 @@ describe('the called letter', () => {
     start(8);
     for (let i = 0; i < 8; i++) {
       const called = consonants().slice(0, 6);
-      names.forEach((name, n) => call(name, called[Math.max(0, n - 6) % called.length] ?? ABSENT));
+      names.forEach((name, n) => call(name, called[Math.max(0, n - 6) % called.length] ?? absent()));
       const seen = new Set([...board().board].filter((c) => /\p{L}/u.test(c)));
       const total = letters().length;
       expect(seen).toContain(called[0]);
@@ -220,7 +220,7 @@ describe('guessing when everyone answers', () => {
     start();
     const [letter] = consonants();
     call('Anna', letter);
-    call('Bruno', ABSENT);
+    call('Bruno', absent());
     room.hint();
     room.hint();
     const { prize } = board();
@@ -487,7 +487,7 @@ describe('anti-cheat', () => {
           const isSafe = () => expect(leaksWord(JSON.stringify([state(), room.ownMove(anna.id)]), text)).toBe(false);
           expect(Object.keys(game()).sort()).toEqual(['board', 'calledIds', 'category', 'durationMs', 'endsAt', 'index', 'isRace', 'kind', 'matchId', 'serverNow', 'standings', 'step', 'teams', 'total']);
           isSafe();
-          call('Anna', consonants()[0] ?? ABSENT);
+          call('Anna', consonants()[0] ?? absent());
           isSafe();
           openBoard();
           expect(Object.keys(game()).sort()).toEqual(
