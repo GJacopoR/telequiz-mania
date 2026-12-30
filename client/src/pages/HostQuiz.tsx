@@ -10,6 +10,13 @@ import { raceWinner } from '../race';
 import { usePresenter } from '../speech';
 import { endReading, nextStep, skipTimer, useStore } from '../store';
 
+// On a low screen a long answer takes two lines, and gets smaller to stay in its box: sooner at the reveal, where the picks take some of the room.
+function optionSize(option: string, reveal: RevealStep | null) {
+  if (reveal?.curiosita) return 'wide:text-3xl short:text-lg';
+  if (reveal) return `wide:text-4xl ${option.length > 13 ? 'short:text-lg' : 'short:text-2xl'}`;
+  return `wide:text-4xl ${option.length > 20 ? 'short:text-xl' : 'short:text-2xl'}`;
+}
+
 export function HostQuiz({ quiz, players }: { quiz: QuizState; players: Player[] }) {
   switch (quiz.step) {
     case 'question':
@@ -128,9 +135,7 @@ function QuestionView({ quiz, players }: { quiz: QuestionStep | RevealStep; play
               >
                 <OptionBadge index={i} className="text-4xl wide:text-6xl short:text-3xl" />
                 <span
-                  className={`min-w-0 flex-1 break-words text-xl font-extrabold leading-tight sm:text-3xl short:leading-none ${
-                    reveal?.curiosita ? 'wide:text-3xl short:text-lg' : 'wide:text-4xl short:text-2xl'
-                  }`}
+                  className={`min-w-0 flex-1 break-words text-xl font-extrabold leading-tight sm:text-3xl short:leading-none ${optionSize(option, reveal)}`}
                 >
                   {option}
                 </span>
